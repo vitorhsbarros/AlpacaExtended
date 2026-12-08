@@ -40,6 +40,7 @@ void masterEqResetAll()
     masterEqSettings.outputDb = 0.0f;
     masterEqSettings.bypass = false;
     masterEqSettings.drive = masterEq::DriveSettings();
+    masterEqSettings.busComp = masterEq::BusCompSettings();
     masterEqApplyAll();
 }
 
@@ -53,6 +54,12 @@ void masterEqApplyDrive()
     engine.getMasterEq().setDrive(masterEqSettings.drive);
 }
 
+void masterEqApplyBusComp()
+{
+    engine.getBusComp().set(masterEqSettings.busComp);
+    engine.refreshSidechainRouting();
+}
+
 void masterEqApplyAll()
 {
     masterEq::Processor& p = engine.getMasterEq();
@@ -61,4 +68,5 @@ void masterEqApplyAll()
     p.setOutputGain(masterEqSettings.outputDb);
     p.setBypass(masterEqSettings.bypass);
     p.setDrive(masterEqSettings.drive);
+    masterEqApplyBusComp();
 }

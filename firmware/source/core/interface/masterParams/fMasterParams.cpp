@@ -1049,11 +1049,12 @@ static void functSelectVolume(uint8_t state)
 
 static void functSwitchToLimiterScreen()
 {
-    MP->switchToLimiterScreen();
+    MP->switchToBusCompScreen(); // Alpaca: the Bus Comp page; Shift + Back opens the limiter page
 }
 
 static void functSwitchToEqualizerScreen()
 {
+    MP->busCompOpen = false;
     MP->switchToEqualizerScreen();
 }
 
@@ -1333,8 +1334,10 @@ void cMasterParams::switchToEqualizerScreen()
 
     keyboardManager.deactivateKeyboard();
 
-    // Alpaca: parametric master EQ screen (eqMasterParams.cpp)
+    // Alpaca: parametric master EQ screen (eqMasterParams.cpp), or the Bus Comp page on it
     eqShowScreen();
+    if (busCompOpen)
+        compShow();
 
     displayType = displayMode::masterValues;
     isEqualizerScreen = true;

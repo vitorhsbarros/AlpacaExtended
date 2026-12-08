@@ -178,6 +178,7 @@ typedef enum enControlId
 #endif
     controlIdMasterEq,
     controlIdMasterDrive,
+    controlIdMasterBusComp,
 
     /*
      *

@@ -557,6 +557,17 @@ void audioEngine::connectMixerToOutput(MixerAndFxs<kVoices>* mixerAndFxs, AudioO
     connections.push_back(new AudioConnection(
       &masterEqEffect, 0, output->getLimiter(AudioOutput::OutputChannels::kLeft), 0));
 
+    // The sidechain source also feeds the Bus Comp's key (inputs 2 and 3).
+#ifdef PLATFORM_IMX
+    connections.push_back(new AudioConnection(
+      output->getLimiterSidechainMux(AudioOutput::OutputChannels::kLeft), 0, &masterEqEffect, 2));
+    connections.push_back(new AudioConnection(
+      output->getLimiterSidechainMux(AudioOutput::OutputChannels::kRight), 0, &masterEqEffect, 3));
+#else
+    connections.push_back(new AudioConnection(output->getLimiterSidechainMux(), 0, &masterEqEffect, 2));
+    connections.push_back(new AudioConnection(output->getLimiterSidechainMux(), 0, &masterEqEffect, 3));
+#endif
+
     connections.push_back(new AudioConnection(
       &masterEqEffect, 1, output->getLimiter(AudioOutput::OutputChannels::kRight), 0));
 
@@ -1103,10 +1114,21 @@ void audioEngine::setLimiterThreshold(uint16_t threshold)
     limiter[AudioOutput::OutputChannels::kRight]->setThreshold(threshold);
 }
 
+// Alpaca: with the Bus Comp on, the sidechain source keys the compressor instead of ducking
+// through the limiter, so the two never pump the mix twice.
+void audioEngine::refreshSidechainRouting()
+{
+    const bool compOn = masterEqSettings.busComp.enabled;
+    const bool limiterDuck = sidechainSource != 0 && !compOn;
+    limiter[AudioOutput::OutputChannels::kLeft]->setSidechainEnable(limiterDuck);
+    limiter[AudioOutput::OutputChannels::kRight]->setSidechainEnable(limiterDuck);
+    masterEqEffect.setKeyExternal(sidechainSource != 0 && compOn);
+}
+
 void audioEngine::setLimiterSidechain(uint8_t sidechain)
 {
-    limiter[AudioOutput::OutputChannels::kLeft]->setSidechainEnable((bool)sidechain);
-    limiter[AudioOutput::OutputChannels::kRight]->setSidechainEnable((bool)sidechain);
+    sidechainSource = sidechain;
+    refreshSidechainRouting();
 
     uint8_t mux = sidechain ? sidechain - 1 : 0;
 
@@ -2368,6 +2390,8 @@ void audioEngine::resetLimiter()
 {
     limiter[AudioOutput::OutputChannels::kLeft]->begin();
     limiter[AudioOutput::OutputChannels::kRight]->begin();
+    sidechainSource = mtProject.values.limiterSidechain;
+    refreshSidechainRouting();
 
 #ifndef PLATFORM_IMX
     output.getLimiterSidechainMux()->setOut(

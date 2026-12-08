@@ -191,6 +191,10 @@ class audioEngine
     AudioInput* getAudioInput();
     AudioOutput* getAudioOutput();
     masterEq::Processor& getMasterEq() { return masterEqEffect.processor(); }
+    masterEq::BusCompEngine& getBusComp() { return masterEqEffect.busComp(); }
+    // Alpaca: who listens to the sidechain source. Bus Comp on: the compressor is keyed and the
+    // limiter's own duck is off. Bus Comp off: Tracker CE's limiter duck, as before.
+    void refreshSidechainRouting();
     ExportQueues* getExportQueues();
     MixerAndFxs<kVoices>* getMixerAndFx();
     AudioPlaySdWav* getSdPlayer();
@@ -250,6 +254,7 @@ class audioEngine
 #endif
     ExportQueues exportQueues;
     AudioEffectMasterEq masterEqEffect; // Alpaca: master EQ between the mix and the limiter
+    uint8_t sidechainSource = 0;        // Alpaca: last limiterSidechain value set
     AudioOutput output;
     AudioAnalyzeRMS* delayRms[(int)MixerAndFxChannelType::kChannelCount];
     AudioAnalyzeRMS* polyverbRms[(int)MixerAndFxChannelType::kChannelCount];

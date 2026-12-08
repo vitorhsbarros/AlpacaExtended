@@ -209,6 +209,7 @@ void cMasterParams::eqShowScreen()
     eqDriveView = false;
     if (masterDriveControl >= 0)
         display.setControlHide(masterDriveControl);
+    compHide();
     display.setControlData(masterEqControl, &masterEqView);
     display.setControlShow(masterEqControl);
 
@@ -218,6 +219,7 @@ void cMasterParams::eqShowScreen()
 
 void cMasterParams::eqHideScreen()
 {
+    compHide();
     eqDriveView = false;
     if (masterDriveControl >= 0)
     {
@@ -400,6 +402,11 @@ void cMasterParams::eqRefresh()
 
 void cMasterParams::eqChangeValue(int16_t value)
 {
+    if (eqCompView)
+    {
+        compChangeValue(value);
+        return;
+    }
     if (eqDriveView)
     {
         driveChangeValue(value);
@@ -450,6 +457,11 @@ void cMasterParams::eqChangeValue(int16_t value)
 
 void cMasterParams::eqStepParam(int dir)
 {
+    if (eqCompView)
+    {
+        compStepParam(dir);
+        return;
+    }
     if (eqDriveView)
     {
         driveStepParam(dir);
@@ -473,6 +485,11 @@ void cMasterParams::eqStepParam(int dir)
 
 void cMasterParams::eqStepBand(int dir)
 {
+    if (eqCompView)
+    {
+        compStepParam(dir);
+        return;
+    }
     if (eqDriveView)
     {
         driveStepParam(dir);
@@ -487,6 +504,11 @@ void cMasterParams::eqStepBand(int dir)
 
 void cMasterParams::eqBandButton(uint8_t n)
 {
+    if (eqCompView)
+    {
+        compSelectParam(n);
+        return;
+    }
     if (eqDriveView)
     {
         driveSelectParam(n);
@@ -514,6 +536,11 @@ void cMasterParams::eqBandButton(uint8_t n)
 
 void cMasterParams::eqResetValue()
 {
+    if (eqCompView)
+    {
+        compResetValue();
+        return;
+    }
     if (eqDriveView)
     {
         driveResetValue();
@@ -555,7 +582,14 @@ void cMasterParams::eqToggleBypass()
 
 void cMasterParams::eqButton7()
 {
-    if (eqDriveView)
+    if (eqCompView)
+    {
+        if (buttons->isButtonPressed(interfaceButtonShift))
+            compToggle();
+        else
+            compSelectParam(6);
+    }
+    else if (eqDriveView)
         driveSelectParam(6);
     else if (buttons->isButtonPressed(interfaceButtonShift))
         eqToggleBypass();
@@ -565,6 +599,16 @@ void cMasterParams::eqButton7()
 
 bool cMasterParams::eqBackButton()
 {
+    if (eqCompView)
+    {
+        busCompOpen = false;
+        if (buttons->isButtonPressed(interfaceButtonShift))
+        {
+            switchToLimiterScreen(); // Tracker CE's own limiter page
+            return true;
+        }
+        return false; // back to the Master screen
+    }
     if (!eqDriveView)
         return false;
     eqShowScreen();
@@ -577,6 +621,18 @@ void cMasterParams::eqTick()
 {
     if (!isEqualizerScreen || masterEqControl < 0)
         return;
+    if (eqCompView)
+    {
+        // Needle and LEDs while the Bus Comp is in, and until the needle has fallen back.
+        if (!masterEqSettings.busComp.enabled && compNeedle <= 0.0f)
+            return;
+        static elapsedMillis sinceCompRefresh;
+        if (sinceCompRefresh < 40)
+            return;
+        sinceCompRefresh = 0;
+        compRefreshLive();
+        return;
+    }
     if (eqDriveView)
     {
         // Live level on the Drive page while Drive is on.

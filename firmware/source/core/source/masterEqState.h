@@ -3,6 +3,7 @@
 
 // Alpaca master EQ settings: what the EQ screen edits and what gets saved with a project.
 
+#include "busComp.h"
 #include "masterEqDsp.h"
 
 struct strMasterEqSettings
@@ -11,17 +12,21 @@ struct strMasterEqSettings
     float outputDb = 0.0f;
     bool bypass = false;
     masterEq::DriveSettings drive; // EQ-linked saturation, off by default
+    masterEq::BusCompSettings busComp; // after the EQ and Drive, off by default
 };
 
 extern strMasterEqSettings masterEqSettings;
 
 // The starting point for band idx: a sensible shape and frequency for its position, switched off.
 masterEq::BandSettings masterEqDefaultBand(int idx);
-// Every band back to its default (off), output 0 dB, not bypassed, Drive off at its defaults.
+// Every band back to its default (off), output 0 dB, not bypassed, Drive and Bus Comp off at
+// their defaults.
 void masterEqResetAll();
 // Sends the settings to the audio engine.
 void masterEqApplyBand(int idx);
 void masterEqApplyDrive();
+// Sends the Bus Comp settings and updates who listens to the sidechain source.
+void masterEqApplyBusComp();
 void masterEqApplyAll();
 
 #endif /* SOURCE_MASTEREQSTATE_H_ */

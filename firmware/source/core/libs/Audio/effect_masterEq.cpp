@@ -33,7 +33,23 @@ AUDIO_CORE_RAM void toInt(const float* in, int16_t* out)
 
 AUDIO_CORE_RAM void AudioEffectMasterEq::update(void)
 {
-    if (eq.isTransparent())
+    const bool eqOn = !eq.isTransparent();
+    const bool compOn = comp.active();
+
+    // The key is only needed while the Bus Comp listens to it; otherwise drop it.
+    audio_block_t* keyL = receiveReadOnly(2);
+    audio_block_t* keyR = receiveReadOnly(3);
+    const bool keyed = compOn && keyExternal;
+    if (!keyed)
+    {
+        if (keyL)
+            release(keyL);
+        if (keyR)
+            release(keyR);
+        keyL = keyR = nullptr;
+    }
+
+    if (!eqOn && !compOn)
     {
         // Pass through without touching the samples.
         for (int ch = 0; ch < 2; ch++)
@@ -59,7 +75,19 @@ AUDIO_CORE_RAM void AudioEffectMasterEq::update(void)
     {
         toFloat(inL, start, left);
         toFloat(inR, start, right);
-        eq.process(left, right, kPiece);
+        if (eqOn)
+            eq.process(left, right, kPiece);
+        if (compOn)
+        {
+            if (keyed)
+            {
+                toFloat(keyL, start, keyLeft);
+                toFloat(keyR, start, keyRight);
+                comp.process(left, right, keyLeft, keyRight, kPiece);
+            }
+            else
+                comp.process(left, right, nullptr, nullptr, kPiece);
+        }
         if (outR)
         {
             toInt(left, outL->data + start);
@@ -71,6 +99,10 @@ AUDIO_CORE_RAM void AudioEffectMasterEq::update(void)
         release(inL);
     if (inR)
         release(inR);
+    if (keyL)
+        release(keyL);
+    if (keyR)
+        release(keyR);
     if (outR)
     {
         transmit(outL, 0);

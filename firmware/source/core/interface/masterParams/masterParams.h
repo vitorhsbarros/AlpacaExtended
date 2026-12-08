@@ -7,11 +7,13 @@
 #include "mtStructs.h"
 #include "masterEqControl.h"
 #include "masterDriveControl.h"
+#include "masterBusCompControl.h"
 
 // Alpaca master EQ / Drive screen data, kept in on-chip RAM (OCRAM) rather than the fast DTCM
 // (eqMasterParams.cpp).
 strMasterEqView& masterEqViewStorage();
 strMasterDriveView& masterDriveViewStorage();
+strMasterBusCompView& masterBusCompViewStorage(); // busCompMasterParams.cpp
 char (&masterEqLabelStorage(int which))[8][16];
 
 #undef MAX_SELECT_NODES
@@ -111,6 +113,26 @@ class cMasterParams : public ModuleBase
     strMasterDriveView& masterDriveView = masterDriveViewStorage();
     bool eqDriveView = false;
     uint8_t driveParam = 1;
+    // Bus Comp page (busCompMasterParams.cpp), shown inside the EQ screen; opened with the
+    // Master screen's Limiter button
+    void switchToBusCompScreen();
+    void compShow();
+    void compHide();
+    void compRefresh();
+    void compRefreshLive();
+    void compUpdateLive();
+    void compRefreshLabels();
+    void compSelectParam(uint8_t n);
+    void compChangeValue(int16_t value);
+    void compStepParam(int dir);
+    void compResetValue();
+    void compToggle();
+    hControl masterBusCompControl = -1;
+    strMasterBusCompView& busCompView = masterBusCompViewStorage();
+    bool eqCompView = false;  // the Bus Comp page is up
+    bool busCompOpen = false; // the EQ screen should open on the Bus Comp page
+    uint8_t compParam = 0;
+    float compNeedle = 0.0f;
     hControl masterEqControl = -1;
     strMasterEqView& masterEqView = masterEqViewStorage();
     uint8_t eqBand = 2;
