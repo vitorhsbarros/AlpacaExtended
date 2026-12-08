@@ -27,6 +27,7 @@ static constexpr uint32_t kColCurveBypass = DISP_RGB(0x5c, 0x66, 0x73);
 static constexpr uint32_t kColPanel = DISP_RGB(0x12, 0x18, 0x21);
 static constexpr uint32_t kColHiBg = DISP_RGB(0x2b, 0x24, 0x10);
 static constexpr uint32_t kColBlack = DISP_RGB(0, 0, 0);
+static constexpr uint32_t kColDyn = DISP_RGB(0x4d, 0xd4, 0xc6);
 
 static const uint32_t kBandColors[kMasterEqBands] = {
     DISP_RGB(0xff, 0x6b, 0x6b), DISP_RGB(0xff, 0xa9, 0x4d), DISP_RGB(0x69, 0xdb, 0x7c),
@@ -314,8 +315,26 @@ void cMasterEqControl::update2()
         API_VERTEX2F(pointX16(i), view->total[i]);
     API_END();
 
-    // Dots: the selected one last so it sits on top.
+    // Dynamic bands: a line from the set gain to where the gain is right now.
     API_VERTEX_FORMAT(0);
+    API_COLOR(kColDyn);
+    for (int b = 0; b < kMasterEqBands; b++)
+    {
+        const strMasterEqDot& d = view->dot[b];
+        if (view->liveY[b] < 0 || !d.enabled)
+            continue;
+        API_LINE_WIDTH(32);
+        API_BEGIN(LINES);
+        API_VERTEX2F(d.x, d.y);
+        API_VERTEX2F(d.x, view->liveY[b]);
+        API_END();
+        API_POINT_SIZE(16 * 5);
+        API_BEGIN(FTPOINTS);
+        API_VERTEX2F(d.x, view->liveY[b]);
+        API_END();
+    }
+
+    // Dots: the selected one last so it sits on top.
     for (int pass = 0; pass < 2; pass++)
     {
         for (int b = 0; b < kMasterEqBands; b++)
@@ -363,37 +382,58 @@ void cMasterEqControl::update3()
 
     stageBegin();
 
-    const int y = 376;
-    fillRect(0, 352, 799, 400, kColPanel);
+    const int y1 = 364, y2 = 392;
+    fillRect(0, 350, 799, 404, kColPanel);
 
     const uint32_t c = masterEqBandColor(view->selected);
     API_COLOR(c);
     API_POINT_SIZE(16 * 12);
     API_BEGIN(FTPOINTS);
-    API_VERTEX2F(24, y);
+    API_VERTEX2F(24, y1);
     API_END();
     char num[2] = { (char)('1' + view->selected), 0 };
-    drawText(24, y, kFont14B, OPT_CENTERX, kColBlack, num);
+    drawText(24, y1, kFont14B, OPT_CENTERX, kColBlack, num);
 
     int x = 48;
+    int y = y1;
     for (int i = 0; i < view->fieldCount && i < kMasterEqFields; i++)
     {
+        if (i == view->fieldRow2 && i > 0)
+        {
+            x = 48;
+            y = y2;
+        }
         const char* label = view->fieldLabel[i];
         const char* value = view->fieldValue[i];
         const int lw = textWidth(kFont12, label);
         const int vw = textWidth(kFont17B, value);
         const int w = lw + 6 + vw;
+        const bool dynRow = y == y2;
         if (i == view->fieldSelected)
         {
-            fillRect(x - 5, y - 15, x + w + 5, y + 14, kColHiBg);
-            frameRect(x - 5, y - 15, x + w + 5, y + 14, kColCurve);
+            fillRect(x - 5, y - 13, x + w + 5, y + 12, kColHiBg);
+            frameRect(x - 5, y - 13, x + w + 5, y + 12, kColCurve);
         }
-        drawText(x, y + 1, kFont12, 0, kColTextDim, label);
+        drawText(x, y + 1, kFont12, 0, dynRow ? kColDyn : kColTextDim, label);
         drawText(x + lw + 6, y, kFont17B, 0, i == view->fieldSelected ? kColCurve : kColText, value);
-        x += w + 22;
+        x += w + 20;
     }
 
-    drawText(792, 412, kFont12, OPT_RIGHTX, kColTextDim,
+    if (view->showMeter)
+    {
+        // NOW meter: how far the dynamic band has moved, against its range.
+        const int mx0 = 700, mx1 = 788;
+        drawText(mx0 - 8, y2 + 1, kFont12, OPT_RIGHTX, kColTextDim, "NOW");
+        frameRect(mx0, y2 - 6, mx1, y2 + 6, kColGrid);
+        const float range = fabsf(view->meterRangeDb) > 0.1f ? fabsf(view->meterRangeDb) : 0.1f;
+        float t = fabsf(view->meterDb) / range;
+        t = t > 1.0f ? 1.0f : t;
+        const int w = (int)((float)(mx1 - mx0 - 2) * t);
+        if (w > 0)
+            fillRect(mx1 - 1 - w, y2 - 5, mx1 - 1, y2 + 5, kColDyn);
+    }
+
+    drawText(792, 414, kFont12, OPT_RIGHTX, kColTextDim,
              view->bypass ? "BYPASSED   up/down: value   +/-: change"
                           : "up/down: value   left/right: band   +/-: change   delete: reset");
     (void)kFont14;

@@ -86,6 +86,7 @@ class cMasterParams : public ModuleBase
     void eqBandButton(uint8_t n);
     void eqResetValue();
     void eqToggleBypass();
+    void eqTick();
     hControl masterEqControl = -1;
     strMasterEqView masterEqView;
     uint8_t eqBand = 2;

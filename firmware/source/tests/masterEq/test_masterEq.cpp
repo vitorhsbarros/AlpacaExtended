@@ -297,8 +297,117 @@ static void testOutputGainAndSilence()
     CHECK(decay < -30.0f, "silence decays away (%.1f dB)", decay);
 }
 
+
+static BandSettings dynBell(float thr, float range)
+{
+    BandSettings b = band(Shape::kBell, 1000.0f, 0.0f, 1.0f);
+    b.dynamic = true;
+    b.thresholdDb = thr;
+    b.rangeDb = range;
+    b.attackMs = 5.0f;
+    b.releaseMs = 100.0f;
+    return b;
+}
+
+static float gainOn(Processor& p, float freq, float amp)
+{
+    Signal s = sine(freq, 44100, amp, amp);
+    Signal ref = s;
+    run(p, s);
+    return db(rms(s.l, 33075) / rms(ref.l, 33075));
+}
+
+static void testDynamics()
+{
+    // Loud tone in the band, well over the threshold: the gain moves by the full range.
+    {
+        Processor p;
+        p.init(kFs);
+        p.setBand(0, dynBell(-30.0f, -6.0f));
+        const float g = gainOn(p, 1000.0f, 0.5f);
+        CHECK(near(g, -6.0f, 0.3f), "dynamic cut reaches its range: %.2f", g);
+        CHECK(near(p.getDynamicOffsetDb(0), -6.0f, 0.1f), "offset reported: %.2f", p.getDynamicOffsetDb(0));
+    }
+    // Quiet tone under the threshold: nothing moves.
+    {
+        Processor p;
+        p.init(kFs);
+        p.setBand(0, dynBell(-20.0f, -6.0f));
+        const float g = gainOn(p, 1000.0f, 0.01f);
+        CHECK(near(g, 0.0f, 0.05f), "quiet tone untouched: %.2f", g);
+    }
+    // Loud tone far from the band: the detector doesn't hear it.
+    {
+        Processor p;
+        p.init(kFs);
+        p.setBand(0, dynBell(-30.0f, -6.0f));
+        const float g = gainOn(p, 80.0f, 0.5f);
+        CHECK(near(g, 0.0f, 0.1f), "out-of-band tone untouched: %.2f", g);
+    }
+    // A little over the threshold: a partial move (4:1 against the threshold).
+    {
+        Processor p;
+        p.init(kFs);
+        p.setBand(0, dynBell(-10.0f, -12.0f));
+        const float g = gainOn(p, 1000.0f, 0.5f); // about -6 dB peak, 4 dB over
+        CHECK(g < -1.5f && g > -6.0f, "partial move: %.2f", g);
+    }
+    // Upward range boosts when loud; static gain adds to it.
+    {
+        Processor p;
+        p.init(kFs);
+        BandSettings b = dynBell(-30.0f, 4.0f);
+        b.gainDb = -3.0f;
+        p.setBand(0, b);
+        const float g = gainOn(p, 1000.0f, 0.5f);
+        CHECK(near(g, 1.0f, 0.3f), "static -3 plus dynamic +4: %.2f", g);
+    }
+    // Turning dynamic off returns to the static gain.
+    {
+        Processor p;
+        p.init(kFs);
+        BandSettings b = dynBell(-30.0f, -6.0f);
+        p.setBand(0, b);
+        gainOn(p, 1000.0f, 0.5f);
+        b.dynamic = false;
+        p.setBand(0, b);
+        const float g = gainOn(p, 1000.0f, 0.5f);
+        CHECK(near(g, 0.0f, 0.1f), "dynamic off returns to static: %.2f", g);
+    }
+    // A low shelf listens below its corner only.
+    {
+        Processor p;
+        p.init(kFs);
+        BandSettings b = band(Shape::kLowShelf, 200.0f, 0.0f, 0.7071f);
+        b.dynamic = true;
+        b.thresholdDb = -30.0f;
+        b.rangeDb = -6.0f;
+        p.setBand(0, b);
+        const float hi = gainOn(p, 4000.0f, 0.5f);
+        CHECK(near(hi, 0.0f, 0.1f), "shelf ignores highs: %.2f", hi);
+        const float lo = gainOn(p, 50.0f, 0.5f);
+        CHECK(near(lo, -6.0f, 0.4f), "shelf ducks lows: %.2f", lo);
+    }
+    // Fast movement doesn't click: a tone burst into a dynamic band with a fast attack.
+    {
+        Processor p;
+        p.init(kFs);
+        BandSettings b = dynBell(-30.0f, -12.0f);
+        b.attackMs = 1.0f;
+        p.setBand(0, b);
+        Signal s = sine(1000.0f, 44100, 0.0f, 0.0f);
+        for (size_t i = 11025; i < 33075; i++)
+            s.l[i] = s.r[i] = 0.5f * std::sin(2.0f * (float)M_PI * 1000.0f * (float)(i - 11025) / kFs);
+        run(p, s);
+        const float natural = 0.5f * 2.0f * (float)M_PI * 1000.0f / kFs;
+        const float step = maxStep(s.l, 11026, 33070); // the burst itself starts at zero but stops abruptly
+        CHECK(step < natural * 1.5f, "burst stays smooth: %.4f vs %.4f", step, natural);
+    }
+}
+
 int main()
 {
+    testDynamics();
     testResponses();
     testFlat();
     testBellGain();

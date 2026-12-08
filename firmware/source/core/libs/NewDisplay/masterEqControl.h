@@ -10,7 +10,7 @@
 
 constexpr int kMasterEqBands = 6;
 constexpr int kMasterEqCurvePoints = 124;
-constexpr int kMasterEqFields = 8;
+constexpr int kMasterEqFields = 12;
 constexpr int kMasterEqFieldLabelLen = 8;
 constexpr int kMasterEqFieldValueLen = 12;
 
@@ -36,10 +36,15 @@ struct strMasterEqView
     uint8_t selected; // 0..5
     uint8_t bypass;
     strMasterEqDot dot[kMasterEqBands];
+    int16_t liveY[kMasterEqBands]; // dynamic bands: where the gain is right now (pixels), or -1
 
     // Readout under the graph: label/value pairs, one of them highlighted.
     uint8_t fieldCount;
     uint8_t fieldSelected;
+    uint8_t fieldRow2;    // index of the first field on the second line (dynamic values)
+    uint8_t showMeter;    // draw the NOW meter for a dynamic band
+    float meterDb;        // current movement
+    float meterRangeDb;   // full scale
     char fieldLabel[kMasterEqFields][kMasterEqFieldLabelLen];
     char fieldValue[kMasterEqFields][kMasterEqFieldValueLen];
 };

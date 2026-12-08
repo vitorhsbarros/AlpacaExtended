@@ -240,6 +240,10 @@ void Processor::setBand(int idx, const BandSettings& settings)
     s.freq = clampFreq(s.freq);
     s.gainDb = clampGain(s.gainDb);
     s.q = clampQ(s.q);
+    s.thresholdDb = clampf(s.thresholdDb, kMinThresholdDb, kMaxThresholdDb);
+    s.rangeDb = clampf(s.rangeDb, kMinRangeDb, kMaxRangeDb);
+    s.attackMs = clampf(s.attackMs, kMinAttackMs, kMaxAttackMs);
+    s.releaseMs = clampf(s.releaseMs, kMinReleaseMs, kMaxReleaseMs);
     // Sequence lock: the audio interrupt can preempt this, never the other way round, so it only
     // has to skip a band whose version is odd (being written).
     targetVersion[idx] = targetVersion[idx] + 1;
@@ -277,6 +281,101 @@ void Processor::resetState(BandState& b)
 {
     memset(b.z1, 0, sizeof(b.z1));
     memset(b.z2, 0, sizeof(b.z2));
+    memset(b.detZ1, 0, sizeof(b.detZ1));
+    memset(b.detZ2, 0, sizeof(b.detZ2));
+    b.env = 0.0f;
+    b.dynOffset = 0.0f;
+    b.detFreq = 0.0f;
+}
+
+bool canBeDynamic(Shape s)
+{
+    return s == Shape::kBell || s == Shape::kLowShelf || s == Shape::kHighShelf;
+}
+
+// Dynamic band: filter the band's region out of its input, follow its level, and turn the level
+// above the threshold into a gain movement (4:1 against the threshold, capped by the range).
+AUDIO_CORE_RAM void Processor::runDynamics(BandState& b, const float* left, const float* right, int n)
+{
+    const BandSettings& a = b.active;
+    const bool on = a.enabled && a.dynamic && canBeDynamic(a.shape);
+    if (!on)
+    {
+        if (b.dynOffset != 0.0f)
+        {
+            b.dynOffset *= 1.0f - glide;
+            if (fabsf(b.dynOffset) < 0.01f)
+                b.dynOffset = 0.0f;
+            b.needsDesign = true;
+        }
+        b.env = 0.0f;
+        return;
+    }
+
+    if (b.detFreq != b.freq || b.detQ != b.q || b.detShape != a.shape)
+    {
+        // Bells listen to a band-pass around them; shelves to everything past their corner.
+        const float bw = a.shape == Shape::kBell ? clampf(b.q, 0.3f, 8.0f) : 0.7071f;
+        const Shape detShape = a.shape == Shape::kBell        ? Shape::kNotch
+                               : a.shape == Shape::kLowShelf ? Shape::kHighCut
+                                                              : Shape::kLowCut;
+        designSection(detShape, fs, clampf(b.freq, kMinFreq, fs * 0.45f), 0.0f, bw, b.det);
+        b.detFreq = b.freq;
+        b.detQ = b.q;
+        b.detShape = a.shape;
+    }
+
+    const float att = expf(-1000.0f / (a.attackMs * fs));
+    const float rel = expf(-1000.0f / (a.releaseMs * fs));
+    const bool bell = a.shape == Shape::kBell;
+    const Biquad c = b.det;
+    float env = b.env;
+    // Detector input: the same signal the band works on. Stereo follows the louder channel.
+    const bool two = a.channel == Channel::kStereo;
+    float z1a = b.detZ1[0], z2a = b.detZ2[0], z1b = b.detZ1[1], z2b = b.detZ2[1];
+    for (int i = 0; i < n; i++)
+    {
+        float x;
+        switch (a.channel)
+        {
+            case Channel::kMid: x = (left[i] + right[i]) * 0.5f; break;
+            case Channel::kSide: x = (left[i] - right[i]) * 0.5f; break;
+            case Channel::kRight: x = right[i]; break;
+            default: x = left[i]; break;
+        }
+        float o = c.b0 * x + z1a;
+        z1a = c.b1 * x - c.a1 * o + z2a;
+        z2a = c.b2 * x - c.a2 * o;
+        float y = fabsf(bell ? x - o : o); // a bell listens to input minus a notch: a band-pass
+        if (two)
+        {
+            const float xr = right[i];
+            const float orr = c.b0 * xr + z1b;
+            z1b = c.b1 * xr - c.a1 * orr + z2b;
+            z2b = c.b2 * xr - c.a2 * orr;
+            y = fmaxf(y, fabsf(bell ? xr - orr : orr));
+        }
+        env = y > env ? att * env + (1.0f - att) * y : rel * env + (1.0f - rel) * y;
+    }
+    b.detZ1[0] = fabsf(z1a) < kTiny ? 0.0f : z1a;
+    b.detZ2[0] = fabsf(z2a) < kTiny ? 0.0f : z2a;
+    b.detZ1[1] = fabsf(z1b) < kTiny ? 0.0f : z1b;
+    b.detZ2[1] = fabsf(z2b) < kTiny ? 0.0f : z2b;
+    b.env = env < kTiny ? 0.0f : env;
+
+    const float levelDb = 20.0f * log10f(fmaxf(b.env, 1e-6f));
+    const float over = levelDb - a.thresholdDb;
+    float offset = 0.0f;
+    if (over > 0.0f)
+    {
+        const float move = over * 0.75f;
+        offset = a.rangeDb < 0.0f ? fmaxf(a.rangeDb, -move) : fminf(a.rangeDb, move);
+    }
+    if (fabsf(offset - b.dynOffset) > 0.01f)
+    {
+        b.dynOffset = offset;
+        b.needsDesign = true;
+    }
 }
 
 AUDIO_CORE_RAM void Processor::updateBand(int idx, int n)
@@ -306,6 +405,11 @@ AUDIO_CORE_RAM void Processor::updateBand(int idx, int n)
                 b.active.freq = t.freq;
                 b.active.gainDb = t.gainDb;
                 b.active.q = t.q;
+                b.active.dynamic = t.dynamic;
+                b.active.thresholdDb = t.thresholdDb;
+                b.active.rangeDb = t.rangeDb;
+                b.active.attackMs = t.attackMs;
+                b.active.releaseMs = t.releaseMs;
             }
             seenVersion[idx] = v;
         }
@@ -332,11 +436,6 @@ AUDIO_CORE_RAM void Processor::updateBand(int idx, int n)
         b.needsDesign = true;
     }
 
-    if (b.needsDesign)
-    {
-        b.sections = designWith(b.active.shape, b.active.slope, b.freq, b.gainDb, b.q, fs, b.coef);
-        b.needsDesign = false;
-    }
 }
 
 AUDIO_CORE_RAM void Processor::runSections(BandState& b, int ch, float* x, int n, float wetStart,
@@ -468,6 +567,13 @@ AUDIO_CORE_RAM void Processor::processChunk(float* left, float* right, int n)
     {
         updateBand(i, n);
         BandState& b = state[i];
+        runDynamics(b, left, right, n);
+        if (b.needsDesign)
+        {
+            b.sections = designWith(
+              b.active.shape, b.active.slope, b.freq, b.gainDb + b.dynOffset, b.q, fs, b.coef);
+            b.needsDesign = false;
+        }
 
         // Crossfade: out while a structural change waits, in when enabled and settled.
         const float wetTarget = (b.active.enabled && !b.waiting) ? 1.0f : 0.0f;

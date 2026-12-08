@@ -64,7 +64,27 @@ struct BandSettings
     float freq = 1000.0f;
     float gainDb = 0.0f;
     float q = 0.707f;
+
+    // Dynamic band (bell and shelves only): the gain moves by up to rangeDb while the level in
+    // the band's own region is above thresholdDb.
+    bool dynamic = false;
+    float thresholdDb = -20.0f;
+    float rangeDb = -6.0f;
+    float attackMs = 10.0f;
+    float releaseMs = 120.0f;
 };
+
+constexpr float kMinThresholdDb = -60.0f;
+constexpr float kMaxThresholdDb = 0.0f;
+constexpr float kMinRangeDb = -24.0f;
+constexpr float kMaxRangeDb = 24.0f;
+constexpr float kMinAttackMs = 0.5f;
+constexpr float kMaxAttackMs = 200.0f;
+constexpr float kMinReleaseMs = 10.0f;
+constexpr float kMaxReleaseMs = 2000.0f;
+
+// True when a band shape can be dynamic.
+bool canBeDynamic(Shape s);
 
 struct Biquad
 {
@@ -98,6 +118,8 @@ class Processor
     bool isBypassed() const { return bypassTarget; }
     // True when nothing would change the sound, so the caller may skip process().
     bool isTransparent() const;
+    // How far a dynamic band's gain has moved right now, in dB (for the screen's meter).
+    float getDynamicOffsetDb(int idx) const { return state[idx].dynOffset; }
 
     // --- audio thread ---
     // In-place processing of n samples of left and right, nominal range +-1.0.
@@ -114,6 +136,14 @@ class Processor
         float z1[2][kMaxSections], z2[2][kMaxSections];
         bool needsDesign = true;
         bool waiting = false; // a shape/slope/channel change is waiting for the fade-out
+
+        // Dynamic band
+        Biquad det;            // detector filter for the band's region
+        float detZ1[2], detZ2[2];
+        float env = 0.0f;      // detected level, linear
+        float dynOffset = 0.0f; // current gain movement in dB
+        float detFreq = 0.0f, detQ = 0.0f;
+        Shape detShape = Shape::kBell;
     };
 
     void processChunk(float* left, float* right, int n);
@@ -121,6 +151,7 @@ class Processor
     void runBand(BandState& b, float* left, float* right, int n, float wetStart, float wetEnd);
     static void runSections(BandState& b, int ch, float* x, int n, float wetStart, float wetEnd);
     void resetState(BandState& b);
+    void runDynamics(BandState& b, const float* left, const float* right, int n);
 
     float fs = 44100.0f;
     float glide = 0.0f;     // per-block smoothing factor for freq/gain/q

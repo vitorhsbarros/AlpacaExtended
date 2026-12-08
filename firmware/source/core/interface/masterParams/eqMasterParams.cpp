@@ -24,6 +24,11 @@ enum EqParam : uint8_t
     kParamQ,
     kParamSlope,
     kParamChannel,
+    kParamDyn,
+    kParamThreshold,
+    kParamRange,
+    kParamAttack,
+    kParamRelease,
     kParamOut,
     kParamCount
 };
@@ -60,6 +65,11 @@ bool paramApplies(uint8_t param, const BandSettings& b)
     {
         case kParamGain: return hasGain(b.shape);
         case kParamSlope: return isCutShape(b.shape);
+        case kParamDyn: return canBeDynamic(b.shape);
+        case kParamThreshold:
+        case kParamRange:
+        case kParamAttack:
+        case kParamRelease: return canBeDynamic(b.shape) && b.dynamic;
         default: return param < kParamCount;
     }
 }
@@ -89,6 +99,19 @@ void formatDb(char* out, size_t len, float db)
     if (fabsf(db) < 0.05f)
         db = 0.0f;
     snprintf(out, len, "%+.1f dB", db);
+}
+
+float clampRange(float v, float lo, float hi)
+{
+    return v < lo ? lo : (v > hi ? hi : v);
+}
+
+void formatMs(char* out, size_t len, float ms)
+{
+    if (ms < 10.0f)
+        snprintf(out, len, "%.1f ms", ms);
+    else
+        snprintf(out, len, "%.0f ms", ms);
 }
 
 template<typename E> E cycle(E v, int dir, int count)
@@ -190,7 +213,9 @@ void cMasterParams::eqRefreshLabels()
                      i + 1,
                      kShapeShort[(int)b.shape],
                      kChannelBadge[(int)b.channel]);
-        if (hasGain(b.shape))
+        if (hasGain(b.shape) && b.dynamic)
+            snprintf(eqLabelText2[i], sizeof(eqLabelText2[i]), "%s %+.1f D", freq, b.gainDb);
+        else if (hasGain(b.shape))
             snprintf(eqLabelText2[i], sizeof(eqLabelText2[i]), "%s %+.1f", freq, b.gainDb);
         else if (isCutShape(b.shape))
             snprintf(eqLabelText2[i], sizeof(eqLabelText2[i]), "%s %s", freq, kSlopeName[(int)b.slope]);
@@ -224,8 +249,14 @@ void cMasterParams::eqRefresh()
     // Coefficients for every enabled band, then the curves point by point.
     Biquad coef[kBands][kMaxSections];
     int sections[kBands];
+    Processor& proc = engine.getMasterEq();
     for (int b = 0; b < kBands; b++)
-        sections[b] = designBand(masterEqSettings.band[b], fs, coef[b]);
+    {
+        BandSettings live = masterEqSettings.band[b];
+        if (live.dynamic && canBeDynamic(live.shape))
+            live.gainDb += proc.getDynamicOffsetDb(b);
+        sections[b] = designBand(live, fs, coef[b]);
+    }
 
     const int sel = eqBand;
     v.selected = sel;
@@ -261,6 +292,13 @@ void cMasterParams::eqRefresh()
         v.dot[b].x = (int16_t)masterEqFreqToX(s.freq);
         v.dot[b].y = (int16_t)(masterEqDbToY16(dotDb) / 16);
         v.dot[b].enabled = s.enabled ? 1 : 0;
+        v.liveY[b] = -1;
+        if (s.enabled && s.dynamic && canBeDynamic(s.shape))
+        {
+            const float off = proc.getDynamicOffsetDb(b);
+            const float scale = s.shape == Shape::kBell ? 1.0f : 0.5f;
+            v.liveY[b] = (int16_t)(masterEqDbToY16(dotDb + off * scale) / 16);
+        }
     }
 
     // Readout fields for the selected band.
@@ -294,6 +332,26 @@ void cMasterParams::eqRefresh()
     add(kParamChannel, "CH", kChannelName[(int)s.channel]);
     formatDb(buf, sizeof(buf), masterEqSettings.outputDb);
     add(kParamOut, "OUT", buf);
+    v.fieldRow2 = v.fieldCount;
+    v.showMeter = 0;
+    if (canBeDynamic(s.shape))
+    {
+        add(kParamDyn, "DYN", s.dynamic ? "ON" : "OFF");
+        if (s.dynamic)
+        {
+            snprintf(buf, sizeof(buf), "%.0f dB", s.thresholdDb);
+            add(kParamThreshold, "THRESH", buf);
+            formatDb(buf, sizeof(buf), s.rangeDb);
+            add(kParamRange, "RANGE", buf);
+            formatMs(buf, sizeof(buf), s.attackMs);
+            add(kParamAttack, "ATTACK", buf);
+            formatMs(buf, sizeof(buf), s.releaseMs);
+            add(kParamRelease, "RELEASE", buf);
+            v.showMeter = s.enabled ? 1 : 0;
+            v.meterDb = proc.getDynamicOffsetDb(sel);
+            v.meterRangeDb = s.rangeDb;
+        }
+    }
 
     display.refreshControl(masterEqControl);
     eqRefreshLabels();
@@ -317,6 +375,19 @@ void cMasterParams::eqChangeValue(int16_t value)
         case kParamQ: b.q = clampQ(b.q * powf(2.0f, (float)value / 12.0f)); break;
         case kParamSlope: b.slope = cycle(b.slope, dir, (int)Slope::kCount); break;
         case kParamChannel: b.channel = cycle(b.channel, dir, (int)Channel::kCount); break;
+        case kParamDyn: b.dynamic = !b.dynamic; break;
+        case kParamThreshold:
+            b.thresholdDb = clampRange(roundf(b.thresholdDb + (float)value), kMinThresholdDb, kMaxThresholdDb);
+            break;
+        case kParamRange:
+            b.rangeDb = clampRange(roundf((b.rangeDb + 0.5f * (float)value) * 2.0f) / 2.0f, kMinRangeDb, kMaxRangeDb);
+            break;
+        case kParamAttack:
+            b.attackMs = clampRange(b.attackMs * powf(2.0f, (float)value / 6.0f), kMinAttackMs, kMaxAttackMs);
+            break;
+        case kParamRelease:
+            b.releaseMs = clampRange(b.releaseMs * powf(2.0f, (float)value / 6.0f), kMinReleaseMs, kMaxReleaseMs);
+            break;
         case kParamOut:
         {
             float o = masterEqSettings.outputDb + 0.5f * (float)value;
@@ -395,6 +466,11 @@ void cMasterParams::eqResetValue()
         case kParamQ: b.q = d.q; break;
         case kParamSlope: b.slope = d.slope; break;
         case kParamChannel: b.channel = d.channel; break;
+        case kParamDyn: b.dynamic = false; break;
+        case kParamThreshold: b.thresholdDb = d.thresholdDb; break;
+        case kParamRange: b.rangeDb = d.rangeDb; break;
+        case kParamAttack: b.attackMs = d.attackMs; break;
+        case kParamRelease: b.releaseMs = d.releaseMs; break;
         case kParamOut:
             masterEqSettings.outputDb = 0.0f;
             engine.getMasterEq().setOutputGain(0.0f);
@@ -410,5 +486,26 @@ void cMasterParams::eqToggleBypass()
 {
     masterEqSettings.bypass = !masterEqSettings.bypass;
     engine.getMasterEq().setBypass(masterEqSettings.bypass);
+    eqRefresh();
+}
+
+// Called from the module's update loop: while a dynamic band is on, redraw about 15 times a
+// second so the curve, the live markers and the NOW meter follow the music.
+void cMasterParams::eqTick()
+{
+    if (!isEqualizerScreen || masterEqControl < 0)
+        return;
+    bool anyDynamic = false;
+    for (int b = 0; b < kBands; b++)
+    {
+        const BandSettings& s = masterEqSettings.band[b];
+        anyDynamic = anyDynamic || (s.enabled && s.dynamic && canBeDynamic(s.shape));
+    }
+    if (!anyDynamic)
+        return;
+    static elapsedMillis sinceRefresh;
+    if (sinceRefresh < 66)
+        return;
+    sinceRefresh = 0;
     eqRefresh();
 }

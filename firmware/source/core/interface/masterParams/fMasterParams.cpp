@@ -141,6 +141,7 @@ static elapsedMillis refreshTimer;
 
 void cMasterParams::update()
 {
+    eqTick(); // Alpaca: live master EQ redraw for dynamic bands
 
     if (displayType == displayMode::mixer && !keyboardManager.getState())
     {
