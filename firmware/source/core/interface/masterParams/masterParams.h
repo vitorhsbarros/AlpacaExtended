@@ -8,6 +8,12 @@
 #include "masterEqControl.h"
 #include "masterDriveControl.h"
 
+// Alpaca master EQ / Drive screen data, kept in on-chip RAM (OCRAM) rather than the fast DTCM
+// (eqMasterParams.cpp).
+strMasterEqView& masterEqViewStorage();
+strMasterDriveView& masterDriveViewStorage();
+char (&masterEqLabelStorage(int which))[8][16];
+
 #undef MAX_SELECT_NODES
 #define MAX_SELECT_NODES 7
 
@@ -102,15 +108,15 @@ class cMasterParams : public ModuleBase
     void driveResetValue();
     void driveToggle();
     hControl masterDriveControl = -1;
-    strMasterDriveView masterDriveView;
+    strMasterDriveView& masterDriveView = masterDriveViewStorage();
     bool eqDriveView = false;
     uint8_t driveParam = 1;
     hControl masterEqControl = -1;
-    strMasterEqView masterEqView;
+    strMasterEqView& masterEqView = masterEqViewStorage();
     uint8_t eqBand = 2;
     uint8_t eqParam = 1;
-    char eqLabelText[8][16];
-    char eqLabelText2[8][16];
+    char (&eqLabelText)[8][16] = masterEqLabelStorage(0);
+    char (&eqLabelText2)[8][16] = masterEqLabelStorage(1);
 
     enum displayMode
     {

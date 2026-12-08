@@ -9,10 +9,34 @@
 #include "mtAudioEngine.h"
 #include <masterParams/masterParams.h>
 
+#include <cr_section_macros.h>
 #include <math.h>
 #include <stdio.h>
 
 using namespace masterEq;
+
+namespace
+{
+// Screen data for the EQ and Drive pages: in on-chip RAM, so the fast DTCM stays for audio.
+__BSS(SRAM_OC) strMasterEqView s_eqView;
+__BSS(SRAM_OC) strMasterDriveView s_driveView;
+__BSS(SRAM_OC) char s_labels[2][8][16];
+} // namespace
+
+strMasterEqView& masterEqViewStorage()
+{
+    return s_eqView;
+}
+
+strMasterDriveView& masterDriveViewStorage()
+{
+    return s_driveView;
+}
+
+char (&masterEqLabelStorage(int which))[8][16]
+{
+    return s_labels[which ? 1 : 0];
+}
 
 namespace
 {

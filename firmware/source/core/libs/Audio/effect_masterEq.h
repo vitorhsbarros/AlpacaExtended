@@ -20,11 +20,13 @@ class AudioEffectMasterEq : public AudioStream
 
     masterEq::Processor& processor() { return eq; }
 
+    static constexpr int kPiece = 32; // samples converted and processed at a time
+
   private:
     audio_block_t* inputQueueArray[2];
     masterEq::Processor eq;
-    float left[AUDIO_BLOCK_SAMPLES];
-    float right[AUDIO_BLOCK_SAMPLES];
+    float left[kPiece];
+    float right[kPiece];
 };
 
 #endif /* LIBS_AUDIO_EFFECT_MASTEREQ_H_ */

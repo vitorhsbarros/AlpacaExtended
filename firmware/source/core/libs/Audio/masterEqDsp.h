@@ -175,11 +175,10 @@ class Processor
     DriveSettings driveTarget;
     volatile uint32_t driveVersion = 0;
     uint32_t driveSeen = 0;
-    DriveSettings driveActive;
     DriveEngine drive;
 
     // Scratch buffers, kept here rather than on the stack of the audio interrupt.
-    static constexpr int kChunk = 128;
+    static constexpr int kChunk = 32; // inner chunk: keeps the scratch buffers small (fast RAM is tight)
     float dryBufL[kChunk], dryBufR[kChunk];
     float scratchA[kChunk], scratchB[kChunk];
     float preL[kChunk], preR[kChunk];   // a band's input, to measure its boost

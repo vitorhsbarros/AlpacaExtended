@@ -6,22 +6,23 @@
 namespace
 {
 constexpr float kToFloat = 1.0f / 32768.0f;
+constexpr int kPiece = AudioEffectMasterEq::kPiece;
 
-AUDIO_CORE_RAM void toFloat(const audio_block_t* block, float* out)
+AUDIO_CORE_RAM void toFloat(const audio_block_t* block, int start, float* out)
 {
     if (!block)
     {
-        for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
+        for (int i = 0; i < kPiece; i++)
             out[i] = 0.0f;
         return;
     }
-    for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
-        out[i] = (float)block->data[i] * kToFloat;
+    for (int i = 0; i < kPiece; i++)
+        out[i] = (float)block->data[start + i] * kToFloat;
 }
 
 AUDIO_CORE_RAM void toInt(const float* in, int16_t* out)
 {
-    for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
+    for (int i = 0; i < kPiece; i++)
     {
         float v = in[i] * 32768.0f;
         v = v > 32767.0f ? 32767.0f : (v < -32768.0f ? -32768.0f : v);
@@ -49,30 +50,33 @@ AUDIO_CORE_RAM void AudioEffectMasterEq::update(void)
 
     audio_block_t* inL = receiveReadOnly(0);
     audio_block_t* inR = receiveReadOnly(1);
+    audio_block_t* outL = allocate();
+    audio_block_t* outR = outL ? allocate() : nullptr;
 
-    toFloat(inL, left);
-    toFloat(inR, right);
+    // In small pieces, so the float buffers stay small (fast RAM is tight). Keep processing
+    // through silence, and even without output blocks, so filters ring out naturally.
+    for (int start = 0; start < AUDIO_BLOCK_SAMPLES; start += kPiece)
+    {
+        toFloat(inL, start, left);
+        toFloat(inR, start, right);
+        eq.process(left, right, kPiece);
+        if (outR)
+        {
+            toInt(left, outL->data + start);
+            toInt(right, outR->data + start);
+        }
+    }
+
     if (inL)
         release(inL);
     if (inR)
         release(inR);
-
-    // Keep processing through silence so filters ring out naturally.
-    eq.process(left, right, AUDIO_BLOCK_SAMPLES);
-
-    audio_block_t* outL = allocate();
-    if (!outL)
-        return;
-    audio_block_t* outR = allocate();
-    if (!outR)
+    if (outR)
     {
-        release(outL);
-        return;
+        transmit(outL, 0);
+        transmit(outR, 1);
+        release(outR);
     }
-    toInt(left, outL->data);
-    toInt(right, outR->data);
-    transmit(outL, 0);
-    transmit(outR, 1);
-    release(outL);
-    release(outR);
+    if (outL)
+        release(outL);
 }

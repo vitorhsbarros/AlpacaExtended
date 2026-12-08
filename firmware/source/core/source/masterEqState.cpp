@@ -1,8 +1,10 @@
 #include "masterEqState.h"
 
 #include "mtAudioEngine.h"
+#include <cr_section_macros.h>
 
-strMasterEqSettings masterEqSettings;
+// UI-side settings live in on-chip RAM (OCRAM): the fast DTCM is kept for the audio path.
+__BSS(SRAM_OC) strMasterEqSettings masterEqSettings;
 
 masterEq::BandSettings masterEqDefaultBand(int idx)
 {

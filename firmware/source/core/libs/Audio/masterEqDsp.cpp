@@ -21,7 +21,7 @@ namespace
 constexpr float kPi = 3.14159265358979f;
 constexpr float kGlideSeconds = 0.03f; // time constant for frequency, gain and Q
 constexpr float kFadeSeconds = 0.01f;  // crossfade when a band's shape, slope or channel changes
-constexpr int kChunk = 128;            // scratch size for mid/side
+constexpr int kChunk = 32;             // samples per inner chunk (scratch size)
 constexpr float kTiny = 1e-20f;
 
 // Butterworth section Qs for cascaded second-order cuts.
@@ -232,7 +232,6 @@ void Processor::init(float sampleRate)
     mix = 1.0f;
 
     driveTarget = DriveSettings();
-    driveActive = driveTarget;
     driveVersion = 0;
     driveSeen = 0;
     drive.init(fs);
@@ -597,9 +596,10 @@ AUDIO_CORE_RAM void Processor::processChunk(float* left, float* right, int n)
         const uint32_t v = driveVersion;
         if ((v & 1u) == 0 && v != driveSeen)
         {
-            driveActive = driveTarget;
-            driveSeen = v;
-            drive.set(driveActive);
+            drive.set(driveTarget); // copies; if the UI wrote meanwhile, pick it up again next chunk
+            std::atomic_signal_fence(std::memory_order_seq_cst);
+            if (driveVersion == v)
+                driveSeen = v;
         }
     }
     const bool driving = drive.active();
