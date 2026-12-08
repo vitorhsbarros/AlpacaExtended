@@ -10,16 +10,20 @@ struct strMasterEqSettings
     masterEq::BandSettings band[masterEq::kBands];
     float outputDb = 0.0f;
     bool bypass = false;
+    masterEq::DriveSettings drive; // EQ-linked saturation, off by default
 };
 
 extern strMasterEqSettings masterEqSettings;
 
 // The starting point for band idx: a sensible shape and frequency for its position, switched off.
 masterEq::BandSettings masterEqDefaultBand(int idx);
-// Every band back to its default (off), output 0 dB, not bypassed.
+// Every band back to its default (off), output 0 dB, not bypassed, Drive off at its defaults.
 void masterEqResetAll();
 // Sends the settings to the audio engine.
 void masterEqApplyBand(int idx);
+void masterEqApplyDrive();
+// Short Drive mode name for button labels ("Tube Warm").
+const char* masterEqDriveModeShort(masterEq::DriveMode mode);
 void masterEqApplyAll();
 
 #endif /* SOURCE_MASTEREQSTATE_H_ */

@@ -1529,12 +1529,13 @@ static void functSelectEqualizerBand(uint8_t n, uint8_t state)
 
 static void functEqualizerBypass()
 {
-    MP->eqToggleBypass();
+    MP->eqButton7(); // Alpaca: Drive page; Shift: bypass
 }
 
 static void functEqualizerCancel()
 {
-    MP->switchToMaster();
+    if (!MP->eqBackButton()) // Alpaca: Drive page goes back to the EQ first
+        MP->switchToMaster();
 }
 
 void cMasterParams::calcTrackLevel(uint8_t n)

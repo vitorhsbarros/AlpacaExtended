@@ -177,6 +177,7 @@ typedef enum enControlId
     controlIdNdlrPanel,
 #endif
     controlIdMasterEq,
+    controlIdMasterDrive,
 
     /*
      *

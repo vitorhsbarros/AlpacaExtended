@@ -37,12 +37,25 @@ void masterEqResetAll()
         masterEqSettings.band[i] = masterEqDefaultBand(i);
     masterEqSettings.outputDb = 0.0f;
     masterEqSettings.bypass = false;
+    masterEqSettings.drive = masterEq::DriveSettings();
     masterEqApplyAll();
 }
 
 void masterEqApplyBand(int idx)
 {
     engine.getMasterEq().setBand(idx, masterEqSettings.band[idx]);
+}
+
+const char* masterEqDriveModeShort(masterEq::DriveMode mode)
+{
+    static const char* const kNames[] = { "Disc Clean", "Disc Grit", "Tube Warm", "Tube Push" };
+    const int i = (int)mode;
+    return kNames[i >= 0 && i < 4 ? i : 0];
+}
+
+void masterEqApplyDrive()
+{
+    engine.getMasterEq().setDrive(masterEqSettings.drive);
 }
 
 void masterEqApplyAll()
@@ -52,4 +65,5 @@ void masterEqApplyAll()
         p.setBand(i, masterEqSettings.band[i]);
     p.setOutputGain(masterEqSettings.outputDb);
     p.setBypass(masterEqSettings.bypass);
+    p.setDrive(masterEqSettings.drive);
 }

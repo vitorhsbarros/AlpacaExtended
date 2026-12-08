@@ -2,7 +2,7 @@
 // screen; replaces Tracker CE's 5-band graphic EQ screen.
 //
 // Buttons 1-6 select a band (press again: on/off, Shift + press: reset the band), button 7
-// bypasses the EQ, button 8 goes back. Up/Down choose the value, Left/Right the band, the +/-
+// opens the Drive page (Shift + 7 bypasses the EQ), button 8 goes back. Up/Down choose the value, Left/Right the band, the +/-
 // buttons change it (inner pair fine, outer pair coarse), Delete resets the value.
 
 #include "masterEqState.h"
@@ -152,7 +152,7 @@ void cMasterParams::eqShowScreen()
     display.refreshControl(saturationList);
 
     titleBar->show();
-    titleBar->setTitle("Master EQ");
+    titleBar->setTitle(masterEqSettings.bypass ? "Master EQ  (BYPASSED)" : "Master EQ");
 
     resizeToDefaultMaster();
     for (uint8_t i = 0; i < 8; i++)
@@ -182,6 +182,9 @@ void cMasterParams::eqShowScreen()
     for (uint8_t i = 0; i < 8; i++)
         frameData.places[i] = &kEqFramePlaces[i][0];
 
+    eqDriveView = false;
+    if (masterDriveControl >= 0)
+        display.setControlHide(masterDriveControl);
     display.setControlData(masterEqControl, &masterEqView);
     display.setControlShow(masterEqControl);
 
@@ -191,6 +194,12 @@ void cMasterParams::eqShowScreen()
 
 void cMasterParams::eqHideScreen()
 {
+    eqDriveView = false;
+    if (masterDriveControl >= 0)
+    {
+        display.setControlHide(masterDriveControl);
+        display.refreshControl(masterDriveControl);
+    }
     if (masterEqControl < 0)
         return;
     display.setControlHide(masterEqControl);
@@ -226,8 +235,13 @@ void cMasterParams::eqRefreshLabels()
         display.refreshControl(label[i]);
     }
 
-    snprintf(eqLabelText[6], sizeof(eqLabelText[6]), "Bypass");
-    snprintf(eqLabelText2[6], sizeof(eqLabelText2[6]), "%s", masterEqSettings.bypass ? "BYPASSED" : "EQ on");
+    snprintf(eqLabelText[6], sizeof(eqLabelText[6]), "Drive");
+    if (masterEqSettings.bypass)
+        snprintf(eqLabelText2[6], sizeof(eqLabelText2[6]), "EQ BYPASSED");
+    else if (masterEqSettings.drive.enabled)
+        snprintf(eqLabelText2[6], sizeof(eqLabelText2[6]), "%s", masterEqDriveModeShort(masterEqSettings.drive.mode));
+    else
+        snprintf(eqLabelText2[6], sizeof(eqLabelText2[6]), "off");
     display.setControlText(label[6], eqLabelText[6]);
     display.setControlText2(label[6], eqLabelText2[6]);
     display.refreshControl(label[6]);
@@ -362,6 +376,11 @@ void cMasterParams::eqRefresh()
 
 void cMasterParams::eqChangeValue(int16_t value)
 {
+    if (eqDriveView)
+    {
+        driveChangeValue(value);
+        return;
+    }
     if (value == 0)
         return;
     BandSettings& b = masterEqSettings.band[eqBand];
@@ -407,6 +426,11 @@ void cMasterParams::eqChangeValue(int16_t value)
 
 void cMasterParams::eqStepParam(int dir)
 {
+    if (eqDriveView)
+    {
+        driveStepParam(dir);
+        return;
+    }
     const BandSettings& b = masterEqSettings.band[eqBand];
     int p = eqParam;
     for (int tries = 0; tries < kParamCount; tries++)
@@ -425,6 +449,11 @@ void cMasterParams::eqStepParam(int dir)
 
 void cMasterParams::eqStepBand(int dir)
 {
+    if (eqDriveView)
+    {
+        driveStepParam(dir);
+        return;
+    }
     int n = (int)eqBand + (dir > 0 ? 1 : -1);
     if (n < 0 || n >= kBands)
         return;
@@ -434,6 +463,11 @@ void cMasterParams::eqStepBand(int dir)
 
 void cMasterParams::eqBandButton(uint8_t n)
 {
+    if (eqDriveView)
+    {
+        driveSelectParam(n);
+        return;
+    }
     if (n >= kBands)
         return;
     if (buttons->isButtonPressed(interfaceButtonShift))
@@ -456,6 +490,11 @@ void cMasterParams::eqBandButton(uint8_t n)
 
 void cMasterParams::eqResetValue()
 {
+    if (eqDriveView)
+    {
+        driveResetValue();
+        return;
+    }
     BandSettings& b = masterEqSettings.band[eqBand];
     const BandSettings d = masterEqDefaultBand(eqBand);
     switch (eqParam)
@@ -486,14 +525,33 @@ void cMasterParams::eqToggleBypass()
 {
     masterEqSettings.bypass = !masterEqSettings.bypass;
     engine.getMasterEq().setBypass(masterEqSettings.bypass);
+    titleBar->setTitle(masterEqSettings.bypass ? "Master EQ  (BYPASSED)" : "Master EQ");
     eqRefresh();
+}
+
+void cMasterParams::eqButton7()
+{
+    if (eqDriveView)
+        driveToggle();
+    else if (buttons->isButtonPressed(interfaceButtonShift))
+        eqToggleBypass();
+    else
+        driveShow();
+}
+
+bool cMasterParams::eqBackButton()
+{
+    if (!eqDriveView)
+        return false;
+    eqShowScreen();
+    return true;
 }
 
 // Called from the module's update loop: while a dynamic band is on, redraw about 15 times a
 // second so the curve, the live markers and the NOW meter follow the music.
 void cMasterParams::eqTick()
 {
-    if (!isEqualizerScreen || masterEqControl < 0)
+    if (!isEqualizerScreen || masterEqControl < 0 || eqDriveView)
         return;
     bool anyDynamic = false;
     for (int b = 0; b < kBands; b++)

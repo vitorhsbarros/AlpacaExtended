@@ -1,4 +1,5 @@
 #include "masterEqControl.h"
+#include "masterEqDraw.h"
 
 #include "FT812.h"
 #include "display.h"
@@ -6,28 +7,7 @@
 #include <math.h>
 #include <string.h>
 
-// Font slots (see display.cpp): 0=14 Regular, 1=17 Regular, 2=14 Bold, 3=17 Bold, 4=12 Regular
-static constexpr int kFont14 = 0;
-static constexpr int kFont14B = 2;
-static constexpr int kFont17B = 3;
-static constexpr int kFont12 = 4;
-
-// Same glyph handle as the NDLR panel; the two are never on screen together and every stage
-// sets the handle up again before its first text.
-static constexpr uint8_t kGlyphHandle = 14;
-
-static constexpr uint32_t kColGraphBg = DISP_RGB(0x0d, 0x13, 0x1a);
-static constexpr uint32_t kColGraphEdge = DISP_RGB(0x1d, 0x26, 0x32);
-static constexpr uint32_t kColGrid = DISP_RGB(0x24, 0x2f, 0x3c);
-static constexpr uint32_t kColZero = DISP_RGB(0x3b, 0x4a, 0x5c);
-static constexpr uint32_t kColText = DISP_RGB(0xd8, 0xde, 0xe6);
-static constexpr uint32_t kColTextDim = DISP_RGB(0x7d, 0x8a, 0x99);
-static constexpr uint32_t kColCurve = DISP_RGB(0xf2, 0xc1, 0x4e);
-static constexpr uint32_t kColCurveBypass = DISP_RGB(0x5c, 0x66, 0x73);
-static constexpr uint32_t kColPanel = DISP_RGB(0x12, 0x18, 0x21);
-static constexpr uint32_t kColHiBg = DISP_RGB(0x2b, 0x24, 0x10);
-static constexpr uint32_t kColBlack = DISP_RGB(0, 0, 0);
-static constexpr uint32_t kColDyn = DISP_RGB(0x4d, 0xd4, 0xc6);
+using namespace masterEqDraw;
 
 static const uint32_t kBandColors[kMasterEqBands] = {
     DISP_RGB(0xff, 0x6b, 0x6b), DISP_RGB(0xff, 0xa9, 0x4d), DISP_RGB(0x69, 0xdb, 0x7c),
@@ -68,95 +48,6 @@ static int pointX16(int i)
 {
     return 16 * kMasterEqGraphX0 +
            (16 * (kMasterEqGraphX1 - kMasterEqGraphX0) * i) / (kMasterEqCurvePoints - 1);
-}
-
-//--------------------------------------------------------------------
-// drawing helpers
-
-static int s_font = -1;
-
-static void stageBegin()
-{
-    API_SAVE_CONTEXT();
-    API_VERTEX_FORMAT(0);
-    s_font = -1;
-}
-
-static void fillRect(int x0, int y0, int x1, int y1, uint32_t color)
-{
-    API_COLOR(color);
-    API_LINE_WIDTH(16);
-    API_BEGIN(RECTS);
-    API_VERTEX2F(x0, y0);
-    API_VERTEX2F(x1, y1);
-    API_END();
-}
-
-static void frameRect(int x0, int y0, int x1, int y1, uint32_t color)
-{
-    API_COLOR(color);
-    API_LINE_WIDTH(16);
-    API_BEGIN(LINE_STRIP);
-    API_VERTEX2F(x0, y0);
-    API_VERTEX2F(x1, y0);
-    API_VERTEX2F(x1, y1);
-    API_VERTEX2F(x0, y1);
-    API_VERTEX2F(x0, y0);
-    API_END();
-}
-
-// Text as bitmap vertices, so the display-list size is predictable (see ndlrPanelControl.cpp).
-static int textWidth(int font, const char* text)
-{
-    const strFont& f = fonts[font];
-    return getTextWidth(&f, text, (int)strlen(text));
-}
-
-static void drawText(int x, int y, int font, uint16_t opt, uint32_t color, const char* text)
-{
-    const strFont& f = fonts[font];
-    const int len = (int)strlen(text);
-    if (len == 0)
-        return;
-    const int width = getTextWidth(&f, text, len);
-    x -= opt & OPT_CENTERX ? width / 2 : opt & OPT_RIGHTX ? width : 0;
-    y -= f.height / 2;
-    if (s_font != font)
-    {
-        s_font = font;
-        API_BITMAP_HANDLE(kGlyphHandle);
-        API_BITMAP_SOURCE(f.source);
-        API_BITMAP_LAYOUT(f.format, f.linestride, f.height);
-        API_BITMAP_SIZE(NEAREST, BORDER, BORDER, f.width, f.height);
-    }
-    API_COLOR(color);
-    API_BEGIN(BITMAPS);
-    uint8_t firstGlyph = 0;
-    while (firstGlyph < 127 && !f.data[firstGlyph])
-        ++firstGlyph;
-    const int origin = x >= 512 ? 512 : 0;
-    if (origin)
-        API_VERTEX_TRANSLATE_X(origin * 16);
-    for (int i = 0; i < len && x < 800; i++)
-    {
-        const uint8_t glyph = text[i];
-        const int advance = f.data[glyph];
-        if (x >= 0 && advance && glyph != ' ')
-        {
-            const uint8_t cell = glyph - firstGlyph;
-            if (x - origin <= 511)
-                API_VERTEX2II(x - origin, y, kGlyphHandle, cell);
-            else
-            {
-                API_CELL(cell);
-                API_VERTEX2F(x, y);
-            }
-        }
-        x += advance;
-    }
-    API_END();
-    if (origin)
-        API_VERTEX_TRANSLATE_X(0);
 }
 
 //--------------------------------------------------------------------
@@ -436,7 +327,6 @@ void cMasterEqControl::update3()
     drawText(792, 414, kFont12, OPT_RIGHTX, kColTextDim,
              view->bypass ? "BYPASSED   up/down: value   +/-: change"
                           : "up/down: value   left/right: band   +/-: change   delete: reset");
-    (void)kFont14;
 
     API_RESTORE_CONTEXT();
 }

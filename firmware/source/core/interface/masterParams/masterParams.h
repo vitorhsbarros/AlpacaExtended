@@ -6,6 +6,7 @@
 
 #include "mtStructs.h"
 #include "masterEqControl.h"
+#include "masterDriveControl.h"
 
 #undef MAX_SELECT_NODES
 #define MAX_SELECT_NODES 7
@@ -87,6 +88,21 @@ class cMasterParams : public ModuleBase
     void eqResetValue();
     void eqToggleBypass();
     void eqTick();
+    void eqButton7();   // EQ: open Drive (Shift: bypass); Drive: on/off
+    bool eqBackButton(); // Drive: back to the EQ; false on the EQ itself
+    // Drive page (driveMasterParams.cpp), shown inside the EQ screen
+    void driveShow();
+    void driveRefresh();
+    void driveRefreshLabels();
+    void driveSelectParam(uint8_t n);
+    void driveChangeValue(int16_t value);
+    void driveStepParam(int dir);
+    void driveResetValue();
+    void driveToggle();
+    hControl masterDriveControl = -1;
+    strMasterDriveView masterDriveView;
+    bool eqDriveView = false;
+    uint8_t driveParam = 1;
     hControl masterEqControl = -1;
     strMasterEqView masterEqView;
     uint8_t eqBand = 2;

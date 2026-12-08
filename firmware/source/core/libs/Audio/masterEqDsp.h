@@ -86,6 +86,35 @@ constexpr float kMaxReleaseMs = 2000.0f;
 // True when a band shape can be dynamic.
 bool canBeDynamic(Shape s);
 
+// Drive: saturation fed only by what the bands boost (EQ-linked). Cuts stay clean and a flat EQ
+// adds no colour. The saturator's harmonics are added to the EQ's output; the boosted signal
+// itself is not delayed or changed, so only the distortion products pass through the 2x
+// oversampling filters.
+enum class DriveMode : uint8_t
+{
+    kDiscreteClean,
+    kDiscreteGrit,
+    kTubeWarm,
+    kTubePush,
+    kCount
+};
+
+struct DriveSettings
+{
+    bool enabled = false;
+    DriveMode mode = DriveMode::kTubeWarm;
+    float driveDb = 12.0f;   // 0..24: gain into the saturator
+    float character = 0.2f;  // 0..1: asymmetry (even harmonics)
+    float toneDb = 0.0f;     // -6..+6: tilt of the harmonics around 1 kHz
+    float mix = 0.7f;        // 0..1: how much of the harmonics is added
+};
+
+constexpr float kMaxDriveDb = 24.0f;
+constexpr float kMaxToneDb = 6.0f;
+
+// The saturator curve: slope 1 at 0, for input u (already multiplied by the drive gain).
+float driveShaper(DriveMode mode, float character, float u);
+
 struct Biquad
 {
     // Normalised so a0 == 1. Direct form II transposed.
@@ -116,6 +145,8 @@ class Processor
     float getOutputGain() const { return outputDbTarget; }
     void setBypass(bool bypass);
     bool isBypassed() const { return bypassTarget; }
+    void setDrive(const DriveSettings& settings);
+    const DriveSettings& getDrive() const { return driveTarget; }
     // True when nothing would change the sound, so the caller may skip process().
     bool isTransparent() const;
     // How far a dynamic band's gain has moved right now, in dB (for the screen's meter).
@@ -152,6 +183,8 @@ class Processor
     static void runSections(BandState& b, int ch, float* x, int n, float wetStart, float wetEnd);
     void resetState(BandState& b);
     void runDynamics(BandState& b, const float* left, const float* right, int n);
+    void runDrive(float* left, float* right, int n);
+    float driveResidue(int ch, float d);
 
     float fs = 44100.0f;
     float glide = 0.0f;     // per-block smoothing factor for freq/gain/q
@@ -165,10 +198,31 @@ class Processor
     bool bypassTarget = false;
     float mix = 1.0f; // 1 = EQ heard, 0 = bypassed; smoothed
 
+    // Drive
+    static constexpr int kFirTaps = 31; // half-band, for 2x up- and down-sampling
+    DriveSettings driveTarget;
+    volatile uint32_t driveVersion = 0;
+    uint32_t driveSeen = 0;
+    DriveSettings driveActive;
+    float driveAmount = 0.0f; // smoothed mix (0 when off)
+    float driveGain = 1.0f;   // smoothed linear drive
+    float fir[kFirTaps];
+    float upHist[2][kFirTaps];
+    float downHist[2][kFirTaps];
+    int upPos[2] = {}, downPos[2] = {};
+    float dcX[2] = {}, dcY[2] = {};
+    float dcCoef = 0.999f;
+    Biquad tone;
+    float toneZ1[2] = {}, toneZ2[2] = {};
+    float toneGain = 1.0f;
+    float toneDesigned = 1000.0f; // toneDb the tone filter was designed for
+
     // Scratch buffers, kept here rather than on the stack of the audio interrupt.
     static constexpr int kChunk = 128;
     float dryBufL[kChunk], dryBufR[kChunk];
     float scratchA[kChunk], scratchB[kChunk];
+    float preL[kChunk], preR[kChunk];   // a band's input, to measure its boost
+    float boostL[kChunk], boostR[kChunk]; // what the boosting bands added (Drive's input)
 };
 
 } // namespace masterEq

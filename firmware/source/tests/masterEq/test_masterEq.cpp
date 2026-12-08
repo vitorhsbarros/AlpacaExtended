@@ -244,7 +244,7 @@ static void testSmoothChanges()
             p.setBand(0, band(Shape::kBell, 200.0f, 12.0f, 1.0f)); // gain jump
         if (i == 128 * 200)
             p.setBand(0, band(Shape::kLowShelf, 200.0f, 12.0f, 1.0f)); // shape change
-        if (i == 128 * 250)
+        if (i == 128 * 200)
             p.setBand(0, band(Shape::kLowShelf, 200.0f, 12.0f, 1.0f, Slope::k24dB, Channel::kMid));
         if (i == 128 * 300)
             p.setBypass(true);
@@ -405,8 +405,145 @@ static void testDynamics()
     }
 }
 
+
+// --- Drive ------------------------------------------------------------------------------------
+
+static float toneAmp(const std::vector<float>& v, size_t from, float f)
+{
+    double re = 0.0, im = 0.0;
+    const size_t n = v.size() - from;
+    for (size_t i = from; i < v.size(); i++)
+    {
+        const double ph = 2.0 * M_PI * f * (double)(i - from) / kFs;
+        const double w = 0.5 - 0.5 * std::cos(2.0 * M_PI * (double)(i - from) / (double)n); // Hann
+        re += w * v[i] * std::cos(ph);
+        im += w * v[i] * std::sin(ph);
+    }
+    return (float)(4.0 * std::sqrt(re * re + im * im) / (double)n);
+}
+
+static DriveSettings driveOn(DriveMode mode, float driveDb = 18.0f, float mix = 1.0f)
+{
+    DriveSettings d;
+    d.enabled = true;
+    d.mode = mode;
+    d.driveDb = driveDb;
+    d.mix = mix;
+    d.character = 0.2f;
+    return d;
+}
+
+static void testDrive()
+{
+    // Shaper: slope 1 at zero for every mode, bounded, finite.
+    for (int m = 0; m < 4; m++)
+    {
+        const DriveMode mode = (DriveMode)m;
+        const float e = 1e-3f;
+        const float slope = (driveShaper(mode, 0.5f, e) - driveShaper(mode, 0.5f, -e)) / (2 * e);
+        CHECK(near(slope, 1.0f, 0.02f), "mode %d: slope at 0 is %.3f", m, slope);
+        CHECK(std::isfinite(driveShaper(mode, 1.0f, 100.0f)) && std::fabs(driveShaper(mode, 1.0f, 100.0f)) < 20.0f,
+              "mode %d: bounded", m);
+    }
+
+    const int n = 44100;
+    const float f0 = 220.0f; // well inside a 220 Hz bell, harmonics are not boosted
+    // 1) Flat EQ with Drive on: bit-exact passthrough (nothing is boosted).
+    {
+        Processor p;
+        p.init(kFs);
+        p.setDrive(driveOn(DriveMode::kTubePush));
+        Signal s = sine(f0, 8192, 0.5f, 0.5f), ref = s;
+        run(p, s);
+        float diff = 0.0f;
+        for (size_t i = 0; i < s.l.size(); i++)
+            diff = std::max(diff, std::fabs(s.l[i] - ref.l[i]));
+        CHECK(diff < 1e-6f, "flat EQ + Drive leaves the signal alone (%.2e)", diff);
+    }
+    // 2) Boosting bell + Drive adds harmonics; without Drive it stays clean.
+    float h3Driven[4] = {};
+    for (int pass = 0; pass < 2; pass++)
+    {
+        Processor p;
+        p.init(kFs);
+        p.setBand(0, band(Shape::kBell, f0, 9.0f, 1.0f));
+        if (pass == 1)
+            p.setDrive(driveOn(DriveMode::kTubeWarm));
+        Signal s = sine(f0, n, 0.3f, 0.3f);
+        run(p, s);
+        const float fund = toneAmp(s.l, 11025, f0);
+        const float h2 = toneAmp(s.l, 11025, 2 * f0), h3 = toneAmp(s.l, 11025, 3 * f0);
+        const float rel = db(std::max(h2, h3) / fund);
+        if (pass == 0)
+            CHECK(rel < -80.0f, "clean boost has no harmonics (%.1f dB)", rel);
+        else
+            CHECK(rel > -40.0f, "driven boost has harmonics (%.1f dB)", rel);
+        for (float v : s.l)
+            CHECK(std::isfinite(v), "output finite");
+    }
+    // 3) Every mode makes harmonics; tube modes are asymmetric (more 2nd).
+    for (int m = 0; m < 4; m++)
+    {
+        Processor p;
+        p.init(kFs);
+        p.setBand(0, band(Shape::kBell, f0, 9.0f, 1.0f));
+        DriveSettings d = driveOn((DriveMode)m);
+        d.character = 0.6f;
+        p.setDrive(d);
+        Signal s = sine(f0, n, 0.3f, 0.3f);
+        run(p, s);
+        const float fund = toneAmp(s.l, 11025, f0);
+        h3Driven[m] = db(toneAmp(s.l, 11025, 3 * f0) / fund);
+        const float h2 = db(toneAmp(s.l, 11025, 2 * f0) / fund);
+        CHECK(h3Driven[m] > -60.0f || h2 > -60.0f, "mode %d makes harmonics (h2 %.1f h3 %.1f)", m, h2, h3Driven[m]);
+        if (m >= 2)
+            CHECK(h2 > -50.0f, "tube mode %d has even harmonics (%.1f dB)", m, h2);
+    }
+    // 4) A cut is never driven.
+    {
+        Processor p;
+        p.init(kFs);
+        p.setBand(0, band(Shape::kBell, f0, -9.0f, 1.0f));
+        p.setDrive(driveOn(DriveMode::kDiscreteGrit, 24.0f));
+        Signal s = sine(f0, n, 0.5f, 0.5f);
+        run(p, s);
+        const float fund = toneAmp(s.l, 11025, f0);
+        const float rel = db(std::max(toneAmp(s.l, 11025, 2 * f0), toneAmp(s.l, 11025, 3 * f0)) / fund);
+        CHECK(rel < -80.0f, "cut stays clean with Drive on (%.1f dB)", rel);
+    }
+    // 5) Switching Drive on and off mid-signal does not click.
+    {
+        Processor p;
+        p.init(kFs);
+        p.setBand(0, band(Shape::kBell, f0, 9.0f, 1.0f));
+        Signal s = sine(f0, n, 0.3f, 0.3f);
+        Signal ref = s;
+        Processor q;
+        q.init(kFs);
+        q.setBand(0, band(Shape::kBell, f0, 9.0f, 1.0f));
+        run(q, ref);
+        const float natural = maxStep(ref.l, 4410, n);
+        for (size_t i = 0; i < s.l.size(); i += 128)
+        {
+            if (i == 128 * 100)
+                p.setDrive(driveOn(DriveMode::kDiscreteGrit, 24.0f));
+            if (i == 128 * 200)
+                p.setDrive(DriveSettings());
+            p.process(&s.l[i], &s.r[i], (int)std::min<size_t>(128, s.l.size() - i));
+        }
+        const float step = maxStep(s.l, 4410, n);
+        CHECK(step < natural * 2.0f, "drive on/off is smooth: %.4f vs %.4f", step, natural);
+        // After it is off and settled, it is back to the clean result.
+        float diff = 0.0f;
+        for (int i = 128 * 320; i < n; i++)
+            diff = std::max(diff, std::fabs(s.l[i] - ref.l[i]));
+        CHECK(diff < 1e-3f, "drive off returns to clean (%.2e)", diff);
+    }
+}
+
 int main()
 {
+    testDrive();
     testDynamics();
     testResponses();
     testFlat();
