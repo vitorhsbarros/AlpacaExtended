@@ -239,7 +239,7 @@ void cMasterParams::eqRefreshLabels()
     if (masterEqSettings.bypass)
         snprintf(eqLabelText2[6], sizeof(eqLabelText2[6]), "EQ BYPASSED");
     else if (masterEqSettings.drive.enabled)
-        snprintf(eqLabelText2[6], sizeof(eqLabelText2[6]), "%s", masterEqDriveModeShort(masterEqSettings.drive.mode));
+        snprintf(eqLabelText2[6], sizeof(eqLabelText2[6]), "%s", driveModeShort(masterEqSettings.drive.mode));
     else
         snprintf(eqLabelText2[6], sizeof(eqLabelText2[6]), "off");
     display.setControlText(label[6], eqLabelText[6]);
@@ -532,7 +532,7 @@ void cMasterParams::eqToggleBypass()
 void cMasterParams::eqButton7()
 {
     if (eqDriveView)
-        driveToggle();
+        driveSelectParam(6);
     else if (buttons->isButtonPressed(interfaceButtonShift))
         eqToggleBypass();
     else
@@ -551,8 +551,20 @@ bool cMasterParams::eqBackButton()
 // second so the curve, the live markers and the NOW meter follow the music.
 void cMasterParams::eqTick()
 {
-    if (!isEqualizerScreen || masterEqControl < 0 || eqDriveView)
+    if (!isEqualizerScreen || masterEqControl < 0)
         return;
+    if (eqDriveView)
+    {
+        // Live level on the Drive page while Drive is on.
+        if (!masterEqSettings.drive.enabled)
+            return;
+        static elapsedMillis sinceDriveRefresh;
+        if (sinceDriveRefresh < 66)
+            return;
+        sinceDriveRefresh = 0;
+        driveRefreshLive();
+        return;
+    }
     bool anyDynamic = false;
     for (int b = 0; b < kBands; b++)
     {

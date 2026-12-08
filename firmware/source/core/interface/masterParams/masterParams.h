@@ -93,6 +93,8 @@ class cMasterParams : public ModuleBase
     // Drive page (driveMasterParams.cpp), shown inside the EQ screen
     void driveShow();
     void driveRefresh();
+    void driveRefreshLive();
+    void driveUpdateLive();
     void driveRefreshLabels();
     void driveSelectParam(uint8_t n);
     void driveChangeValue(int16_t value);

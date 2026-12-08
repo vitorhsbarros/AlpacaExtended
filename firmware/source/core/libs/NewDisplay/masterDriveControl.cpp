@@ -1,4 +1,5 @@
 #include "masterDriveControl.h"
+#include "masterDrive.h"
 #include "masterEqDraw.h"
 
 #include <math.h>
@@ -6,39 +7,39 @@
 
 using namespace masterEqDraw;
 
-// Harmonics box and mode list, to the right of the transfer curve.
-static constexpr int kHx0 = 344, kHx1 = 788, kHy0 = 44, kHy1 = 234;
-static constexpr int kBarTop = 78, kBarBottom = 206; // 0 dB .. kBarFloorDb
+// Boxes to the right of the transfer curve, in screen pixels.
+static constexpr int kHx0 = 320, kHx1 = 788, kHy0 = 40, kHy1 = 160;  // harmonics
+static constexpr int kBarTop = 66, kBarBottom = 144;                 // 0 dB .. kBarFloorDb
 static constexpr float kBarFloorDb = -72.0f;
-static constexpr int kLx0 = 344, kLx1 = 788, kLy0 = 244, kLy1 = 344;
-static constexpr int kRowH = 24;
+static constexpr int kGx0 = 320, kGx1 = 788, kGy0 = 168, kGy1 = 262; // mode grid
+static constexpr int kPx0 = 320, kPx1 = 788, kPy0 = 270, kPy1 = 320; // mode panel
+static constexpr int kRowH = 23;
+static constexpr int kReadY = 352; // readout line
 
-static const char* const kModeNames[kMasterDriveModes] = { "DISCRETE CLEAN", "DISCRETE GRIT",
-                                                           "TUBE WARM", "TUBE PUSH" };
-static const char* const kModeNotes[kMasterDriveModes] = {
-    "op-amp style, odd harmonics", "transistor, harder, brighter",
-    "triode style, 2nd harmonic, soft", "pushed tube, 2nd + 3rd, squeezes",
-};
+int masterDriveTfX16(float v)
+{
+    v = v > 1.0f ? 1.0f : (v < -1.0f ? -1.0f : v);
+    const float t = (v + 1.0f) * 0.5f;
+    return (int)lroundf(16.0f * ((float)kMasterDriveTfX0 + t * (float)(kMasterDriveTfX1 - kMasterDriveTfX0)));
+}
 
 int masterDriveTfY16(float v)
 {
-    if (v > 1.0f)
-        v = 1.0f;
-    if (v < -1.0f)
-        v = -1.0f;
+    v = v > 1.0f ? 1.0f : (v < -1.0f ? -1.0f : v);
     const float t = (1.0f - v) * 0.5f;
     return (int)lroundf(16.0f * ((float)kMasterDriveTfY0 + t * (float)(kMasterDriveTfY1 - kMasterDriveTfY0)));
 }
 
-static int tfX16(int i)
-{
-    return 16 * kMasterDriveTfX0 + (16 * (kMasterDriveTfX1 - kMasterDriveTfX0) * i) / (kMasterDrivePoints - 1);
-}
-
 static int barX(int k)
 {
-    const int span = (kHx1 - kHx0 - 40) / kMasterDriveHarmonics;
-    return kHx0 + 20 + span * k + span / 2;
+    const int span = (kHx1 - kHx0 - 30) / kMasterDriveHarmonics;
+    return kHx0 + 15 + span * k + span / 2;
+}
+
+static void box(int x0, int y0, int x1, int y1)
+{
+    fillRect(x0, y0, x1, y1, kColGraphBg);
+    frameRect(x0, y0, x1, y1, kColGraphEdge);
 }
 
 //--------------------------------------------------------------------
@@ -103,9 +104,7 @@ void cMasterDriveControl::update()
 
     fillRect(0, 30, 799, 423, display.getTheme().backgroundColor);
 
-    // Transfer box with a 4x4 grid and the straight line (no drive) for reference.
-    fillRect(kMasterDriveTfX0, kMasterDriveTfY0, kMasterDriveTfX1, kMasterDriveTfY1, kColGraphBg);
-    frameRect(kMasterDriveTfX0, kMasterDriveTfY0, kMasterDriveTfX1, kMasterDriveTfY1, kColGraphEdge);
+    box(kMasterDriveTfX0, kMasterDriveTfY0, kMasterDriveTfX1, kMasterDriveTfY1);
     API_COLOR(kColGrid);
     API_LINE_WIDTH(12);
     API_BEGIN(LINES);
@@ -118,42 +117,30 @@ void cMasterDriveControl::update()
         API_VERTEX2F(kMasterDriveTfX0 + 1, y);
         API_VERTEX2F(kMasterDriveTfX1 - 1, y);
     }
-    API_END();
+    // The straight line: no drive.
     API_COLOR(kColZero);
-    API_LINE_WIDTH(12);
-    API_BEGIN(LINES);
     API_VERTEX2F(kMasterDriveTfX0 + 1, kMasterDriveTfY1 - 1);
     API_VERTEX2F(kMasterDriveTfX1 - 1, kMasterDriveTfY0 + 1);
     API_END();
-    drawText(kMasterDriveTfX0 + 10, kMasterDriveTfY0 + 14, kFont12, 0, kColTextDim, "TRANSFER  out vs in");
+    drawText(kMasterDriveTfX0 + 8, kMasterDriveTfY0 + 13, kFont12, 0, kColTextDim, "TRANSFER  out vs in");
 
-    // Harmonics box.
-    fillRect(kHx0, kHy0, kHx1, kHy1, kColGraphBg);
-    frameRect(kHx0, kHy0, kHx1, kHy1, kColGraphEdge);
-    drawText(kHx0 + 10, kHy0 + 14, kFont12, 0, kColTextDim, "HARMONICS  (-12 dB boost at the current drive)");
-    drawText(kHx1 - 70, kHy0 + 14, kFont12, OPT_RIGHTX, kColDriveOdd, "odd");
-    drawText(kHx1 - 12, kHy0 + 14, kFont12, OPT_RIGHTX, kColDrive, "even");
+    box(kHx0, kHy0, kHx1, kHy1);
+    drawText(kHx0 + 8, kHy0 + 13, kFont12, 0, kColTextDim, "HARMONICS  (-12 dB boost)");
+    drawText(kHx1 - 56, kHy0 + 13, kFont12, OPT_RIGHTX, kColDriveOdd, "odd");
+    drawText(kHx1 - 10, kHy0 + 13, kFont12, OPT_RIGHTX, kColDrive, "even");
     static const char* const kNames[kMasterDriveHarmonics] = { "F", "2", "3", "4", "5", "6", "7", "8" };
     for (int k = 0; k < kMasterDriveHarmonics; k++)
-        drawText(barX(k), kBarBottom + 14, kFont12, OPT_CENTERX, kColTextDim, kNames[k]);
-    API_COLOR(kColGrid);
-    API_LINE_WIDTH(12);
-    API_BEGIN(LINES);
-    API_VERTEX2F(kHx0 + 12, kBarBottom);
-    API_VERTEX2F(kHx1 - 12, kBarBottom);
-    API_END();
+        drawText(barX(k), kHy1 - 8, kFont12, OPT_CENTERX, kColTextDim, kNames[k]);
 
-    // Mode list box.
-    fillRect(kLx0, kLy0, kLx1, kLy1, kColGraphBg);
-    frameRect(kLx0, kLy0, kLx1, kLy1, kColGraphEdge);
-
-    fillRect(0, 356, 799, 404, kColPanel);
+    box(kGx0, kGy0, kGx1, kGy1);
+    box(kPx0, kPy0, kPx1, kPy1);
+    fillRect(0, 330, 799, 374, kColPanel);
 
     API_RESTORE_CONTEXT();
 }
 
 //--------------------------------------------------------------------
-// Stage 1: transfer curve and harmonic bars
+// Stage 1: transfer curve, live marker, harmonic bars
 void cMasterDriveControl::update2()
 {
     if (view == nullptr)
@@ -162,20 +149,29 @@ void cMasterDriveControl::update2()
     stageBegin();
 
     const uint32_t curveColor = view->enabled ? kColDrive : kColCurveBypass;
-
     API_VERTEX_FORMAT(4);
     API_COLOR(curveColor);
-    API_LINE_WIDTH(40);
+    API_LINE_WIDTH(36);
     API_BEGIN(LINE_STRIP);
     for (int i = 0; i < kMasterDrivePoints; i++)
-        API_VERTEX2F(tfX16(i), view->transfer[i]);
+        API_VERTEX2F(view->tfX[i], view->tfY[i]);
+    API_VERTEX2F(view->tfX[0], view->tfY[0]);
     API_END();
     API_VERTEX_FORMAT(0);
 
-    drawText(kMasterDriveTfX1 - 10, kMasterDriveTfY1 - 14, kFont12, OPT_RIGHTX, curveColor,
-             kModeNames[view->mode < kMasterDriveModes ? view->mode : 0]);
+    if (view->liveX >= 0)
+    {
+        fillRect(view->liveBar0, kMasterDriveTfY1 - 6, view->liveBar1, kMasterDriveTfY1 - 3, kColDyn);
+        API_COLOR(kColDyn);
+        API_POINT_SIZE(16 * 5);
+        API_BEGIN(FTPOINTS);
+        API_VERTEX2F(view->liveX, view->liveY);
+        API_END();
+    }
+    drawText(kMasterDriveTfX1 - 8, kMasterDriveTfY1 - 14, kFont12, OPT_RIGHTX, kColDyn, view->liveText);
+    drawText(kMasterDriveTfX1 - 8, kMasterDriveTfY0 + 13, kFont12, OPT_RIGHTX, curveColor,
+             masterEq::driveModeName((masterEq::DriveMode)view->mode));
 
-    const int half = 15;
     char num[8];
     for (int k = 0; k < kMasterDriveHarmonics; k++)
     {
@@ -185,18 +181,18 @@ void cMasterDriveControl::update2()
         const int x = barX(k);
         if (db <= kBarFloorDb)
         {
-            drawText(x, kBarBottom - 10, kFont12, OPT_CENTERX, kColTextDim, "-");
+            drawText(x, kBarBottom - 6, kFont12, OPT_CENTERX, kColTextDim, "-");
             continue;
         }
         const int top = kBarTop + (int)((db / kBarFloorDb) * (float)(kBarBottom - kBarTop));
-        uint32_t c = k == 0 ? kColZero : ((k + 1) % 2 == 0 ? kColDrive : kColDriveOdd);
+        uint32_t c = k == 0 ? kColZero : (k % 2 == 1 ? kColDrive : kColDriveOdd);
         if (!view->enabled && k > 0)
             c = kColCurveBypass;
-        fillRect(x - half, top, x + half, kBarBottom - 1, c);
+        fillRect(x - 13, top, x + 13, kBarBottom, c);
         if (k > 0)
         {
             snprintf(num, sizeof(num), "%d", (int)lroundf(db));
-            drawText(x, top - 10, kFont12, OPT_CENTERX, kColText, num);
+            drawText(x, top - 8, kFont12, OPT_CENTERX, kColText, num);
         }
     }
 
@@ -204,7 +200,7 @@ void cMasterDriveControl::update2()
 }
 
 //--------------------------------------------------------------------
-// Stage 2: mode list, status line
+// Stage 2: mode grid, mode panel, readout, status
 void cMasterDriveControl::update3()
 {
     if (view == nullptr)
@@ -212,23 +208,64 @@ void cMasterDriveControl::update3()
 
     stageBegin();
 
-    for (int m = 0; m < kMasterDriveModes; m++)
+    // Mode grid: two columns of four.
+    for (int m = 0; m < masterEq::kDriveModes; m++)
     {
-        const int y = kLy0 + 14 + m * kRowH;
-        const bool sel = m == view->mode;
-        if (sel)
+        const int col = m < 4 ? 0 : 1;
+        const int row = m & 3;
+        const int x = kGx0 + 5 + col * 232;
+        const int y = kGy0 + 5 + row * kRowH;
+        const bool on = m == view->mode;
+        if (on)
         {
-            fillRect(kLx0 + 4, y - 11, kLx1 - 4, y + 11, kColDriveBg);
-            if (view->modeSelected)
-                frameRect(kLx0 + 4, y - 11, kLx1 - 4, y + 11, kColCurve);
-            drawText(kLx0 + 12, y, kFont14B, 0, kColDrive, ">");
+            fillRect(x, y, x + 226, y + 19, kColDriveBg);
+            if (view->selected == 0)
+                frameRect(x, y, x + 226, y + 19, kColCurve);
+            drawText(x + 6, y + 10, kFont14B, 0, kColDrive, ">");
         }
-        drawText(kLx0 + 28, y, sel ? kFont14B : kFont14, 0, sel ? kColDrive : kColText, kModeNames[m]);
-        drawText(kLx0 + 200, y, kFont12, 0, kColTextDim, kModeNotes[m]);
+        drawText(x + 20, y + 10, on ? kFont14B : kFont14, 0, on ? kColDrive : kColText,
+                 masterEq::driveModeName((masterEq::DriveMode)m));
+        drawText(x + 220, y + 10, kFont12, OPT_RIGHTX, kColTextDim,
+                 masterEq::driveModeFamily((masterEq::DriveMode)m));
     }
 
-    drawText(16, 370, kFont14B, 0, view->enabled ? kColDrive : kColTextDim, view->status);
-    drawText(16, 392, kFont12, 0, kColTextDim, view->hint);
+    // Mode panel: description and the two controls as bars.
+    drawText(kPx0 + 8, kPy0 + 13, kFont12, 0, kColTextDim, view->note);
+    for (int i = 0; i < 2; i++)
+    {
+        const int x = kPx0 + 10 + i * 232;
+        const int y = kPy0 + 35;
+        const bool on = view->selected == 6 + i;
+        float t = view->abBar[i];
+        t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+        drawText(x, y, kFont12, 0, on ? kColCurve : kColDyn, view->abName[i]);
+        fillRect(x + 52, y - 3, x + 142, y + 3, kColGrid);
+        if (t > 0.0f)
+            fillRect(x + 52, y - 3, x + 52 + (int)(90.0f * t), y + 3, on ? kColCurve : kColDrive);
+        drawText(x + 150, y, kFont14B, 0, on ? kColCurve : kColText, view->abValue[i]);
+    }
+
+    // Readout: every value, the selected one framed.
+    int x = 12;
+    for (int i = 0; i < kMasterDriveFields; i++)
+    {
+        const char* label = view->fieldLabel[i];
+        const char* value = view->fieldValue[i];
+        const int lw = textWidth(kFont12, label);
+        const int w = lw + 5 + textWidth(kFont14B, value);
+        const bool on = i == view->selected;
+        if (on)
+        {
+            fillRect(x - 4, kReadY - 12, x + w + 4, kReadY + 11, kColHiBg);
+            frameRect(x - 4, kReadY - 12, x + w + 4, kReadY + 11, kColCurve);
+        }
+        drawText(x, kReadY + 1, kFont12, 0, i >= 6 ? kColDyn : kColTextDim, label);
+        drawText(x + lw + 5, kReadY, kFont14B, 0, on ? kColCurve : kColText, value);
+        x += w + 14;
+    }
+
+    drawText(12, 392, kFont14B, 0, view->enabled ? kColDrive : kColTextDim, view->status);
+    drawText(12, 412, kFont12, 0, kColTextDim, view->hint);
 
     API_RESTORE_CONTEXT();
 }

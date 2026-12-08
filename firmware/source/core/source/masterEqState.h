@@ -22,8 +22,6 @@ void masterEqResetAll();
 // Sends the settings to the audio engine.
 void masterEqApplyBand(int idx);
 void masterEqApplyDrive();
-// Short Drive mode name for button labels ("Tube Warm").
-const char* masterEqDriveModeShort(masterEq::DriveMode mode);
 void masterEqApplyAll();
 
 #endif /* SOURCE_MASTEREQSTATE_H_ */

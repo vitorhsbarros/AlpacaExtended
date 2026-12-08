@@ -168,50 +168,6 @@ float sectionMagDb(const Biquad& c, float fs, float f)
 }
 } // namespace
 
-namespace
-{
-inline float tanhApprox(float x)
-{
-    if (x > 3.0f)
-        return 1.0f;
-    if (x < -3.0f)
-        return -1.0f;
-    const float x2 = x * x;
-    return x * (27.0f + x2) / (27.0f + 9.0f * x2);
-}
-
-// The bare curves, before bias and normalisation.
-inline float curve(DriveMode mode, float x)
-{
-    switch (mode)
-    {
-        case DriveMode::kDiscreteClean: return x / sqrtf(1.0f + x * x);
-        case DriveMode::kDiscreteGrit: return x / sqrtf(sqrtf(1.0f + x * x * x * x));
-        case DriveMode::kTubeWarm: return tanhApprox(x);
-        case DriveMode::kTubePush: return tanhApprox(1.8f * x) / 1.8f;
-        default: return x;
-    }
-}
-
-inline float biasFor(DriveMode mode, float character)
-{
-    // Tubes lean further off-centre than the discrete stages.
-    return character * ((mode == DriveMode::kTubeWarm || mode == DriveMode::kTubePush) ? 0.8f : 0.3f);
-}
-
-inline float slopeAt(DriveMode mode, float b)
-{
-    const float e = 1e-3f;
-    return (curve(mode, b + e) - curve(mode, b - e)) / (2.0f * e);
-}
-} // namespace
-
-float driveShaper(DriveMode mode, float character, float u)
-{
-    const float b = biasFor(mode, character);
-    return (curve(mode, u + b) - curve(mode, b)) / slopeAt(mode, b);
-}
-
 float clampFreq(float f)
 {
     return clampf(f, kMinFreq, kMaxFreq);
@@ -275,41 +231,27 @@ void Processor::init(float sampleRate)
     bypassTarget = false;
     mix = 1.0f;
 
-    // Drive: half-band low-pass (Blackman-windowed sinc, cut-off at the original Nyquist).
-    const int m = (kFirTaps - 1) / 2;
-    float sum = 0.0f;
-    for (int i = 0; i < kFirTaps; i++)
-    {
-        const float t = (float)(i - m);
-        const float sinc = (i == m) ? 0.5f : sinf(kPi * 0.5f * t) / (kPi * t);
-        const float w = 0.42f - 0.5f * cosf(2.0f * kPi * (float)i / (float)(kFirTaps - 1)) +
-                        0.08f * cosf(4.0f * kPi * (float)i / (float)(kFirTaps - 1));
-        fir[i] = sinc * w;
-        sum += fir[i];
-    }
-    for (int i = 0; i < kFirTaps; i++)
-        fir[i] /= sum;
-    memset(upHist, 0, sizeof(upHist));
-    memset(downHist, 0, sizeof(downHist));
-    upPos[0] = upPos[1] = downPos[0] = downPos[1] = 0;
-    dcX[0] = dcX[1] = dcY[0] = dcY[1] = 0.0f;
-    dcCoef = expf(-2.0f * kPi * 10.0f / fs);
-    toneZ1[0] = toneZ1[1] = toneZ2[0] = toneZ2[1] = 0.0f;
-    toneDesigned = 1000.0f;
-    toneGain = 1.0f;
     driveTarget = DriveSettings();
     driveActive = driveTarget;
     driveVersion = 0;
     driveSeen = 0;
-    driveAmount = 0.0f;
-    driveGain = dbToLin(driveActive.driveDb);
+    drive.init(fs);
 }
 
 void Processor::setDrive(const DriveSettings& settings)
 {
     DriveSettings d = settings;
     d.driveDb = clampf(d.driveDb, 0.0f, kMaxDriveDb);
-    d.character = clampf(d.character, 0.0f, 1.0f);
+    for (int m = 0; m < kDriveModes; m++)
+    {
+        DriveModeParams& p = d.params[m];
+        p.depth = clampf(p.depth, 0.0f, 1.0f);
+        p.asym = clampf(p.asym, 0.0f, 1.0f);
+        p.a = clampf(p.a, 0.0f, 1.0f);
+        p.b = clampf(p.b, 0.0f, 1.0f);
+    }
+    if ((int)d.mode >= kDriveModes)
+        d.mode = DriveMode::kTubeWarm;
     d.toneDb = clampf(d.toneDb, -kMaxToneDb, kMaxToneDb);
     d.mix = clampf(d.mix, 0.0f, 1.0f);
     driveVersion = driveVersion + 1;
@@ -621,99 +563,6 @@ AUDIO_CORE_RAM void Processor::runBand(BandState& b, float* left, float* right, 
     }
 }
 
-// One sample of the boost signal in, the saturator's harmonics out (2x oversampled).
-AUDIO_CORE_RAM float Processor::driveResidue(int ch, float d)
-{
-    const DriveMode mode = driveActive.mode;
-    const float g = driveGain;
-    const float b = biasFor(mode, driveActive.character);
-    const float cb = curve(mode, b);
-    const float inv = 1.0f / slopeAt(mode, b);
-
-    float* uh = upHist[ch];
-    float* dh = downHist[ch];
-    int up = upPos[ch];
-    int dp = downPos[ch];
-    for (int phase = 0; phase < 2; phase++)
-    {
-        // Up-sample: zero-stuff and low-pass (gain 2 makes up for the zeros).
-        uh[up] = phase == 0 ? 2.0f * d : 0.0f;
-        float u = 0.0f;
-        int idx = up;
-        for (int k = 0; k < kFirTaps; k++)
-        {
-            u += fir[k] * uh[idx];
-            idx = idx == 0 ? kFirTaps - 1 : idx - 1;
-        }
-        up = up + 1 == kFirTaps ? 0 : up + 1;
-
-        // Harmonics only: the shaped signal minus the straight one.
-        const float r = (curve(mode, g * u + b) - cb) * inv / g - u;
-        dh[dp] = r;
-        dp = dp + 1 == kFirTaps ? 0 : dp + 1;
-    }
-    upPos[ch] = up;
-    downPos[ch] = dp;
-
-    // Down-sample: low-pass, keep every second sample.
-    float y = 0.0f;
-    int idx = dp == 0 ? kFirTaps - 1 : dp - 1;
-    for (int k = 0; k < kFirTaps; k++)
-    {
-        y += fir[k] * dh[idx];
-        idx = idx == 0 ? kFirTaps - 1 : idx - 1;
-    }
-    return y;
-}
-
-AUDIO_CORE_RAM void Processor::runDrive(float* left, float* right, int n)
-{
-    const float amountTarget = driveActive.enabled ? driveActive.mix : 0.0f;
-    const float aStart = driveAmount;
-    float aEnd = aStart + (amountTarget - aStart) * fminf(1.0f, glide * (float)n / (float)kChunk);
-    if (fabsf(aEnd - amountTarget) < 1e-4f)
-        aEnd = amountTarget;
-    driveAmount = aEnd;
-    const float gTarget = dbToLin(driveActive.driveDb);
-    driveGain += (gTarget - driveGain) * fminf(1.0f, glide * (float)n / (float)kChunk);
-    if (fabsf(driveGain - gTarget) < 1e-4f)
-        driveGain = gTarget;
-
-    if (driveActive.toneDb != toneDesigned)
-    {
-        designSection(Shape::kHighShelf, fs, 1000.0f, driveActive.toneDb, 0.7071f, tone);
-        toneGain = powf(10.0f, -driveActive.toneDb / 40.0f);
-        toneDesigned = driveActive.toneDb;
-    }
-
-    const float aInc = (aEnd - aStart) / (float)n;
-    for (int ch = 0; ch < 2; ch++)
-    {
-        float* out = ch == 0 ? left : right;
-        const float* boost = ch == 0 ? boostL : boostR;
-        float x1 = dcX[ch], y1 = dcY[ch], tz1 = toneZ1[ch], tz2 = toneZ2[ch];
-        float a = aStart;
-        for (int i = 0; i < n; i++)
-        {
-            a += aInc;
-            const float r = driveResidue(ch, boost[i]);
-            // DC blocker: asymmetric curves leave an offset.
-            const float hp = r - x1 + dcCoef * y1;
-            x1 = r;
-            y1 = hp;
-            // Tone tilt.
-            const float t = tone.b0 * hp + tz1;
-            tz1 = tone.b1 * hp - tone.a1 * t + tz2;
-            tz2 = tone.b2 * hp - tone.a2 * t;
-            out[i] += a * t * toneGain;
-        }
-        dcX[ch] = fabsf(x1) < kTiny ? 0.0f : x1;
-        dcY[ch] = fabsf(y1) < kTiny ? 0.0f : y1;
-        toneZ1[ch] = fabsf(tz1) < kTiny ? 0.0f : tz1;
-        toneZ2[ch] = fabsf(tz2) < kTiny ? 0.0f : tz2;
-    }
-}
-
 AUDIO_CORE_RAM void Processor::process(float* left, float* right, int n)
 {
     for (int start = 0; start < n; start += kChunk)
@@ -750,10 +599,10 @@ AUDIO_CORE_RAM void Processor::processChunk(float* left, float* right, int n)
         {
             driveActive = driveTarget;
             driveSeen = v;
+            drive.set(driveActive);
         }
     }
-    const float amountTarget = driveActive.enabled ? driveActive.mix : 0.0f;
-    const bool driving = driveAmount > 0.0f || amountTarget > 0.0f;
+    const bool driving = drive.active();
     if (driving)
     {
         memset(boostL, 0, sizeof(float) * n);
@@ -802,7 +651,7 @@ AUDIO_CORE_RAM void Processor::processChunk(float* left, float* right, int n)
     }
 
     if (driving)
-        runDrive(left, right, n);
+        drive.process(boostL, boostR, left, right, n);
 
     // Output gain, ramped across the chunk.
     const float gTarget = dbToLin(outputDbTarget);
