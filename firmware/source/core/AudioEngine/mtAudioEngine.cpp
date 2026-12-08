@@ -537,17 +537,25 @@ void audioEngine::connectInputToOutput(AudioInput* input, AudioOutput* output)
 
 void audioEngine::connectMixerToOutput(MixerAndFxs<kVoices>* mixerAndFxs, AudioOutput* output)
 {
+    // Alpaca: the master mix goes through the master EQ on its way to the limiter, so the line
+    // out, USB audio and renders all hear it.
     connections.push_back(
       new AudioConnection(mixerAndFxs->getTracksAndSendsMixer(MixerAndFxChannelType::kLeft),
                           0,
-                          output->getLimiter(AudioOutput::OutputChannels::kLeft),
+                          &masterEqEffect,
                           0));
 
     connections.push_back(
       new AudioConnection(mixerAndFxs->getTracksAndSendsMixer(MixerAndFxChannelType::kRight),
                           0,
-                          output->getLimiter(AudioOutput::OutputChannels::kRight),
-                          0));
+                          &masterEqEffect,
+                          1));
+
+    connections.push_back(new AudioConnection(
+      &masterEqEffect, 0, output->getLimiter(AudioOutput::OutputChannels::kLeft), 0));
+
+    connections.push_back(new AudioConnection(
+      &masterEqEffect, 1, output->getLimiter(AudioOutput::OutputChannels::kRight), 0));
 
 #ifdef PLATFORM_IMX
     static constexpr int kPolyverbLeftUsbStreamIdx = 16;
