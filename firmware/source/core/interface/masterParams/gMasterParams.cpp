@@ -2023,6 +2023,7 @@ void cMasterParams::refreshOtherMixerVolume()
 
 void cMasterParams::hideControlUnderMenu()
 {
+    eqHideScreen();
     if (displayType == displayMode::mixerDelayReverb)
     {
         for (int idx = 0; idx < screenPositionCount; idx++)

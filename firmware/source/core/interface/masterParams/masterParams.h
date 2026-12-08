@@ -5,6 +5,7 @@
 #include "mtKeyboardManager.h"
 
 #include "mtStructs.h"
+#include "masterEqControl.h"
 
 #undef MAX_SELECT_NODES
 #define MAX_SELECT_NODES 7
@@ -73,6 +74,24 @@ class cMasterParams : public ModuleBase
     // EQ
     void showEqualizerScreen();
     void showEqualizerBand(uint8_t n);
+
+    // Alpaca master EQ screen (eqMasterParams.cpp)
+    void eqShowScreen();
+    void eqHideScreen();
+    void eqRefresh();
+    void eqRefreshLabels();
+    void eqChangeValue(int16_t value);
+    void eqStepParam(int dir);
+    void eqStepBand(int dir);
+    void eqBandButton(uint8_t n);
+    void eqResetValue();
+    void eqToggleBypass();
+    hControl masterEqControl = -1;
+    strMasterEqView masterEqView;
+    uint8_t eqBand = 2;
+    uint8_t eqParam = 1;
+    char eqLabelText[8][16];
+    char eqLabelText2[8][16];
 
     enum displayMode
     {

@@ -176,6 +176,7 @@ typedef enum enControlId
 #ifdef TRACKER_MINI
     controlIdNdlrPanel,
 #endif
+    controlIdMasterEq,
 
     /*
      *

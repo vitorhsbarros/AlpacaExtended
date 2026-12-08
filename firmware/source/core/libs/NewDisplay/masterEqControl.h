@@ -1,0 +1,74 @@
+#ifndef LIBS_NEWDISPLAY_MASTEREQCONTROL_H_
+#define LIBS_NEWDISPLAY_MASTEREQCONTROL_H_
+
+// Alpaca master EQ screen: the curve over a log frequency grid, a dot per band, and a readout of
+// the selected band's values. The Master screen (interface/masterParams) fills in a
+// strMasterEqView and passes it with setData(); this file only draws.
+
+#include "displayControls.h"
+#include <stdint.h>
+
+constexpr int kMasterEqBands = 6;
+constexpr int kMasterEqCurvePoints = 124;
+constexpr int kMasterEqFields = 8;
+constexpr int kMasterEqFieldLabelLen = 8;
+constexpr int kMasterEqFieldValueLen = 12;
+
+// Graph area in screen pixels (inclusive). The title bar sits above, the button labels below.
+constexpr int kMasterEqGraphX0 = 48;
+constexpr int kMasterEqGraphX1 = 788;
+constexpr int kMasterEqGraphY0 = 40;
+constexpr int kMasterEqGraphY1 = 330;
+constexpr float kMasterEqGraphDbRange = 18.0f; // +-dB at the top and bottom edges
+
+struct strMasterEqDot
+{
+    int16_t x, y; // pixels
+    uint8_t enabled;
+};
+
+struct strMasterEqView
+{
+    // Curves, as y positions in 1/16 pixel, at kMasterEqCurvePoints evenly spaced x positions.
+    int16_t total[kMasterEqCurvePoints];
+    int16_t band[kMasterEqCurvePoints]; // selected band alone (only when it is enabled)
+    uint8_t bandVisible;
+    uint8_t selected; // 0..5
+    uint8_t bypass;
+    strMasterEqDot dot[kMasterEqBands];
+
+    // Readout under the graph: label/value pairs, one of them highlighted.
+    uint8_t fieldCount;
+    uint8_t fieldSelected;
+    char fieldLabel[kMasterEqFields][kMasterEqFieldLabelLen];
+    char fieldValue[kMasterEqFields][kMasterEqFieldValueLen];
+};
+
+// Colour of each band, shared with the button labels.
+uint32_t masterEqBandColor(int band);
+// Graph mapping helpers (pixels).
+int masterEqFreqToX(float freq);
+float masterEqXToFreq(int x);
+int masterEqDbToY16(float db); // 1/16 pixel, clamped to the graph
+
+class cMasterEqControl : public cDisplayControl
+{
+  public:
+    cMasterEqControl(strControlProperties* properties = nullptr);
+    virtual ~cMasterEqControl();
+
+    virtual void update();  // stage 0: background, grid, scale
+    virtual void update2(); // stage 1: curves and band dots
+    virtual void update3(); // stage 2: readout
+
+    virtual void setStyle(uint32_t style);
+    virtual void setText(const char* text);
+    virtual void setValue(int value);
+    virtual void setColors(const uint32_t* colors);
+    virtual void setData(void* data);
+
+  private:
+    const strMasterEqView* view = nullptr;
+};
+
+#endif /* LIBS_NEWDISPLAY_MASTEREQCONTROL_H_ */

@@ -71,6 +71,7 @@ static void functLimiterCancel();
 // equalizer
 static void functSelectEqualizerBand(uint8_t n, uint8_t state);
 static void functEqualizerCancel();
+static void functEqualizerBypass();
 
 static void functEncoder(int16_t value);
 static void functSwitchModule(uint8_t button);
@@ -548,7 +549,7 @@ static void functEncoder(int16_t value)
     }
     else if (MP->isEqualizerScreen)
     {
-        MP->changeEqualizerBandAdjust(MP->selectedPlaceEqualizer, value);
+        MP->eqChangeValue(value);
     }
     else
     {
@@ -602,9 +603,7 @@ static void functLeft()
     }
     else if (MP->isEqualizerScreen)
     {
-        if (MP->selectedPlaceEqualizer > 0)
-            MP->selectedPlaceEqualizer--;
-        MP->refreshEqualizerFrame();
+        MP->eqStepBand(-1);
     }
     else
     {
@@ -666,9 +665,7 @@ static void functRight()
     }
     else if (MP->isEqualizerScreen)
     {
-        if (MP->selectedPlaceEqualizer < MP->frameData.placesCount - 1)
-            MP->selectedPlaceEqualizer++;
-        MP->refreshEqualizerFrame();
+        MP->eqStepBand(1);
     }
     else
     {
@@ -781,7 +778,7 @@ static void functUp()
     }
     else if (MP->isEqualizerScreen)
     {
-        MP->changeEqualizerBandAdjust(MP->selectedPlaceEqualizer, 1);
+        MP->eqStepParam(-1);
     }
     else
     {
@@ -885,7 +882,7 @@ static void functDown()
     }
     else if (MP->isEqualizerScreen)
     {
-        MP->changeEqualizerBandAdjust(MP->selectedPlaceEqualizer, -1);
+        MP->eqStepParam(1);
     }
     else
     {
@@ -990,7 +987,7 @@ static void functDelete()
     }
     else if (MP->isEqualizerScreen)
     {
-        MP->setDefaultEqualizerBandAdjust(MP->selectedPlaceEqualizer);
+        MP->eqResetValue();
     }
     else
     {
@@ -1169,6 +1166,7 @@ void cMasterParams::returnToScreen()
 }
 void cMasterParams::switchToMaster()
 {
+    eqHideScreen();
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonShift);
 
@@ -1193,6 +1191,7 @@ void cMasterParams::switchToMaster()
 }
 void cMasterParams::switchToMixer()
 {
+    eqHideScreen();
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
 
     ip->setButtonObj(interfaceButton0, functSoloMuteTrack);
@@ -1223,6 +1222,7 @@ void cMasterParams::switchToMixer()
 
 void cMasterParams::switchToMixerDelayReverb()
 {
+    eqHideScreen();
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonRec);
 
@@ -1253,6 +1253,7 @@ void cMasterParams::switchToMixerDelayReverb()
 
 void cMasterParams::switchToDelayScreen()
 {
+    eqHideScreen();
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonShift);
 
@@ -1275,6 +1276,7 @@ void cMasterParams::switchToDelayScreen()
 
 void cMasterParams::switchToReverbScreen()
 {
+    eqHideScreen();
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonShift);
 
@@ -1295,6 +1297,7 @@ void cMasterParams::switchToReverbScreen()
 
 void cMasterParams::switchToLimiterScreen()
 {
+    eqHideScreen();
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonShift);
 
@@ -1322,12 +1325,15 @@ void cMasterParams::switchToEqualizerScreen()
     ip->setButtonObj(interfaceButton2, functSelectEqualizerBand);
     ip->setButtonObj(interfaceButton3, functSelectEqualizerBand);
     ip->setButtonObj(interfaceButton4, functSelectEqualizerBand);
+    ip->setButtonObj(interfaceButton5, functSelectEqualizerBand);
+    ip->setButtonObj(interfaceButton6, buttonPress, functEqualizerBypass);
 
     ip->setButtonObj(interfaceButton7, buttonPress, functEqualizerCancel);
 
     keyboardManager.deactivateKeyboard();
 
-    showEqualizerScreen();
+    // Alpaca: parametric master EQ screen (eqMasterParams.cpp)
+    eqShowScreen();
 
     displayType = displayMode::masterValues;
     isEqualizerScreen = true;
@@ -1516,9 +1522,13 @@ static void functSelectEqualizerBand(uint8_t n, uint8_t state)
 {
     if (state == buttonPress)
     {
-        MP->selectedPlaceEqualizer = n;
-        MP->refreshEqualizerFrame();
+        MP->eqBandButton(n);
     }
+}
+
+static void functEqualizerBypass()
+{
+    MP->eqToggleBypass();
 }
 
 static void functEqualizerCancel()

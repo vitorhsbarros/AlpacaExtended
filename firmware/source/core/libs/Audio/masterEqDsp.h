@@ -75,6 +75,8 @@ struct Biquad
 // Coefficient design. Exposed for tests and for drawing the curve on screen.
 // Returns the number of biquad sections written to out (0 means "no filtering").
 int designBand(const BandSettings& band, float sampleRate, Biquad out[kMaxSections]);
+// Magnitude in dB of designed sections at a frequency.
+float sectionsResponseDb(const Biquad* sections, int count, float sampleRate, float freq);
 // Magnitude in dB of a band's response at a frequency (curve display, tests).
 float bandResponseDb(const BandSettings& band, float sampleRate, float freq);
 

@@ -188,14 +188,19 @@ int designBand(const BandSettings& band, float sampleRate, Biquad out[kMaxSectio
     return designWith(band.shape, band.slope, band.freq, band.gainDb, band.q, sampleRate, out);
 }
 
+float sectionsResponseDb(const Biquad* sections, int count, float sampleRate, float freq)
+{
+    float db = 0.0f;
+    for (int i = 0; i < count; i++)
+        db += sectionMagDb(sections[i], sampleRate, freq);
+    return db;
+}
+
 float bandResponseDb(const BandSettings& band, float sampleRate, float freq)
 {
     Biquad c[kMaxSections];
     const int n = designBand(band, sampleRate, c);
-    float db = 0.0f;
-    for (int i = 0; i < n; i++)
-        db += sectionMagDb(c[i], sampleRate, freq);
-    return db;
+    return sectionsResponseDb(c, n, sampleRate, freq);
 }
 
 // ---------------------------------------------------------------------------------------------

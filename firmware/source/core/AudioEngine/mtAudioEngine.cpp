@@ -10,6 +10,7 @@
 #include "metronomeBeep.h"
 #include "mtMidi.h"
 #include "mtMasterEnhancer.h"
+#include "masterEqState.h"
 #include "mtStructs.h"
 #include "sampleRecorder/sampleRecorder.h"
 #include "tempoSyncRateValues.h"
@@ -257,8 +258,10 @@ void audioEngine::init(Platform* platform, [[maybe_unused]] Synth* synth)
     masterEnhancer.setCodec(codec);
     codec->enableHardwareProcessor(true);
 
-    masterEnhancer.fiveBandsEq.enable(mtProject.values.eqBandAdjustment);
+    // Alpaca: the codec's 5-band graphic EQ stays flat; the parametric master EQ replaces it.
+    masterEnhancer.fiveBandsEq.disable();
     masterEnhancer.enable();
+    masterEqResetAll();
 
     setLineInOutType(mtConfig.general.lineInOutType);
 

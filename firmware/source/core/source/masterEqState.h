@@ -1,0 +1,25 @@
+#ifndef SOURCE_MASTEREQSTATE_H_
+#define SOURCE_MASTEREQSTATE_H_
+
+// Alpaca master EQ settings: what the EQ screen edits and what gets saved with a project.
+
+#include "masterEqDsp.h"
+
+struct strMasterEqSettings
+{
+    masterEq::BandSettings band[masterEq::kBands];
+    float outputDb = 0.0f;
+    bool bypass = false;
+};
+
+extern strMasterEqSettings masterEqSettings;
+
+// The starting point for band idx: a sensible shape and frequency for its position, switched off.
+masterEq::BandSettings masterEqDefaultBand(int idx);
+// Every band back to its default (off), output 0 dB, not bypassed.
+void masterEqResetAll();
+// Sends the settings to the audio engine.
+void masterEqApplyBand(int idx);
+void masterEqApplyAll();
+
+#endif /* SOURCE_MASTEREQSTATE_H_ */
