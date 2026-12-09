@@ -23,7 +23,7 @@ const char* const saturationListTexts[5] = { "Hard Clip",
                                              "Soft Clip",
                                              "Saturate",
                                              "Overdrive",
-                                             "Drive+"
+                                             "Overdrive 2"
 
 };
 
@@ -298,8 +298,7 @@ void cMasterParams::showMasterScreen()
     display.setControlText2(label[3], "");
     display.setControlText(label[4], "EQ");
     display.setControlText2(label[4], " ");
-    display.setControlText(label[5], "Drive");
-    display.setControlText2(label[5], " ");
+    masterDriveLabel();
     display.setControlText(label[6], "Bass Boost");
     display.setControlText(label[7], "Space");
     display.setControlText2(label[7], " ");
@@ -1212,15 +1211,17 @@ void cMasterParams::showSaturationType()
     masterDriveLabel();
 }
 
+// Line 1: the master Drive (opened with button 6). Line 2: Tracker CE's mix-bus clip type,
+// cycled with Shift + 6.
 void cMasterParams::masterDriveLabel()
 {
-    static char text[24];
     const masterEq::DriveSettings& d = masterEqSettings.drive;
-    if (!d.enabled)
-        snprintf(text, sizeof(text), "off");
-    else
-        snprintf(text, sizeof(text), "%s%s", masterEq::driveModeShort(d.mode), d.wholeMix ? " mix" : " EQ");
-    display.setControlText2(label[5], text);
+    const char* drive = !d.enabled ? "Drive off" : (d.wholeMix ? "Drive mix" : "Drive EQ");
+    uint8_t clip = mtProject.values.saturationType;
+    if (clip >= (uint8_t)SaturationType::kSaturationTypeEnd)
+        clip = 0;
+    display.setControlText(label[5], drive);
+    display.setControlText2(label[5], saturationListTexts[clip]);
     display.refreshControl(label[5]);
 }
 

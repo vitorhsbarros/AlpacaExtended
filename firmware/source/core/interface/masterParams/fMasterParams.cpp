@@ -1060,12 +1060,16 @@ static void functSwitchToEqualizerScreen()
 
 static void functSelectSaturation()
 {
-    // Alpaca: button 6 opens the master Drive page (inside the EQ screen).
-    MP->busCompOpen = false;
-    MP->switchToEqualizerScreen();
-    MP->driveShow();
-    return;
-    if (MP->selectedPlace == 5)
+    // Alpaca: button 6 opens the master Drive page (inside the EQ screen); Shift + 6 cycles
+    // Tracker CE's mix-bus clip type (its old Saturation).
+    if (!MP->buttons->isButtonPressed(interfaceButtonShift))
+    {
+        MP->busCompOpen = false;
+        MP->switchToEqualizerScreen();
+        MP->driveShow();
+        return;
+    }
+    if (true)
     {
         if ((int)mtProject.values.saturationType < (int)SaturationType::kSaturationTypeEnd - 1)
         {
