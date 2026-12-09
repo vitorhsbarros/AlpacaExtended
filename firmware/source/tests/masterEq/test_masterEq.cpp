@@ -479,9 +479,79 @@ static void testOversampler()
     CHECK(maxErr < 1e-5f, "polyphase matches the direct form (%.2e)", maxErr);
 }
 
+// Whole-mix Drive: drives the signal itself, with no band on; switching scope is smooth.
+static void testDriveWholeMix()
+{
+    for (int m = 0; m < kDriveModes; m++)
+    {
+        const DriveMode mode = (DriveMode)m;
+        Processor q;
+        q.init(kFs);
+        DriveSettings d = driveOn(mode);
+        d.wholeMix = true;
+        q.setDrive(d);
+        CHECK(!q.isTransparent(), "%s: whole-mix Drive is not transparent", driveModeName(mode));
+        Signal s = sine(220.0f, 44100, 0.3f, 0.3f);
+        run(q, s);
+        const float h = harmonicsDb(s, 220.0f);
+        CHECK(h > -50.0f, "%s: whole mix has harmonics with no band on (%.1f dB)", driveModeName(mode), h);
+        bool finite = true;
+        for (float v : s.l)
+            finite = finite && std::isfinite(v) && std::fabs(v) < 4.0f;
+        CHECK(finite, "%s: whole mix finite", driveModeName(mode));
+    }
+    // Scope changes while playing: EQ-linked -> whole mix -> EQ-linked -> off, no jumps.
+    {
+        Processor q;
+        q.init(kFs);
+        q.setBand(0, band(Shape::kBell, 220.0f, 6.0f, 1.0f));
+        DriveSettings d = driveOn(DriveMode::kTubeWarm, 12.0f, 0.7f);
+        q.setDrive(d);
+        Signal s = sine(220.0f, 4 * 22050, 0.3f, 0.3f);
+        const float natural = 0.3f * 2.0f * (float)M_PI * 220.0f / kFs * 2.0f; // boosted, driven
+        for (size_t i = 0; i < s.l.size(); i += 128)
+        {
+            if (i == 22016)
+            {
+                d.wholeMix = true;
+                q.setDrive(d);
+            }
+            if (i == 44032)
+            {
+                d.wholeMix = false;
+                q.setDrive(d);
+            }
+            if (i == 66048)
+            {
+                d.enabled = false;
+                q.setDrive(d);
+            }
+            q.process(&s.l[i], &s.r[i], 128);
+        }
+        const float step = maxStep(s.l, 4410, s.l.size());
+        CHECK(step < natural * 2.5f, "scope changes stay smooth: %.4f vs %.4f", step, natural);
+    }
+    // Off again: transparent once faded.
+    {
+        Processor q;
+        q.init(kFs);
+        DriveSettings d = driveOn(DriveMode::kTape);
+        d.wholeMix = true;
+        q.setDrive(d);
+        Signal s = sine(220.0f, 4096, 0.3f, 0.3f);
+        run(q, s);
+        d.enabled = false;
+        q.setDrive(d);
+        Signal t = sine(220.0f, 44100, 0.3f, 0.3f);
+        run(q, t);
+        CHECK(q.isTransparent(), "whole-mix Drive off: transparent again after the fade");
+    }
+}
+
 static void testDrive()
 {
     testOversampler();
+    testDriveWholeMix();
     const int n = 44100;
     const float f0 = 220.0f;
     for (int m = 0; m < kDriveModes; m++)

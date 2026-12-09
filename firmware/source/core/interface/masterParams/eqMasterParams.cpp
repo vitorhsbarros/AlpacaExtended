@@ -269,7 +269,8 @@ void cMasterParams::eqRefreshLabels()
     if (masterEqSettings.bypass)
         snprintf(eqLabelText2[6], sizeof(eqLabelText2[6]), "EQ BYPASSED");
     else if (masterEqSettings.drive.enabled)
-        snprintf(eqLabelText2[6], sizeof(eqLabelText2[6]), "%s", driveModeShort(masterEqSettings.drive.mode));
+        snprintf(eqLabelText2[6], sizeof(eqLabelText2[6]), "%s%s", driveModeShort(masterEqSettings.drive.mode),
+                 masterEqSettings.drive.wholeMix ? " mix" : "");
     else
         snprintf(eqLabelText2[6], sizeof(eqLabelText2[6]), "off");
     display.setControlText(label[6], eqLabelText[6]);

@@ -1060,6 +1060,11 @@ static void functSwitchToEqualizerScreen()
 
 static void functSelectSaturation()
 {
+    // Alpaca: button 6 opens the master Drive page (inside the EQ screen).
+    MP->busCompOpen = false;
+    MP->switchToEqualizerScreen();
+    MP->driveShow();
+    return;
     if (MP->selectedPlace == 5)
     {
         if ((int)mtProject.values.saturationType < (int)SaturationType::kSaturationTypeEnd - 1)
@@ -2273,6 +2278,10 @@ void changeLimiterSidechain(int16_t value)
 
 void changeSaturationType(int16_t value)
 {
+    // Alpaca: the Master screen's Saturation is replaced by the master Drive (button 6). The
+    // mixer's clip type stays as the project saved it, so old projects sound the same.
+    (void)value;
+    return;
     mtProject.values.saturationType = clamp<int>((int)mtProject.values.saturationType + (int)value,
                                                  (int)SaturationType::kSaturationMin,
                                                  (int)SaturationType::kSaturationTypeEnd - 1);
@@ -2336,6 +2345,7 @@ void setDefaultMasterVolume()
 
 void setDefaultSaturationType()
 {
+    return; // Alpaca: see changeSaturationType
     mtProject.values.saturationType = SaturationType::kSoftClip;
 
     engine.setSaturationType((SaturationType)mtProject.values.saturationType);

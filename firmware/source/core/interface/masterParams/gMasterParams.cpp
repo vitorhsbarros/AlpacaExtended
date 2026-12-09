@@ -6,6 +6,7 @@
 #include "util_math.h"
 #include <cmath>
 #include <masterParams/masterParams.h>
+#include "masterEqState.h"
 
 static const uint16_t framesPlaces[8][4] = {
     { 0 + 1, 31, 800 / 8 - 3, 391 },
@@ -276,7 +277,7 @@ void cMasterParams::showMasterScreen()
     display.setControlHide(delaySyncEnableList);
     display.setControlHide(delaySyncRateList);
     display.setControlHide(limiterSidechainList);
-    display.setControlShow(saturationList);
+    display.setControlHide(saturationList); // Alpaca: button 6 is the master Drive now
 
     display.refreshControl(saturationList);
 
@@ -297,7 +298,7 @@ void cMasterParams::showMasterScreen()
     display.setControlText2(label[3], "");
     display.setControlText(label[4], "EQ");
     display.setControlText2(label[4], " ");
-    display.setControlText(label[5], "Saturation");
+    display.setControlText(label[5], "Drive");
     display.setControlText2(label[5], " ");
     display.setControlText(label[6], "Bass Boost");
     display.setControlText(label[7], "Space");
@@ -1207,10 +1208,19 @@ void cMasterParams::showVolume()
 
 void cMasterParams::showSaturationType()
 {
-    display.setControlValue(saturationList, mtProject.values.saturationType);
-    display.refreshControl(saturationList);
+    // Alpaca: button 6 shows and opens the master Drive instead of Tracker CE's Saturation.
+    masterDriveLabel();
+}
 
-    display.setControlText2(label[5], saturationListTexts[mtProject.values.saturationType]);
+void cMasterParams::masterDriveLabel()
+{
+    static char text[24];
+    const masterEq::DriveSettings& d = masterEqSettings.drive;
+    if (!d.enabled)
+        snprintf(text, sizeof(text), "off");
+    else
+        snprintf(text, sizeof(text), "%s%s", masterEq::driveModeShort(d.mode), d.wholeMix ? " mix" : " EQ");
+    display.setControlText2(label[5], text);
     display.refreshControl(label[5]);
 }
 

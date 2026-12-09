@@ -110,6 +110,9 @@ class cMasterParams : public ModuleBase
     void driveStepParam(int dir);
     void driveResetValue();
     void driveToggle();
+    void driveToggleScope(); // EQ-linked <-> whole mix
+    void driveRefreshTitle();
+    void masterDriveLabel(); // Master screen button 6
     hControl masterDriveControl = -1;
     strMasterDriveView& masterDriveView = masterDriveViewStorage();
     bool eqDriveView = false;

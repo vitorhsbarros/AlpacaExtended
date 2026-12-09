@@ -51,6 +51,7 @@ struct DriveSettings
     float driveDb = 12.0f; // 0..24: gain into the shaper (shared by all modes)
     float toneDb = 0.0f;   // -6..+6: tilt of the harmonics around 1 kHz (shared)
     float mix = 0.7f;      // 0..1: how much of the harmonics is added (shared)
+    bool wholeMix = false; // false: only what the EQ boosts (EQ-linked); true: the whole mix
     DriveModeParams params[kDriveModes];
 
     DriveSettings();
@@ -190,6 +191,8 @@ class DriveEngine
     void set(const DriveSettings& s);
     // True while there is anything to add (on, or fading out).
     bool active() const { return amount > 0.0f || amountTarget() > 0.0f || pendingMode; }
+    // The scope being heard now (a change waits for the fade-out, like a mode change).
+    bool wholeMix() const { return settings.wholeMix; }
     // Adds the harmonics of boostL/R to outL/R (n <= 128).
     void process(const float* boostL, const float* boostR, float* outL, float* outR, int n);
     // How hard the music hits the curve: peak of the boost times the drive gain, smoothed.

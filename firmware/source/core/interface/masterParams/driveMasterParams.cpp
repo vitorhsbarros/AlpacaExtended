@@ -1,7 +1,7 @@
 // Alpaca master Drive page, opened with button 7 on the master EQ screen. Drive is EQ-linked:
 // only what the bands boost is saturated, cuts stay clean and a flat EQ is not coloured.
 //
-// Buttons: 1 Mode (press again: Drive on/off), 2 Drive, 3 Depth, 4 Asym, 5 Tone, 6 Mix,
+// Buttons: 1 Mode (press again: Drive on/off; Shift + 1: EQ-linked / whole mix), 2 Drive, 3 Depth, 4 Asym, 5 Tone, 6 Mix,
 // 7 the mode's own controls (press again to swap A and B), 8 back to the EQ. Up/Down and
 // Left/Right walk all eight values, the +/- buttons change the selected one (inner pair fine,
 // outer pair coarse), Delete resets it.
@@ -62,13 +62,19 @@ void cMasterParams::driveShow()
     if (masterDriveControl < 0)
         return;
     eqDriveView = true;
-    titleBar->setTitle("Master Drive  (EQ-linked, 2x oversampled)");
+    driveRefreshTitle();
     display.setControlHide(masterEqControl);
     display.refreshControl(masterEqControl);
     display.setControlValue(masterDriveControl, kMasterPageDrive);
     display.setControlData(masterDriveControl, &masterDriveView);
     display.setControlShow(masterDriveControl);
     driveRefresh();
+}
+
+void cMasterParams::driveRefreshTitle()
+{
+    titleBar->setTitle(masterEqSettings.drive.wholeMix ? "Master Drive  (whole mix, 2x oversampled)"
+                                                       : "Master Drive  (EQ-linked, 2x oversampled)");
 }
 
 void cMasterParams::driveUpdateLive()
@@ -206,14 +212,19 @@ void cMasterParams::driveRefresh()
     }
     if (!d.enabled)
         snprintf(v.status, sizeof(v.status), "Drive is off. Press Mode again to switch it on.");
+    else if (d.wholeMix && masterEqSettings.bypass)
+        snprintf(v.status, sizeof(v.status), "The EQ is bypassed, and Drive with it.");
+    else if (d.wholeMix)
+        snprintf(v.status, sizeof(v.status), "Driving the whole mix (after the EQ).");
     else if (masterEqSettings.bypass)
         snprintf(v.status, sizeof(v.status), "The EQ is bypassed, so nothing is driven.");
     else if (boosting == 0)
         snprintf(v.status, sizeof(v.status), "No band boosts, so nothing is driven yet.");
     else
         snprintf(v.status, sizeof(v.status), "Driving the boost of band%s %s", boosting > 1 ? "s" : "", list);
-    snprintf(v.hint, sizeof(v.hint), "Cuts stay clean.  up/down: value  +/-: change  delete: reset  7: %s/%s",
-             v.abName[0], v.abName[1]);
+    snprintf(v.hint, sizeof(v.hint), "%s  up/down: value  +/-: change  7: %s/%s  Shift+1: %s",
+             d.wholeMix ? "Whole mix." : "Cuts stay clean.", v.abName[0], v.abName[1],
+             d.wholeMix ? "EQ-linked" : "whole mix");
 
     driveUpdateLive();
     display.refreshControl(masterDriveControl);
@@ -255,6 +266,11 @@ void cMasterParams::driveRefreshLabels()
 
 void cMasterParams::driveSelectParam(uint8_t n)
 {
+    if (n == 0 && buttons->isButtonPressed(interfaceButtonShift))
+    {
+        driveToggleScope();
+        return;
+    }
     if (n == 0 && driveParam == kDriveMode)
     {
         driveToggle();
@@ -332,6 +348,14 @@ void cMasterParams::driveResetValue()
         default: return;
     }
     masterEqApplyDrive();
+    driveRefresh();
+}
+
+void cMasterParams::driveToggleScope()
+{
+    masterEqSettings.drive.wholeMix = !masterEqSettings.drive.wholeMix;
+    masterEqApplyDrive();
+    driveRefreshTitle();
     driveRefresh();
 }
 

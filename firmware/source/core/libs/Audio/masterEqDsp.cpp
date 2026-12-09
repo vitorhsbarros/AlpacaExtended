@@ -295,6 +295,9 @@ bool Processor::isTransparent() const
 {
     if (bypassTarget && mix <= 0.0f)
         return true;
+    // Whole-mix Drive colours the signal even with every band off (and while it fades out).
+    if ((driveTarget.enabled && driveTarget.wholeMix) || (drive.active() && drive.wholeMix()))
+        return false;
     if (outputDbTarget != 0.0f || outputGain != 1.0f)
         return false;
     for (int i = 0; i < kBands; i++)
@@ -603,7 +606,8 @@ AUDIO_CORE_RAM void Processor::processChunk(float* left, float* right, int n)
         }
     }
     const bool driving = drive.active();
-    if (driving)
+    const bool driveAll = driving && drive.wholeMix(); // whole mix: no boost tracking needed
+    if (driving && !driveAll)
     {
         memset(boostL, 0, sizeof(float) * n);
         memset(boostR, 0, sizeof(float) * n);
@@ -633,7 +637,7 @@ AUDIO_CORE_RAM void Processor::processChunk(float* left, float* right, int n)
 
         if (b.sections == 0 || (wetStart <= 0.0f && wetEnd <= 0.0f))
             continue;
-        const bool boosting = driving && canBeDynamic(b.active.shape) && (b.gainDb + b.dynOffset) > 0.0f;
+        const bool boosting = driving && !driveAll && canBeDynamic(b.active.shape) && (b.gainDb + b.dynOffset) > 0.0f;
         if (boosting)
         {
             memcpy(preL, left, sizeof(float) * n);
@@ -650,7 +654,9 @@ AUDIO_CORE_RAM void Processor::processChunk(float* left, float* right, int n)
         }
     }
 
-    if (driving)
+    if (driveAll)
+        drive.process(left, right, left, right, n); // reads each sample before adding to it
+    else if (driving)
         drive.process(boostL, boostR, left, right, n);
 
     // Output gain, ramped across the chunk.

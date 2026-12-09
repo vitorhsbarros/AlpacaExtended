@@ -509,9 +509,9 @@ void DriveEngine::set(const DriveSettings& in)
     s.toneDb = clampf(s.toneDb, -kMaxToneDb, kMaxToneDb);
     s.mix = clamp01(s.mix);
 
-    if (s.mode != modeNow && amount > 0.0f)
+    if ((s.mode != modeNow || s.wholeMix != settings.wholeMix) && amount > 0.0f)
     {
-        // Fade the old mode out first; process() switches when it reaches zero.
+        // Fade the old mode (or scope) out first; process() switches when it reaches zero.
         pending = s;
         pendingMode = true;
         settings.enabled = s.enabled;
