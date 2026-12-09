@@ -8,6 +8,7 @@
 #include "masterEqControl.h"
 #include "masterDriveControl.h"
 #include "masterBusCompControl.h"
+#include "masterPagesControl.h"
 
 // Alpaca master EQ / Drive screen data, kept in on-chip RAM (OCRAM) rather than the fast DTCM
 // (eqMasterParams.cpp).

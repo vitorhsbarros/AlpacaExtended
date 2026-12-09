@@ -57,24 +57,15 @@ float s_tfPeak = 1.0f; // scale of the drawn transfer curve, for the live marker
 
 void cMasterParams::driveShow()
 {
+    // The Drive page shares the EQ page's display slot (created by eqShowScreen).
+    masterDriveControl = masterEqControl;
     if (masterDriveControl < 0)
-    {
-        strControlProperties prop;
-        prop.colors = nullptr;
-        prop.text = nullptr;
-        prop.data = &masterDriveView;
-        prop.style = 0;
-        prop.value = 0;
-        prop.x = 0;
-        prop.y = 30;
-        prop.w = 800;
-        prop.h = 394;
-        masterDriveControl = display.createControl<cMasterDriveControl>(&prop);
-    }
+        return;
     eqDriveView = true;
     titleBar->setTitle("Master Drive  (EQ-linked, 2x oversampled)");
     display.setControlHide(masterEqControl);
     display.refreshControl(masterEqControl);
+    display.setControlValue(masterDriveControl, kMasterPageDrive);
     display.setControlData(masterDriveControl, &masterDriveView);
     display.setControlShow(masterDriveControl);
     driveRefresh();

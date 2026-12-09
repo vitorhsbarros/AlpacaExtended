@@ -248,6 +248,25 @@ void cMasterParams::initDisplayControls()
     saturationListProperties.data = &saturationListData;
     saturationListProperties.colors = nullptr;
     saturationList = display.createControl<cList>(&saturationListProperties);
+
+    // Alpaca: one control for the master EQ, Drive and Bus Comp pages, created with the rest of
+    // the module's controls. The display destroys every module control on a module switch, so a
+    // handle kept from an earlier visit would point at some other control.
+    strControlProperties pagesProp;
+    pagesProp.colors = nullptr;
+    pagesProp.text = nullptr;
+    pagesProp.data = &masterEqView;
+    pagesProp.style = 0; // hidden until a page is opened
+    pagesProp.value = 0;
+    pagesProp.x = 0;
+    pagesProp.y = 30;
+    pagesProp.w = 800;
+    pagesProp.h = 394;
+    masterEqControl = display.createControl<cMasterPagesControl>(&pagesProp);
+    masterDriveControl = masterEqControl;
+    masterBusCompControl = masterEqControl;
+    eqDriveView = false;
+    eqCompView = false;
 }
 
 void cMasterParams::showMasterScreen()

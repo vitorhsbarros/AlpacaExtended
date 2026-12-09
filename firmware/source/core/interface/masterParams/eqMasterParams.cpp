@@ -149,7 +149,7 @@ template<typename E> E cycle(E v, int dir, int count)
 
 void cMasterParams::eqShowScreen()
 {
-    if (masterEqControl < 0)
+    if (masterEqControl < 0) // normally created in initDisplayControls
     {
         strControlProperties prop;
         prop.colors = nullptr;
@@ -161,7 +161,10 @@ void cMasterParams::eqShowScreen()
         prop.y = 30;
         prop.w = 800;
         prop.h = 394;
-        masterEqControl = display.createControl<cMasterEqControl>(&prop);
+        // One display slot for the EQ, Drive and Bus Comp pages (the control table is nearly full).
+        masterEqControl = display.createControl<cMasterPagesControl>(&prop);
+        masterDriveControl = masterEqControl;
+        masterBusCompControl = masterEqControl;
     }
 
     display.setControlHide(delayPingpongEnableList);
@@ -210,6 +213,7 @@ void cMasterParams::eqShowScreen()
     if (masterDriveControl >= 0)
         display.setControlHide(masterDriveControl);
     compHide();
+    display.setControlValue(masterEqControl, kMasterPageEq);
     display.setControlData(masterEqControl, &masterEqView);
     display.setControlShow(masterEqControl);
 

@@ -93,20 +93,10 @@ void cMasterParams::switchToBusCompScreen()
 
 void cMasterParams::compShow()
 {
+    // The Bus Comp page shares the EQ page's display slot (created by eqShowScreen).
+    masterBusCompControl = masterEqControl;
     if (masterBusCompControl < 0)
-    {
-        strControlProperties prop;
-        prop.colors = nullptr;
-        prop.text = nullptr;
-        prop.data = &busCompView;
-        prop.style = 0;
-        prop.value = 0;
-        prop.x = 0;
-        prop.y = 30;
-        prop.w = 800;
-        prop.h = 394;
-        masterBusCompControl = display.createControl<cMasterBusCompControl>(&prop);
-    }
+        return;
     eqDriveView = false;
     eqCompView = true;
     busCompOpen = true;
@@ -117,6 +107,7 @@ void cMasterParams::compShow()
     }
     display.setControlHide(masterEqControl);
     display.refreshControl(masterEqControl);
+    display.setControlValue(masterBusCompControl, kMasterPageBusComp);
     display.setControlData(masterBusCompControl, &busCompView);
     display.setControlShow(masterBusCompControl);
     compRefresh();
