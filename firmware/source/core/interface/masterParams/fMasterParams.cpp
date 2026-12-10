@@ -1060,37 +1060,11 @@ static void functSwitchToEqualizerScreen()
 
 static void functSelectSaturation()
 {
-    // Alpaca: button 6 opens the master Drive page (inside the EQ screen); Shift + 6 cycles
-    // Tracker CE's mix-bus clip type (its old Saturation).
-    if (!MP->buttons->isButtonPressed(interfaceButtonShift))
-    {
-        MP->busCompOpen = false;
-        MP->switchToEqualizerScreen();
-        MP->driveShow();
-        return;
-    }
-    if (true)
-    {
-        if ((int)mtProject.values.saturationType < (int)SaturationType::kSaturationTypeEnd - 1)
-        {
-            mtProject.values.saturationType++;
-        }
-        else
-        {
-            mtProject.values.saturationType = (uint8_t)SaturationType::kSaturationMin;
-        }
-
-        engine.setSaturationType((SaturationType)mtProject.values.saturationType);
-
-        newFileManager.setProjectStructChanged();
-
-        MP->showSaturationType();
-    }
-    else
-    {
-        MP->selectedPlace = 5;
-        MP->activateLabelsBorder();
-    }
+    // Alpaca: button 6 opens the master Drive pages (inside the EQ screen). Tracker CE's mix-bus
+    // clip type (its old Saturation) is on the Drive's page 2.
+    MP->busCompOpen = false;
+    MP->switchToEqualizerScreen();
+    MP->driveShow();
 }
 
 static void functSelectBassBoost()

@@ -16,6 +16,7 @@ strMasterEqView& masterEqViewStorage();
 strMasterDriveView& masterDriveViewStorage();
 strMasterBusCompView& masterBusCompViewStorage(); // busCompMasterParams.cpp
 char (&masterEqLabelStorage(int which))[8][16];
+const char* masterClipName(uint8_t type); // gMasterParams.cpp
 
 #undef MAX_SELECT_NODES
 #define MAX_SELECT_NODES 7
@@ -98,8 +99,8 @@ class cMasterParams : public ModuleBase
     void eqResetValue();
     void eqToggleBypass();
     void eqTick();
-    void eqButton7();   // EQ: open Drive (Shift: bypass); Drive: on/off
-    bool eqBackButton(); // Drive: back to the EQ; false on the EQ itself
+    void eqButton7();   // EQ: bypass; Drive: More; Bus Comp: Mix / Ceiling
+    bool eqBackButton(); // false: back to the Master screen
     // Drive page (driveMasterParams.cpp), shown inside the EQ screen
     void driveShow();
     void driveRefresh();
@@ -110,15 +111,16 @@ class cMasterParams : public ModuleBase
     void driveChangeValue(int16_t value);
     void driveStepParam(int dir);
     void driveResetValue();
-    void driveToggle();
-    void driveToggleScope(); // EQ-linked <-> whole mix
-    void driveToggleEco();   // 2x oversampled <-> 1x eco
+    void driveHideMore();
     void driveRefreshTitle();
+    void setMasterClip(uint8_t type); // Tracker CE's mix-bus clip (its old Saturation)
+    strLabelData driveMoreData;
+    char driveTitle[48];
     void masterDriveLabel(); // Master screen button 6
     hControl masterDriveControl = -1;
     strMasterDriveView& masterDriveView = masterDriveViewStorage();
     bool eqDriveView = false;
-    uint8_t driveParam = 1;
+    uint8_t driveParam = kDriveSlotMode;
     // Bus Comp page (busCompMasterParams.cpp), shown inside the EQ screen; opened with the
     // Master screen's Limiter button
     void switchToBusCompScreen();

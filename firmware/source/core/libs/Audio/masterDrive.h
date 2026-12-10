@@ -52,7 +52,7 @@ struct DriveSettings
     float toneDb = 0.0f;   // -6..+6: tilt of the harmonics around 1 kHz (shared)
     float mix = 0.7f;      // 0..1: how much of the harmonics is added (shared)
     bool wholeMix = false; // false: only what the EQ boosts (EQ-linked); true: the whole mix
-    bool eco = false;      // true: no oversampling (about half the CPU, a little aliasing)
+    bool eco = true;       // true: no oversampling (less CPU, a little aliasing up top); new Drives start here
     DriveModeParams params[kDriveModes];
 
     DriveSettings();
@@ -101,6 +101,9 @@ class DriveShaper
     float biasNow = 0.0f;    // bias including sag
     float cb = 0.0f;         // curve at the bias
     float inv = 1.0f;        // 1 / slope at the bias
+    float kIn = 1.0f;        // tanh modes: input scale (k, times the sag squeeze for tubes)
+    float kBias = 0.0f;      // tanh modes: k * biasNow
+    float outScale = 1.0f;   // tanh modes: inv / kIn, so run() needs no divide
     float sag = 0.0f;        // tube sag amount
     float sagScale = 1.0f;   // tube: 1 / headroom left by the sag
     float blend = 0.0f;      // discrete: soft/hard blend

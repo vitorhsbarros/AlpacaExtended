@@ -1211,8 +1211,13 @@ void cMasterParams::showSaturationType()
     masterDriveLabel();
 }
 
+const char* masterClipName(uint8_t type)
+{
+    return type < (uint8_t)SaturationType::kSaturationTypeEnd ? saturationListTexts[type] : saturationListTexts[0];
+}
+
 // Line 1: the master Drive (opened with button 6). Line 2: Tracker CE's mix-bus clip type,
-// cycled with Shift + 6.
+// set on the Drive's page 2.
 void cMasterParams::masterDriveLabel()
 {
     const masterEq::DriveSettings& d = masterEqSettings.drive;

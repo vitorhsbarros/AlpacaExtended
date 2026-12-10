@@ -61,37 +61,55 @@ void cMasterDriveControl::setData(void* data)
 }
 
 //--------------------------------------------------------------------
-// Stage 0: mode list and the value bars
+// Stage 0: lists and bars of the current page
 void cMasterDriveControl::update()
 {
     if (view == nullptr)
         return;
     const strMasterDriveView& v = *view;
+    const bool on = v.enabled != 0;
+    const uint32_t barCol = on ? kStockObject : kStockFaint;
 
     stageBegin();
     fillRect(0, 30, 799, 423, display.getTheme().backgroundColor);
 
-    const char* names[kMasterDriveModes];
-    for (int i = 0; i < kMasterDriveModes; i++)
-        names[i] = v.modeName[i];
-    stockList(0, names, kMasterDriveModes, v.mode, v.enabled != 0);
-    drawText(50, 300, kFont12, OPT_CENTERX, v.enabled ? kStockDim : kStockRed, v.status);
+    if (v.page == 0)
+    {
+        static const char* const kOnOff[2] = { "Off", "On" };
+        stockList(0, kOnOff, 2, on ? 1 : 0, true);
+        drawText(50, 300, kFont12, OPT_CENTERX, on ? kStockDim : kStockRed, v.status);
 
-    stockBar(1, v.bar[0]);
-    stockBar(2, v.bar[1]);
-    stockBar(3, v.bar[2]);
-    stockBarCentred(4, v.bar[3]);
-    stockBar(5, v.bar[4]);
-    stockBar(6, v.bar[5], 0);
-    stockBar(6, v.bar[6], 1);
-    drawText(627, 415, kFont12, OPT_CENTERX, kStockDim, v.abName[0]);
-    drawText(677, 415, kFont12, OPT_CENTERX, kStockDim, v.abName[1]);
+        const char* names[kMasterDriveModes];
+        for (int i = 0; i < kMasterDriveModes; i++)
+            names[i] = v.modeName[i];
+        stockList(1, names, kMasterDriveModes, v.mode, on);
+        stockBar(2, v.gain, -1, barCol);
+        stockBar(3, v.mix, -1, barCol);
+        static const char* const kScope[2] = { "EQ-linked", "Whole mix" };
+        stockList(4, kScope, 2, v.wholeMix ? 1 : 0, on);
+        static const char* const kQuality[2] = { "2x", "1x eco" };
+        stockList(5, kQuality, 2, v.eco ? 1 : 0, on);
+    }
+    else
+    {
+        stockBar(0, v.depth, -1, barCol);
+        stockBar(1, v.asym, -1, barCol);
+        stockBarCentred(2, v.tone);
+        stockBar(3, v.a, -1, barCol);
+        stockBar(4, v.b, -1, barCol);
+        const char* clips[kMasterDriveClips];
+        for (int i = 0; i < kMasterDriveClips; i++)
+            clips[i] = v.clipName[i];
+        stockList(5, clips, kMasterDriveClips, v.clip, true);
+        drawText(550, 210, kFont12, OPT_CENTERX, kStockDim, "Tracker CE");
+        drawText(550, 228, kFont12, OPT_CENTERX, kStockDim, "mix-bus clip");
+    }
 
     API_RESTORE_CONTEXT();
 }
 
 //--------------------------------------------------------------------
-// Stage 1: live boost meter and the selection frame
+// Stage 1: live boost meter (page 1) and the selection frame
 void cMasterDriveControl::update2()
 {
     if (view == nullptr)
@@ -100,16 +118,23 @@ void cMasterDriveControl::update2()
 
     stageBegin();
 
-    stockBar(7, v.live > 0.0f ? v.live : 0.0f, 0, kStockRed);
-    drawText(727, 415, kFont12, OPT_CENTERX, kStockDim, "NOW");
-    drawText(777, 415, kFont12, OPT_CENTERX, kStockObject, v.liveText);
+    if (v.page == 0)
+    {
+        stockBar(6, v.live > 0.0f ? v.live : 0.0f, 0, kStockRed);
+        drawText(627, 415, kFont12, OPT_CENTERX, kStockDim, "NOW");
+        drawText(677, 415, kFont12, OPT_CENTERX, kStockObject, v.liveText);
+    }
 
-    if (v.selected == 0)
-        stockFrame(3, 30, 97, 420);
-    else if (v.selected <= 5)
-        stockBarFrame(v.selected);
-    else
-        stockBarFrame(6, v.selected - 6);
+    const int col = v.selected % 6;
+    switch (v.selected)
+    {
+        case kDriveSlotOn:
+        case kDriveSlotMode:
+        case kDriveSlotScope:
+        case kDriveSlotQuality:
+        case kDriveSlotClip: stockFrame(col * 100 + 3, 30, col * 100 + 97, 420); break;
+        default: stockBarFrame(col); break;
+    }
 
     API_RESTORE_CONTEXT();
 }

@@ -218,6 +218,8 @@ void cMasterParams::eqShowScreen()
     for (uint8_t i = 0; i < 8; i++)
         frameData.places[i] = &kEqFramePlaces[i][0];
 
+    if (eqDriveView)
+        driveHideMore();
     eqDriveView = false;
     if (masterDriveControl >= 0)
         display.setControlHide(masterDriveControl);
@@ -233,6 +235,8 @@ void cMasterParams::eqShowScreen()
 void cMasterParams::eqHideScreen()
 {
     compHide();
+    if (eqDriveView)
+        driveHideMore();
     eqDriveView = false;
     if (masterDriveControl >= 0)
     {
@@ -619,10 +623,7 @@ bool cMasterParams::eqBackButton()
         }
         return false; // back to the Master screen
     }
-    if (!eqDriveView)
-        return false;
-    eqShowScreen();
-    return true;
+    return false; // EQ and Drive: back to the Master screen
 }
 
 // Called from the module's update loop: while a dynamic band is on, redraw about 15 times a

@@ -647,7 +647,17 @@ AUDIO_CORE_RAM void Processor::processChunk(float* left, float* right, int n)
 
         if (b.sections == 0 || (wetStart <= 0.0f && wetEnd <= 0.0f))
             continue;
-        const bool boosting = driving && !driveAll && canBeDynamic(b.active.shape) && (b.gainDb + b.dynOffset) > 0.0f;
+        // A bell or shelf sitting at 0 dB does nothing: skip its filters (and start them from
+        // silence when it moves again, so no old state is heard).
+        const Shape sh = b.active.shape;
+        if ((sh == Shape::kBell || sh == Shape::kLowShelf || sh == Shape::kHighShelf) &&
+            fabsf(b.gainDb + b.dynOffset) < 0.005f)
+        {
+            memset(b.z1, 0, sizeof(b.z1));
+            memset(b.z2, 0, sizeof(b.z2));
+            continue;
+        }
+        const bool boosting = driving && !driveAll && (sh == Shape::kBell || sh == Shape::kLowShelf || sh == Shape::kHighShelf) && (b.gainDb + b.dynOffset) > 0.0f;
         if (boosting)
         {
             memcpy(preL, left, sizeof(float) * n);

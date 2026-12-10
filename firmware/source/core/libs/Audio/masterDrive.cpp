@@ -284,7 +284,7 @@ void DriveShaper::setup(DriveMode m, const DriveModeParams& p, float sampleRate)
     updateBias(bias);
 }
 
-void DriveShaper::updateBias(float b)
+AUDIO_CORE_RAM void DriveShaper::updateBias(float b)
 {
     biasNow = b;
     if (isTanhMode(mode))
@@ -292,6 +292,9 @@ void DriveShaper::updateBias(float b)
         const float t = tanhA(k * b);
         cb = t;
         inv = 1.0f / fmaxf(0.05f, 1.0f - t * t);
+        kIn = k * sagScale;
+        kBias = k * b;
+        outScale = inv / kIn;
     }
     else if (mode == DriveMode::kDiscreteClean || mode == DriveMode::kDiscreteGrit)
     {
@@ -314,7 +317,7 @@ void DriveShaper::reset()
         setSag(0.0f);
 }
 
-void DriveShaper::setSag(float env)
+AUDIO_CORE_RAM void DriveShaper::setSag(float env)
 {
     if (sag <= 0.0f)
         return;
@@ -347,7 +350,7 @@ AUDIO_CORE_RAM float DriveShaper::run(float x)
         }
         case DriveMode::kTubeWarm:
         case DriveMode::kTubePush:
-            return (tanhA(k * (x * sagScale + biasNow)) - cb) * inv / (k * sagScale);
+            return (tanhA(kIn * x + kBias) - cb) * outScale;
         case DriveMode::kTape:
         {
             float lag = 0.0f;
@@ -356,11 +359,22 @@ AUDIO_CORE_RAM float DriveShaper::run(float x)
                 const float dx = x - prevX;
                 prevX = x;
                 const float t0 = tanhA(k * x);
-                lag = hyst * 0.12f * tanhA(200.0f * dx) * (1.0f - t0 * t0) * (x * x / (x * x + 0.02f));
+                // tanhA(200 dx) * x^2 / (x^2 + 0.02) with one divide instead of two.
+                const float u = 200.0f * dx;
+                const float x2 = x * x;
+                float h;
+                if (u > 3.0f || u < -3.0f)
+                    h = (u > 0.0f ? x2 : -x2) / (x2 + 0.02f);
+                else
+                {
+                    const float u2 = u * u;
+                    h = u * (27.0f + u2) * x2 / ((27.0f + 9.0f * u2) * (x2 + 0.02f));
+                }
+                lag = hyst * 0.12f * h * (1.0f - t0 * t0);
             }
-            return (tanhA(k * (x - lag + biasNow)) - cb) * inv / k;
+            return (tanhA(k * (x - lag) + kBias) - cb) * outScale;
         }
-        case DriveMode::kTransformer: return (tanhA(k * (x + biasNow)) - cb) * inv / k;
+        case DriveMode::kTransformer: return (tanhA(k * x + kBias) - cb) * outScale;
         case DriveMode::kDiode:
         {
             const float c = x >= 0.0f ? knee(x, tP, wP) : -knee(-x, tN, wN);
