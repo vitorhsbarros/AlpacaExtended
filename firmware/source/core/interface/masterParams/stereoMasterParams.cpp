@@ -21,7 +21,7 @@ using namespace masterEq;
 
 namespace
 {
-__BSS(SRAM_OC) strMasterStereoView s_stereoView;
+__NOINIT(EXTERNAL_RAM) strMasterStereoView s_stereoView; // cleared by stereoClearRam()
 
 float clampTo(float v, float lo, float hi)
 {
@@ -45,6 +45,11 @@ void formatFilter(char* out, size_t len, float f)
         snprintf(out, len, "%s %.0f", f > 0.0f ? "HP" : "LP", hz);
 }
 } // namespace
+
+void stereoClearRam()
+{
+    memset(&s_stereoView, 0, sizeof(s_stereoView));
+}
 
 void cMasterParams::switchToStereoScreen()
 {

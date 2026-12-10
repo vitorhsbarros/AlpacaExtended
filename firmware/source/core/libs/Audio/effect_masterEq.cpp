@@ -3,10 +3,21 @@
 #include "config.h"
 #include <math.h>
 
+#if defined(__has_include)
+#if __has_include(<cr_section_macros.h>)
+#include <cr_section_macros.h>
+#endif
+#endif
+#ifndef __BSS
+#define __BSS(x)
+#endif
+
 namespace
 {
 constexpr float kToFloat = 1.0f / 32768.0f;
 constexpr int kPiece = AudioEffectMasterEq::kPiece;
+// Analyzer sample ring (mono), in OCRAM so it does not take DTCM. One master EQ exists.
+__BSS(SRAM_OC) int16_t s_specRing[AudioEffectMasterEq::kSpectrumLen];
 
 AUDIO_CORE_RAM void toFloat(const audio_block_t* block, int start, float* out)
 {
@@ -41,7 +52,7 @@ AUDIO_CORE_RAM void AudioEffectMasterEq::tap(const audio_block_t* l, const audio
         uint16_t p = specPos;
         for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
         {
-            specRing[p] = (int16_t)(((int32_t)l->data[i] + (int32_t)r->data[i]) >> 1);
+            s_specRing[p] = (int16_t)(((int32_t)l->data[i] + (int32_t)r->data[i]) >> 1);
             p = (uint16_t)((p + 1) & (kSpectrumLen - 1));
         }
         specPos = p;
@@ -63,11 +74,11 @@ AUDIO_CORE_RAM void AudioEffectMasterEq::tap(const audio_block_t* l, const audio
     }
 }
 
-void AudioEffectMasterEq::copySpectrum(int16_t* out) const
+void AudioEffectMasterEq::copySpectrum(float* out) const
 {
     const uint16_t p = specPos;
     for (int i = 0; i < kSpectrumLen; i++)
-        out[i] = specRing[(p + i) & (kSpectrumLen - 1)];
+        out[i] = (float)s_specRing[(p + i) & (kSpectrumLen - 1)] * kToFloat;
 }
 
 float AudioEffectMasterEq::correlation() const

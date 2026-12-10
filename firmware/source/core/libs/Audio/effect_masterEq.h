@@ -33,8 +33,8 @@ class AudioEffectMasterEq : public AudioStream
     void setSpectrumTap(uint8_t tap) { spectrumTap = tap; }
     void setCorrelationOn(bool on) { correlationOn = on; }
     static constexpr int kSpectrumLen = 512;
-    // Copies the last kSpectrumLen mono samples, oldest first.
-    void copySpectrum(int16_t* out) const;
+    // Copies the last kSpectrumLen mono samples, oldest first, as -1..1 floats.
+    void copySpectrum(float* out) const;
     // Stereo correlation, -1 (out of phase) .. +1 (mono); 0 when silent.
     float correlation() const;
     // True: the Bus Comp listens to inputs 2/3 (the sidechain source) instead of the mix.
@@ -51,7 +51,6 @@ class AudioEffectMasterEq : public AudioStream
     void tap(const audio_block_t* l, const audio_block_t* r, bool spectrum, bool corr);
     volatile uint8_t spectrumTap = kSpectrumOff;
     volatile bool correlationOn = false;
-    int16_t specRing[kSpectrumLen] = {};
     volatile uint16_t specPos = 0;
     volatile float corrLR = 0.0f, corrLL = 0.0f, corrRR = 0.0f;
     volatile bool keyExternal = false;

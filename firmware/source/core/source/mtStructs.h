@@ -74,7 +74,8 @@ const uint32_t NDLR_RECORDING_MEMORY_SIZE = 128 * 1024;
 #else
 const uint32_t NDLR_RECORDING_MEMORY_SIZE = 0;
 #endif
-const uint32_t SAMPLE_MEMORY_SIZE = ((60 * 1024 - 64) * 1024) - NDLR_RECORDING_MEMORY_SIZE;
+// Snake Leg: 32 KB less than stock, for the master pages' screen data (__BSS(EXTERNAL_RAM)).
+const uint32_t SAMPLE_MEMORY_SIZE = ((60 * 1024 - 96) * 1024) - NDLR_RECORDING_MEMORY_SIZE;
 #endif
 
 const uint32_t DELAY_MEMORY_SIZE = (3 * 512 * 1024);               // 1,5 MB

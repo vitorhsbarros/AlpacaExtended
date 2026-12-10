@@ -14,19 +14,40 @@
 #include <cr_section_macros.h>
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 using namespace masterEq;
 
 namespace
 {
-// Screen data for the EQ and Drive pages: in on-chip RAM, so the fast DTCM stays for audio.
-__BSS(SRAM_OC) strMasterEqView s_eqView;
-__BSS(SRAM_OC) strMasterDriveView s_driveView;
-__BSS(SRAM_OC) char s_labels[2][8][16];
+// Screen data for the EQ and Drive pages, in SDRAM so DTCM and OCRAM stay for audio. SDRAM is not
+// up yet when the startup code clears .bss, so these are noinit and masterPagesClearRam() clears
+// them when the Master module first starts.
+__NOINIT(EXTERNAL_RAM) strMasterEqView s_eqView;
+__NOINIT(EXTERNAL_RAM) strMasterDriveView s_driveView;
+__NOINIT(EXTERNAL_RAM) char s_labels[2][8][16];
 // Analyzer: the FFT buffer and the smoothed line (dB per point).
-__BSS(SRAM_OC) float s_specBuf[kSpectrumFft];
-__BSS(SRAM_OC) float s_specDb[kMasterEqSpecPoints];
+__NOINIT(EXTERNAL_RAM) float s_specBuf[kSpectrumFft];
+__NOINIT(EXTERNAL_RAM) float s_specDb[kMasterEqSpecPoints];
 } // namespace
+
+void busCompClearRam();
+void stereoClearRam();
+
+void masterPagesClearRam()
+{
+    static bool done = false;
+    if (done)
+        return;
+    done = true;
+    memset(&s_eqView, 0, sizeof(s_eqView));
+    memset(&s_driveView, 0, sizeof(s_driveView));
+    memset(s_labels, 0, sizeof(s_labels));
+    memset(s_specBuf, 0, sizeof(s_specBuf));
+    memset(s_specDb, 0, sizeof(s_specDb));
+    busCompClearRam();
+    stereoClearRam();
+}
 
 strMasterEqView& masterEqViewStorage()
 {
@@ -745,10 +766,7 @@ void cMasterParams::eqTick()
         if (sinceSpectrum < 100)
             return;
         sinceSpectrum = 0;
-        int16_t raw[kSpectrumFft];
-        engine.getMasterEqEffect().copySpectrum(raw);
-        for (int i = 0; i < kSpectrumFft; i++)
-            s_specBuf[i] = (float)raw[i] * (1.0f / 32768.0f);
+        engine.getMasterEqEffect().copySpectrum(s_specBuf);
         masterSpectrumCompute(s_specBuf, AUDIO_SAMPLE_RATE_EXACT, s_specDb, kMasterEqSpecPoints);
         eqLiveRefresh = true;
         eqRefresh();

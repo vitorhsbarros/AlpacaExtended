@@ -22,8 +22,8 @@ using namespace masterEq;
 
 namespace
 {
-__BSS(SRAM_OC) strMasterBusCompView s_busCompView;
-__BSS(SRAM_OC) char s_busCompTitle[64];
+__NOINIT(EXTERNAL_RAM) strMasterBusCompView s_busCompView; // cleared by busCompClearRam()
+__NOINIT(EXTERNAL_RAM) char s_busCompTitle[64];
 
 float clampTo(float v, float lo, float hi)
 {
@@ -69,6 +69,12 @@ void formatHpf(char* out, size_t len, int idx)
 }
 
 } // namespace
+
+void busCompClearRam()
+{
+    memset(&s_busCompView, 0, sizeof(s_busCompView));
+    memset(s_busCompTitle, 0, sizeof(s_busCompTitle));
+}
 
 strMasterBusCompView& masterBusCompViewStorage()
 {

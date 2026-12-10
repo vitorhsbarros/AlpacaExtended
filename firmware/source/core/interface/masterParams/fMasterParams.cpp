@@ -252,8 +252,11 @@ void cMasterParams::update()
 }
 
 // parametr options - przycisk modulu z ktorego nastapilo wejscie do mastera
+void masterPagesClearRam();
+
 void cMasterParams::start(uint32_t options)
 {
+    masterPagesClearRam(); // once: SDRAM screen data for the master pages
     moduleRefresh = 1;
 
     //	displayType = display_t::masterValues;
