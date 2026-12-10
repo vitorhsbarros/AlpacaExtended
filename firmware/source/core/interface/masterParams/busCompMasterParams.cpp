@@ -207,7 +207,7 @@ void cMasterParams::compRefresh()
     }
 
     snprintf(s_busCompTitle, sizeof(s_busCompTitle), "Master Bus Comp %d/2  %s", page2 ? 2 : 1,
-             c.enabled ? "IN" : "OUT (Shift+More)");
+             c.enabled ? "IN" : "OUT (Shift+Threshold)");
     titleBar->setTitle(s_busCompTitle);
 
     compUpdateLive();

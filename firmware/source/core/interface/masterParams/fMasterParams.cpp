@@ -1518,7 +1518,7 @@ static void functSelectEqualizerBand(uint8_t n, uint8_t state)
 
 static void functEqualizerBypass()
 {
-    MP->eqButton7(); // Alpaca: EQ Bypass (Shift: analyzer), Comp In/Out on Shift
+    MP->eqButton7(); // Alpaca: EQ Bypass (Shift: analyzer), Comp More
 }
 
 static void functEqualizerCancel()
