@@ -27,6 +27,7 @@ display code, so these files are for `v1.0.0`.
 | `core/source/NdlrRecorder.*` | The REC button: records the stereo mix to `/Recordings` |
 | `core/source/mtSequencer.*`, `mtMidi.*` | The Tracker clock for the panel, and notes to the four synths |
 | `core/synth/Synth.*` | Voice sharing between the four synths |
+| `core/synth/SynthActivity.h`, `core/synth/MidiAdapter.cpp`, `core/libs/Audio/synth_PolySynth.cpp` | Idle synth parts stop rendering: no held notes and silent for ~1.5 s (test: `tests/synthActivity/run.sh`) |
 | `core/interface/samplePlayback/`, `core/libs/Audio/play_memory*` | Loop setting for sample playback |
 | `core/interface/sampleRecorder/` | Master Mix as a Sample Recorder source |
 | the other files | Menu entries, the start screen and the settings that connect the above |

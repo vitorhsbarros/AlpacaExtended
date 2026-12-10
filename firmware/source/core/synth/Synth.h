@@ -58,7 +58,7 @@ class Synth
     void savePatchToWorkspace(int part);
     void saveDirtyWorkspacePatches();
     void copyWorkspacePatches(const char* sourceProjectPath, const char* destinationProjectPath);
-    void setPatchDirty(int part) { parts[part].patchDirty = true; };
+    void setPatchDirty(int part);
     bool isAnyPatchDirty();
 
     void setGain(int part, float gainDb);

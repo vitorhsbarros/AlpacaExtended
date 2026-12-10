@@ -3,6 +3,7 @@
 #include "Synth.h"
 #include "FileSystemAdapter.h"
 #include "MidiAdapter.h"
+#include "SynthActivity.h"
 #include "config.h"
 
 #include "fileTransfer.h"
@@ -251,8 +252,15 @@ void Synth::saveDirtyWorkspacePatches()
     }
 }
 
+void Synth::setPatchDirty(int part)
+{
+    parts[part].patchDirty = true;
+    synthActivity.poke(part); // a patch edit: keep rendering while it settles
+}
+
 void Synth::setVoiceCount(int part, int voiceCount)
 {
+    synthActivity.poke(part);
     if (parts[part].instrument->getVoiceCount() != voiceCount)
     {
         DISABLE_AUDIO_INTERRUPTS();
@@ -306,6 +314,7 @@ void Synth::setPatch(int part, std::shared_ptr<polysynth::Patch> patch, std::str
 {
     parts[part].patch = std::move(patch);
     parts[part].patchName = std::move(name);
+    synthActivity.poke(part);
 
     //    updateCCDefaults(part);
 }
@@ -408,6 +417,7 @@ void Synth::updateToSettings(strMtValues& settings, bool resetAllVoices)
         setVoiceCount(part, partSettings.voiceCount);
         parts[part].patchName = settings.synthPart[part].patchName;
     }
+    synthActivity.pokeAll();
 }
 
 #endif
