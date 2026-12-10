@@ -12,7 +12,7 @@ constexpr int kSpectrumFft = 512;
 // in: kSpectrumFft samples (-1..1), oldest first; overwritten.
 // outDb: points values in dB (0 dB = full-scale sine), at log-spaced frequencies from 20 Hz to
 // 20 kHz, tilted +3 dB/octave around 1 kHz so a typical mix reads roughly flat; smoothed against
-// the previous call (instant rise, slow fall).
+// the previous call (quick rise, smooth fall; tuned for about 25 calls a second).
 void masterSpectrumCompute(float* in, float sampleRate, float* outDb, int points);
 
 #endif /* SOURCE_MASTERSPECTRUM_H_ */

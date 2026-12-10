@@ -2,9 +2,32 @@
 
 #include <math.h>
 
+#if defined(__has_include)
+#if __has_include(<cr_section_macros.h>)
+#include <cr_section_macros.h>
+#endif
+#endif
+#ifndef __NOINIT
+#define __NOINIT(x)
+#endif
+
 namespace
 {
 constexpr float kPi = 3.14159265358979f;
+constexpr int kMaxPoints = 128;
+
+// Tables, built on the first call (SDRAM: not cleared at startup, so s_tablesFor guards them).
+__NOINIT(EXTERNAL_RAM) float s_window[kSpectrumFft];
+__NOINIT(EXTERNAL_RAM) float s_twiddle[kSpectrumFft / 2]; // cos, sin pairs for k = 1..n/4
+struct PointMap
+{
+    int16_t k0, k1; // bins to take the loudest of; k1 < 0: interpolate k0..k0+1 by frac
+    float frac;
+    float tiltDb;
+};
+__NOINIT(EXTERNAL_RAM) PointMap s_points[kMaxPoints];
+float s_tablesFs = 0.0f;
+int s_tablesPoints = 0;
 
 // In-place radix-2 complex FFT (decimation in time) on interleaved re/im pairs.
 void fft(float* z, int n)
@@ -67,9 +90,7 @@ void realMagnitudes(float* in, int n, float norm)
         // Even/odd halves: E = (Z[k] + conj Z[m]) / 2, O = (Z[k] - conj Z[m]) / 2i.
         const float er = 0.5f * (ar + br), ei = 0.5f * (ai - bi);
         const float orr = 0.5f * (ai + bi), oi = -0.5f * (ar - br);
-        const float ang = -2.0f * kPi * (float)k / (float)n;
-        const float wr = cosf(ang), wi = sinf(ang);
-        // X[k] = E + W^k O ; X[m] = conj(E) - conj(W^k O) * ... computed directly below.
+        const float wr = s_twiddle[2 * (k - 1)], wi = s_twiddle[2 * (k - 1) + 1];
         const float tr = wr * orr - wi * oi, ti = wr * oi + wi * orr;
         const float xkR = er + tr, xkI = ei + ti;
         // X[h-k] = conj(E[k]) - conj(W^k O[k])
@@ -83,16 +104,18 @@ inline float mag(const float* in, int k, int n)
 {
     return k == 0 ? in[0] : (k >= n / 2 ? in[1] : in[2 * k]);
 }
-} // namespace
 
-void masterSpectrumCompute(float* in, float fs, float* outDb, int points)
+void buildTables(float fs, int points)
 {
     const int n = kSpectrumFft;
-    // Hann window (coherent gain 0.5).
     for (int i = 0; i < n; i++)
-        in[i] *= 0.5f - 0.5f * cosf(2.0f * kPi * (float)i / (float)(n - 1));
-    // Normalised so a full-scale sine reads 0 dB.
-    realMagnitudes(in, n, 1.0f / ((float)n * 0.25f));
+        s_window[i] = 0.5f - 0.5f * cosf(2.0f * kPi * (float)i / (float)(n - 1)); // Hann
+    for (int k = 1; k <= n / 4; k++)
+    {
+        const float ang = -2.0f * kPi * (float)k / (float)n;
+        s_twiddle[2 * (k - 1)] = cosf(ang);
+        s_twiddle[2 * (k - 1) + 1] = sinf(ang);
+    }
     const float binHz = fs / (float)n;
     for (int p = 0; p < points; p++)
     {
@@ -100,8 +123,10 @@ void masterSpectrumCompute(float* in, float fs, float* outDb, int points)
         const float t0 = (float)p / (float)points, t1 = (float)(p + 1) / (float)points;
         const float f0 = 20.0f * powf(1000.0f, t0), f1 = 20.0f * powf(1000.0f, t1);
         const float fc = sqrtf(f0 * f1);
-        float m;
         const float b0 = f0 / binHz, b1 = f1 / binHz;
+        PointMap& m = s_points[p];
+        // +3 dB/octave around 1 kHz so a typical mix reads roughly flat.
+        m.tiltDb = 3.0f * log2f(fc / 1000.0f);
         if (b1 - b0 < 1.0f)
         {
             // Narrower than a bin: interpolate.
@@ -109,27 +134,58 @@ void masterSpectrumCompute(float* in, float fs, float* outDb, int points)
             int k = (int)b;
             if (k >= n / 2)
                 k = n / 2 - 1;
-            const float fr = b - (float)k;
-            const float a = mag(in, k, n), c = mag(in, k + 1, n);
-            m = a + (c - a) * fr;
+            m.k0 = (int16_t)k;
+            m.k1 = -1;
+            m.frac = b - (float)k;
         }
         else
         {
             // Wider: the loudest bin in it.
+            int k1 = (int)b1;
+            m.k0 = (int16_t)ceilf(b0);
+            m.k1 = (int16_t)(k1 > n / 2 ? n / 2 : k1);
+            m.frac = 0.0f;
+        }
+    }
+    s_tablesFs = fs;
+    s_tablesPoints = points;
+}
+} // namespace
+
+void masterSpectrumCompute(float* in, float fs, float* outDb, int points)
+{
+    const int n = kSpectrumFft;
+    if (points > kMaxPoints)
+        points = kMaxPoints;
+    if (fs != s_tablesFs || points != s_tablesPoints)
+        buildTables(fs, points);
+    for (int i = 0; i < n; i++)
+        in[i] *= s_window[i];
+    // Normalised so a full-scale sine reads 0 dB.
+    realMagnitudes(in, n, 1.0f / ((float)n * 0.25f));
+    for (int p = 0; p < points; p++)
+    {
+        const PointMap& pm = s_points[p];
+        float m;
+        if (pm.k1 < 0)
+        {
+            const float a = mag(in, pm.k0, n), c = mag(in, pm.k0 + 1, n);
+            m = a + (c - a) * pm.frac;
+        }
+        else
+        {
             m = 0.0f;
-            int k0 = (int)ceilf(b0), k1 = (int)b1;
-            if (k1 > n / 2)
-                k1 = n / 2;
-            for (int k = k0; k <= k1; k++)
+            for (int k = pm.k0; k <= pm.k1; k++)
             {
                 const float v = mag(in, k, n);
                 m = m > v ? m : v;
             }
         }
-        float db = m > 1e-6f ? 20.0f * log10f(m) : -120.0f;
-        db += 3.0f * log2f(fc / 1000.0f);
-        // Instant rise, about 30 dB/s fall at 10 frames a second.
-        const float prev = outDb[p];
-        outDb[p] = db > prev ? db : (prev - 3.0f > db ? prev - 3.0f : db);
+        float db = (m > 1e-6f ? 20.0f * log10f(m) : -120.0f) + pm.tiltDb;
+        db = db < -70.0f ? -70.0f : db; // just under the graph's floor, so rises start close
+        // Ballistics per frame (about 25 frames a second): quick rise, smooth fall, which also
+        // evens out the frame-to-frame flicker of a short FFT.
+        const float prev = outDb[p] < -70.0f ? -70.0f : outDb[p];
+        outDb[p] = prev + (db - prev) * (db > prev ? 0.7f : 0.18f);
     }
 }

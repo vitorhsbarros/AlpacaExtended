@@ -326,6 +326,42 @@ void cMasterParams::eqRefreshLabels()
     display.refreshControl(frameControl);
 }
 
+namespace
+{
+void fillSpecY(strMasterEqView& v)
+{
+    for (int i = 0; i < kMasterEqSpecPoints; i++)
+    {
+        // -60..0 dB over the lower 180 pixels of the graph.
+        int y = kMasterEqGraphY1 - (int)((s_specDb[i] + 60.0f) * 3.0f);
+        v.specY[i] = (int16_t)(y < kMasterEqGraphY0 ? kMasterEqGraphY0 : (y > kMasterEqGraphY1 ? kMasterEqGraphY1 : y));
+    }
+}
+} // namespace
+
+// Analyzer frames: the EQ curves, dots and fields are unchanged, so only the line is redone.
+void cMasterParams::eqRefreshSpectrum()
+{
+    fillSpecY(masterEqView);
+    display.refreshControl(masterEqControl);
+    display.synchronizeRefresh();
+}
+
+// True when a dynamic band's gain moved enough since the last full redraw to show on the curve.
+bool cMasterParams::eqDynamicMoved()
+{
+    Processor& proc = engine.getMasterEq();
+    for (int b = 0; b < kBands; b++)
+    {
+        const BandSettings& s = masterEqSettings.band[b];
+        if (!(s.enabled && s.dynamic && canBeDynamic(s.shape)))
+            continue;
+        if (fabsf(proc.getDynamicOffsetDb(b) - eqDrawnDyn[b]) > 0.25f)
+            return true;
+    }
+    return false;
+}
+
 void cMasterParams::eqRefresh()
 {
     strMasterEqView& v = masterEqView;
@@ -348,12 +384,7 @@ void cMasterParams::eqRefresh()
     v.selected = sel;
     v.bypass = masterEqSettings.bypass;
     v.specOn = masterEqSettings.spectrum != 0 ? 1 : 0;
-    for (int i = 0; i < kMasterEqSpecPoints; i++)
-    {
-        // -60..0 dB over the lower 180 pixels of the graph.
-        int y = kMasterEqGraphY1 - (int)((s_specDb[i] + 60.0f) * 3.0f);
-        v.specY[i] = (int16_t)(y < kMasterEqGraphY0 ? kMasterEqGraphY0 : (y > kMasterEqGraphY1 ? kMasterEqGraphY1 : y));
-    }
+    fillSpecY(v);
     v.bandVisible = masterEqSettings.band[sel].enabled ? 1 : 0;
     for (int i = 0; i < kMasterEqCurvePoints; i++)
     {
@@ -761,16 +792,24 @@ void cMasterParams::eqTick()
     }
     if (masterEqSettings.spectrum != 0)
     {
-        // Analyzer: a new line about 10 times a second (this also follows dynamic bands).
+        // Analyzer: a new line about 25 times a second. The EQ curves are only recomputed when a
+        // dynamic band has moved (at most 10 times a second), so most frames just redraw the line.
         static elapsedMillis sinceSpectrum;
-        if (sinceSpectrum < 100)
+        static elapsedMillis sinceCurve;
+        if (sinceSpectrum < 40)
             return;
         sinceSpectrum = 0;
         engine.getMasterEqEffect().copySpectrum(s_specBuf);
         masterSpectrumCompute(s_specBuf, AUDIO_SAMPLE_RATE_EXACT, s_specDb, kMasterEqSpecPoints);
-        eqLiveRefresh = true;
-        eqRefresh();
-        eqLiveRefresh = false;
+        if (sinceCurve >= 100 && eqDynamicMoved())
+        {
+            sinceCurve = 0;
+            eqLiveRefresh = true;
+            eqRefresh();
+            eqLiveRefresh = false;
+        }
+        else
+            eqRefreshSpectrum();
         return;
     }
     bool anyDynamic = false;
@@ -786,15 +825,7 @@ void cMasterParams::eqTick()
     if (sinceRefresh < 100)
         return;
     sinceRefresh = 0;
-    Processor& proc = engine.getMasterEq();
-    bool moved = false;
-    for (int b = 0; b < kBands; b++)
-    {
-        const float off = proc.getDynamicOffsetDb(b);
-        if (fabsf(off - eqDrawnDyn[b]) > 0.25f)
-            moved = true;
-    }
-    if (!moved)
+    if (!eqDynamicMoved())
         return;
     eqLiveRefresh = true;
     eqRefresh();
