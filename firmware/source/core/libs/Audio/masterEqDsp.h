@@ -150,6 +150,9 @@ class Processor
         float dynOffset = 0.0f; // current gain movement in dB
         float detFreq = 0.0f, detQ = 0.0f;
         Shape detShape = Shape::kBell;
+        float attMs = -1.0f, relMs = -1.0f; // the times att/rel were computed for
+        float att = 0.0f, rel = 0.0f;
+        uint8_t dynTick = 0; // redesigns from the detector: at most every 4th chunk
     };
 
     void processChunk(float* left, float* right, int n);

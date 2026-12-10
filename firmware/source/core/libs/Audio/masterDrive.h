@@ -52,6 +52,7 @@ struct DriveSettings
     float toneDb = 0.0f;   // -6..+6: tilt of the harmonics around 1 kHz (shared)
     float mix = 0.7f;      // 0..1: how much of the harmonics is added (shared)
     bool wholeMix = false; // false: only what the EQ boosts (EQ-linked); true: the whole mix
+    bool eco = false;      // true: no oversampling (about half the CPU, a little aliasing)
     DriveModeParams params[kDriveModes];
 
     DriveSettings();

@@ -509,7 +509,7 @@ void DriveEngine::set(const DriveSettings& in)
     s.toneDb = clampf(s.toneDb, -kMaxToneDb, kMaxToneDb);
     s.mix = clamp01(s.mix);
 
-    if ((s.mode != modeNow || s.wholeMix != settings.wholeMix) && amount > 0.0f)
+    if ((s.mode != modeNow || s.wholeMix != settings.wholeMix || s.eco != settings.eco) && amount > 0.0f)
     {
         // Fade the old mode (or scope) out first; process() switches when it reaches zero.
         pending = s;
@@ -518,7 +518,7 @@ void DriveEngine::set(const DriveSettings& in)
         return;
     }
     pendingMode = false;
-    const bool modeChanged = s.mode != modeNow;
+    const bool modeChanged = s.mode != modeNow || s.eco != settings.eco;
     const DriveModeParams& p = s.current();
     const bool paramsChanged = memcmp(&p, &paramsNow, sizeof(p)) != 0;
     settings = s;
@@ -534,7 +534,7 @@ void DriveEngine::applyMode()
     const DriveModeParams& p = paramsNow;
 
     for (int c = 0; c < 2; c++)
-        shaper[c].setup(modeNow, p, 2.0f * fs);
+        shaper[c].setup(modeNow, p, settings.eco ? fs : 2.0f * fs);
 
     pre.setFlat();
     post1.setFlat();
@@ -638,6 +638,7 @@ AUDIO_CORE_RAM void DriveEngine::process(const float* boostL, const float* boost
     }
 
     const bool sagOn = sagAmount > 0.005f;
+    const bool eco = settings.eco;
     const float aInc = (aEnd - aStart) / (float)n;
     float peak = 0.0f;
     for (int c = 0; c < 2; c++)
@@ -660,10 +661,12 @@ AUDIO_CORE_RAM void DriveEngine::process(const float* boostL, const float* boost
             if (sagOn)
             {
                 env += (lvl > env ? sagAttack : sagRelease) * (lvl - env);
-                sh.setSag(env);
+                if ((i & 7) == 0) // the supply moves slowly: re-bias every 8 samples
+                    sh.setSag(env);
             }
             const float xin = pre.flat ? b : pre.run(c, b);
-            const float r = o.run(taps, xin, [&](float u) { return sh.run(g * u) * ig - u; });
+            const float r = eco ? sh.run(g * xin) * ig - xin
+                                : o.run(taps, xin, [&](float u) { return sh.run(g * u) * ig - u; });
             float hp = r - x1 + dcCoef * y1;
             x1 = r;
             y1 = hp;

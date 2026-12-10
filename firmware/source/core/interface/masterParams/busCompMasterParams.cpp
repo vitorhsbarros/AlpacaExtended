@@ -140,6 +140,13 @@ void cMasterParams::compUpdateLive()
 void cMasterParams::compRefreshLive()
 {
     compUpdateLive();
+    // Skip the redraw when neither the needle nor an input LED would visibly change.
+    const strMasterBusCompView& v = busCompView;
+    const int8_t leds = v.inDb < -27.0f ? -1 : (int8_t)fminf(9.0f, (v.inDb + 27.0f) / 3.0f);
+    if (fabsf(compNeedle - compDrawnNeedle) < 0.1f && leds == compDrawnLeds)
+        return;
+    compDrawnNeedle = compNeedle;
+    compDrawnLeds = leds;
     display.refreshControl(masterBusCompControl);
     display.synchronizeRefresh();
 }

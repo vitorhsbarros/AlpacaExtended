@@ -111,6 +111,7 @@ class cMasterParams : public ModuleBase
     void driveResetValue();
     void driveToggle();
     void driveToggleScope(); // EQ-linked <-> whole mix
+    void driveToggleEco();   // 2x oversampled <-> 1x eco
     void driveRefreshTitle();
     void masterDriveLabel(); // Master screen button 6
     hControl masterDriveControl = -1;
@@ -137,6 +138,11 @@ class cMasterParams : public ModuleBase
     bool busCompOpen = false; // the EQ screen should open on the Bus Comp page
     uint8_t compParam = 0;
     float compNeedle = 0.0f;
+    float compDrawnNeedle = -1.0f; // what the live redraw last showed
+    int8_t compDrawnLeds = -1;
+    float eqDrawnDyn[6] = {};      // dynamic offsets the EQ curve last showed
+    bool eqLiveRefresh = false;    // eqRefresh from the live tick: skip the labels
+    int16_t driveDrawnX = -2, driveDrawnY = -2;
     hControl masterEqControl = -1;
     strMasterEqView& masterEqView = masterEqViewStorage();
     uint8_t eqBand = 2;

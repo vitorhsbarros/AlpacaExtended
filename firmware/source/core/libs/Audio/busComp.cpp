@@ -35,6 +35,7 @@ constexpr float kFadeS = 0.015f;     // on/off fade
 constexpr float kParamGlideS = 0.02f; // smoothing time constant of make-up and mix
 constexpr float kSilence = 1e-5f;    // -100 dBFS: below this the detector reads silence
 constexpr float kDbPerLog2 = 6.0205999f;
+constexpr int kCtl = 4; // samples per detector / gain-computer step
 
 inline float clampf(float v, float lo, float hi)
 {
@@ -146,6 +147,7 @@ void BusCompEngine::init(float sampleRate)
     version = 0;
     seen = 0;
     grFast = grSlow = 0.0f;
+    gainNow = 1.0f;
     onLevel = 0.0f;
     makeupLin = 1.0f;
     mixNow = cur.mix;
@@ -179,13 +181,15 @@ void BusCompEngine::applySettings()
     thr = cur.thresholdDb;
     slope = 1.0f - 1.0f / busCompRatio(cur.ratio);
     knee = busCompKneeDb(cur.ratio);
-    atkCoef = coefFor(busCompAttackMs(cur.attack) * 0.001f, fs);
+    // Smoothing runs once per kCtl samples.
+    const float ctlFs = fs / (float)kCtl;
+    atkCoef = coefFor(busCompAttackMs(cur.attack) * 0.001f, ctlFs);
     float rel = busCompReleaseS(cur.release);
     autoRelease = rel < 0.0f;
-    relCoef = coefFor(autoRelease ? kAutoFastReleaseS : rel, fs);
-    autoFastRel = coefFor(kAutoFastReleaseS, fs);
-    autoSlowAtk = coefFor(kAutoSlowAttackS, fs);
-    autoSlowRel = coefFor(kAutoSlowReleaseS, fs);
+    relCoef = coefFor(autoRelease ? kAutoFastReleaseS : rel, ctlFs);
+    autoFastRel = coefFor(kAutoFastReleaseS, ctlFs);
+    autoSlowAtk = coefFor(kAutoSlowAttackS, ctlFs);
+    autoSlowRel = coefFor(kAutoSlowReleaseS, ctlFs);
     float hz = busCompHpfHz(cur.hpf);
     bool wasOn = hpfOn;
     hpfOn = hz > 0.0f;
@@ -224,6 +228,7 @@ AUDIO_CORE_RAM void BusCompEngine::process(float* left, float* right, const floa
     if (on0 <= 0.0f && on1 <= 0.0f)
     {
         grFast = grSlow = 0.0f;
+        gainNow = 1.0f;
         return;
     }
 
@@ -247,24 +252,32 @@ AUDIO_CORE_RAM void BusCompEngine::process(float* left, float* right, const floa
     float gF = grFast, gS = grSlow;
     float grMax = grHold, inMax = inHold, outMax = outHold;
 
-    for (int i = 0; i < n; i++)
+    float gPrev = gainNow;
+    for (int i0 = 0; i0 < n; i0 += kCtl)
     {
-        float a = kl[i], b = kr[i];
-        if (hpfOn)
+        const int m = n - i0 < kCtl ? n - i0 : kCtl;
+        // Detector: linked peak over this step, through the optional sidechain high-pass.
+        float peak = 0.0f;
+        for (int k = 0; k < m; k++)
         {
-            float ya = hpf.b0 * a + hpf.z1[0];
-            hpf.z1[0] = hpf.b1 * a - hpf.a1 * ya + hpf.z2[0];
-            hpf.z2[0] = hpf.b2 * a - hpf.a2 * ya;
-            float yb = hpf.b0 * b + hpf.z1[1];
-            hpf.z1[1] = hpf.b1 * b - hpf.a1 * yb + hpf.z2[1];
-            hpf.z2[1] = hpf.b2 * b - hpf.a2 * yb;
-            a = ya;
-            b = yb;
+            float a = kl[i0 + k], b = kr[i0 + k];
+            if (hpfOn)
+            {
+                float ya = hpf.b0 * a + hpf.z1[0];
+                hpf.z1[0] = hpf.b1 * a - hpf.a1 * ya + hpf.z2[0];
+                hpf.z2[0] = hpf.b2 * a - hpf.a2 * ya;
+                float yb = hpf.b0 * b + hpf.z1[1];
+                hpf.z1[1] = hpf.b1 * b - hpf.a1 * yb + hpf.z2[1];
+                hpf.z2[1] = hpf.b2 * b - hpf.a2 * yb;
+                a = ya;
+                b = yb;
+            }
+            const float pa = absf(a), pb = absf(b);
+            if (pa > peak)
+                peak = pa;
+            if (pb > peak)
+                peak = pb;
         }
-        float peak = absf(a);
-        float pb = absf(b);
-        if (pb > peak)
-            peak = pb;
 
         float want = 0.0f;
         if (peak > kSilence)
@@ -279,26 +292,34 @@ AUDIO_CORE_RAM void BusCompEngine::process(float* left, float* right, const floa
         {
             gF = want > gF ? want + (gF - want) * atkCoef : want + (gF - want) * relCoef;
         }
-        float gr = (autoRelease && gS > gF) ? gS : gF;
-
-        float t = ((float)i + 1.0f) * invN;
-        float w = (on0 + (on1 - on0) * t) * (mx0 + (mx1 - mx0) * t);
-        float mk = mk0 + (mk1 - mk0) * t;
-        float g = fastExp2(-gr * (1.0f / kDbPerLog2));
-        float total = 1.0f + w * (g * mk - 1.0f);
-
-        float inL = left[i], inR = right[i];
-        float ip = absf(inL) > absf(inR) ? absf(inL) : absf(inR);
-        if (ip > inMax)
-            inMax = ip;
-        left[i] = inL * total;
-        right[i] = inR * total;
-        float op = ip * absf(total);
-        if (op > outMax)
-            outMax = op;
+        const float gr = (autoRelease && gS > gF) ? gS : gF;
         if (gr > grMax)
             grMax = gr;
+        const float gNext = fastExp2(-gr * (1.0f / kDbPerLog2));
+        const float gStep = (gNext - gPrev) / (float)m;
+
+        for (int k = 0; k < m; k++)
+        {
+            const int i = i0 + k;
+            const float g = gPrev + gStep * (float)(k + 1);
+            const float t = ((float)i + 1.0f) * invN;
+            const float w = (on0 + (on1 - on0) * t) * (mx0 + (mx1 - mx0) * t);
+            const float mk = mk0 + (mk1 - mk0) * t;
+            const float total = 1.0f + w * (g * mk - 1.0f);
+
+            const float inL = left[i], inR = right[i];
+            const float ip = absf(inL) > absf(inR) ? absf(inL) : absf(inR);
+            if (ip > inMax)
+                inMax = ip;
+            left[i] = inL * total;
+            right[i] = inR * total;
+            const float op = ip * absf(total);
+            if (op > outMax)
+                outMax = op;
+        }
+        gPrev = gNext;
     }
+    gainNow = gPrev;
     // Keep denormals out of the HPF state in long silences.
     if (hpfOn)
     {

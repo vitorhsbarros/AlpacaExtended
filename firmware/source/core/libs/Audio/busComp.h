@@ -3,7 +3,8 @@
 
 // Alpaca master Bus Comp: a stereo-linked, feed-forward VCA-style bus compressor.
 //
-// One detector for both channels (the louder side drives both), working in dB:
+// One detector for both channels (the louder side drives both), working in dB at a control
+// rate of one point per 4 samples (gain interpolated in between):
 //
 //   key (internal = post-EQ/Drive mix, or an external key) -> optional sidechain high-pass
 //   -> linked peak -> dB -> static curve with a ratio-dependent soft knee
@@ -93,6 +94,7 @@ class BusCompEngine
 
     // state
     float grFast = 0.0f, grSlow = 0.0f; // dB
+    float gainNow = 1.0f;               // linear gain at the last control point
     float makeupLin = 1.0f;             // smoothed
     float mixNow = 1.0f;                // smoothed
     float onLevel = 0.0f;               // 0..1, fades on/off

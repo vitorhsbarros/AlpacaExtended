@@ -356,8 +356,15 @@ AUDIO_CORE_RAM void Processor::runDynamics(BandState& b, const float* left, cons
         b.detShape = a.shape;
     }
 
-    const float att = expf(-1000.0f / (a.attackMs * fs));
-    const float rel = expf(-1000.0f / (a.releaseMs * fs));
+    if (b.attMs != a.attackMs || b.relMs != a.releaseMs)
+    {
+        b.att = expf(-1000.0f / (a.attackMs * fs));
+        b.rel = expf(-1000.0f / (a.releaseMs * fs));
+        b.attMs = a.attackMs;
+        b.relMs = a.releaseMs;
+    }
+    const float att = b.att;
+    const float rel = b.rel;
     const bool bell = a.shape == Shape::kBell;
     const Biquad c = b.det;
     float env = b.env;
@@ -402,7 +409,10 @@ AUDIO_CORE_RAM void Processor::runDynamics(BandState& b, const float* left, cons
         const float move = over * 0.75f;
         offset = a.rangeDb < 0.0f ? fmaxf(a.rangeDb, -move) : fminf(a.rangeDb, move);
     }
-    if (fabsf(offset - b.dynOffset) > 0.01f)
+    // Redesigning the band costs trig; do it at most every 4th chunk (128 samples) and only
+    // for a movement you could hear.
+    b.dynTick = (uint8_t)((b.dynTick + 1) & 3);
+    if (b.dynTick == 0 && fabsf(offset - b.dynOffset) > 0.05f)
     {
         b.dynOffset = offset;
         b.needsDesign = true;

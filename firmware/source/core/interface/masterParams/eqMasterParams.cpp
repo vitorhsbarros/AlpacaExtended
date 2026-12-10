@@ -301,6 +301,7 @@ void cMasterParams::eqRefresh()
         if (live.dynamic && canBeDynamic(live.shape))
             live.gainDb += proc.getDynamicOffsetDb(b);
         sections[b] = designBand(live, fs, coef[b]);
+        eqDrawnDyn[b] = proc.getDynamicOffsetDb(b);
     }
 
     const int sel = eqBand;
@@ -399,7 +400,8 @@ void cMasterParams::eqRefresh()
     }
 
     display.refreshControl(masterEqControl);
-    eqRefreshLabels();
+    if (!eqLiveRefresh)
+        eqRefreshLabels();
     display.synchronizeRefresh();
 }
 
@@ -632,7 +634,7 @@ void cMasterParams::eqTick()
         if (!masterEqSettings.busComp.enabled && compNeedle <= 0.0f)
             return;
         static elapsedMillis sinceCompRefresh;
-        if (sinceCompRefresh < 40)
+        if (sinceCompRefresh < 50)
             return;
         sinceCompRefresh = 0;
         compRefreshLive();
@@ -658,9 +660,22 @@ void cMasterParams::eqTick()
     }
     if (!anyDynamic)
         return;
+    // Redraw at most 10 times a second, and only when a dynamic band moved enough to see.
     static elapsedMillis sinceRefresh;
-    if (sinceRefresh < 66)
+    if (sinceRefresh < 100)
         return;
     sinceRefresh = 0;
+    Processor& proc = engine.getMasterEq();
+    bool moved = false;
+    for (int b = 0; b < kBands; b++)
+    {
+        const float off = proc.getDynamicOffsetDb(b);
+        if (fabsf(off - eqDrawnDyn[b]) > 0.25f)
+            moved = true;
+    }
+    if (!moved)
+        return;
+    eqLiveRefresh = true;
     eqRefresh();
+    eqLiveRefresh = false;
 }
