@@ -1,3 +1,4 @@
+#include "songRepeat.h"
 #include "masterEqStore.h"
 #include "WorkspaceProjectLoad.h"
 
@@ -239,6 +240,7 @@ void WorkspaceProjectLoad::loadProjectFileFromWorkspace()
         else
         {
             masterEqLoadFile(cMasterEqFileNameInWorkspace); // Alpaca
+            songRepeatLoadFile(cSongRepeatFileNameInWorkspace); // Snake Leg
             if (newFileManager.getCurrentProjectName()[0] == 0)
             {
                 strcpy(newFileManager.getCurrentProjectName(),

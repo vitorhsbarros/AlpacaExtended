@@ -1,3 +1,4 @@
+#include "songRepeat.h"
 #include "masterEqStore.h"
 #include "ProjectOpen.h"
 
@@ -181,6 +182,13 @@ void ProjectOpen::loadProjectFileFromSd()
                      newFileManager.getCurrentProjectPath(),
                      newFileManager.getCurrentProjectName());
             masterEqLoadFile(projectFilePath);
+            // Snake Leg: the Song repeat counts (every slot once when there is no file).
+            snprintf(projectFilePath,
+                     pathSize,
+                     cSongRepeatFileInProjectsFormat,
+                     newFileManager.getCurrentProjectPath(),
+                     newFileManager.getCurrentProjectName());
+            songRepeatLoadFile(projectFilePath);
         }
     }
     else if (loadStatus >= fileTransferError)
