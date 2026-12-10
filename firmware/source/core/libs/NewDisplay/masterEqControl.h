@@ -10,8 +10,9 @@
 
 constexpr int kMasterEqBands = 6;
 constexpr int kMasterEqCurvePoints = 124;
-constexpr int kMasterEqFields = 12;
-constexpr int kMasterEqFieldLabelLen = 8;
+constexpr int kMasterEqFields = 14;
+constexpr int kMasterEqSpecPoints = 96; // analyzer line, 20 Hz .. 20 kHz
+constexpr int kMasterEqFieldLabelLen = 10;
 constexpr int kMasterEqFieldValueLen = 12;
 
 // Graph area in screen pixels (inclusive). The title bar sits above, the button labels below.
@@ -47,6 +48,10 @@ struct strMasterEqView
     float meterRangeDb;   // full scale
     char fieldLabel[kMasterEqFields][kMasterEqFieldLabelLen];
     char fieldValue[kMasterEqFields][kMasterEqFieldValueLen];
+
+    // Analyzer behind the curve: y in pixels per point (log-spaced), when specOn.
+    uint8_t specOn;
+    int16_t specY[kMasterEqSpecPoints];
 };
 
 // Colour of each band, shared with the button labels.

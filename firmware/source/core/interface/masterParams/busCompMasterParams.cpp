@@ -91,6 +91,7 @@ void cMasterParams::compShow()
         return;
     eqDriveView = false;
     eqCompView = true;
+    eqSpectrumTap(false);
     busCompOpen = true;
     if (masterDriveControl >= 0)
     {

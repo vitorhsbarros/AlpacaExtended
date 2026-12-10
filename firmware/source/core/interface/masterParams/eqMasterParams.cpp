@@ -1,12 +1,13 @@
 // Alpaca master EQ screen, part of the Master module. Opened with the EQ button on the Master
 // screen; replaces Tracker CE's 5-band graphic EQ screen.
 //
-// Buttons 1-6 select a band (press again: on/off, Shift + press: reset the band), button 7
+// Buttons 1-6 select a band (press again: on/off, Shift + press: reset the band; BAND field: on/off), button 7
 // bypasses the EQ, button 8 goes back. Left/Right choose the value, Up/Down and the +/- buttons
 // change it (inner pair fine, outer pair coarse), Delete resets the value.
 
 #include "masterEqState.h"
 #include "masterEqStore.h"
+#include "masterSpectrum.h"
 #include "mtAudioEngine.h"
 #include <masterParams/masterParams.h>
 
@@ -22,6 +23,9 @@ namespace
 __BSS(SRAM_OC) strMasterEqView s_eqView;
 __BSS(SRAM_OC) strMasterDriveView s_driveView;
 __BSS(SRAM_OC) char s_labels[2][8][16];
+// Analyzer: the FFT buffer and the smoothed line (dB per point).
+__BSS(SRAM_OC) float s_specBuf[kSpectrumFft];
+__BSS(SRAM_OC) float s_specDb[kMasterEqSpecPoints];
 } // namespace
 
 strMasterEqView& masterEqViewStorage()
@@ -41,22 +45,26 @@ char (&masterEqLabelStorage(int which))[8][16]
 
 namespace
 {
+// In the order Left/Right walks them (and they show, row 1 then row 2).
 enum EqParam : uint8_t
 {
+    kParamBand, // on/off
     kParamShape,
     kParamFreq,
     kParamGain,
     kParamQ,
     kParamSlope,
     kParamChannel,
+    kParamOut,
+    kParamSpectrum, // analyzer: Off / Pre / Post (whole EQ, not per band)
     kParamDyn,
     kParamThreshold,
     kParamRange,
     kParamAttack,
     kParamRelease,
-    kParamOut,
     kParamCount
 };
+const char* const kSpectrumName[3] = { "Off", "Pre", "Post" };
 
 const char* const kShapeName[(int)Shape::kCount] = { "BELL", "LO SHELF", "HI SHELF",
                                                      "LO CUT", "HI CUT", "NOTCH" };
@@ -229,12 +237,14 @@ void cMasterParams::eqShowScreen()
     display.setControlData(masterEqControl, &masterEqView);
     display.setControlShow(masterEqControl);
 
+    eqSpectrumTap(true);
     eqRefresh();
     lightUpPadBoard();
 }
 
 void cMasterParams::eqHideScreen()
 {
+    eqSpectrumTap(false);
     stereoHide();
     compHide();
     if (eqDriveView)
@@ -316,6 +326,13 @@ void cMasterParams::eqRefresh()
     const int sel = eqBand;
     v.selected = sel;
     v.bypass = masterEqSettings.bypass;
+    v.specOn = masterEqSettings.spectrum != 0 ? 1 : 0;
+    for (int i = 0; i < kMasterEqSpecPoints; i++)
+    {
+        // -60..0 dB over the lower 180 pixels of the graph.
+        int y = kMasterEqGraphY1 - (int)((s_specDb[i] + 60.0f) * 3.0f);
+        v.specY[i] = (int16_t)(y < kMasterEqGraphY0 ? kMasterEqGraphY0 : (y > kMasterEqGraphY1 ? kMasterEqGraphY1 : y));
+    }
     v.bandVisible = masterEqSettings.band[sel].enabled ? 1 : 0;
     for (int i = 0; i < kMasterEqCurvePoints; i++)
     {
@@ -372,7 +389,8 @@ void cMasterParams::eqRefresh()
         v.fieldCount++;
     };
     char buf[16];
-    add(kParamShape, s.enabled ? "SHAPE" : "OFF", kShapeName[(int)s.shape]);
+    add(kParamBand, "BAND", s.enabled ? "On" : "Off");
+    add(kParamShape, "SHAPE", kShapeName[(int)s.shape]);
     formatFreq(buf, sizeof(buf), s.freq);
     add(kParamFreq, "FREQ", buf);
     if (hasGain(s.shape))
@@ -387,6 +405,7 @@ void cMasterParams::eqRefresh()
     add(kParamChannel, "CH", kChannelName[(int)s.channel]);
     formatDb(buf, sizeof(buf), masterEqSettings.outputDb);
     add(kParamOut, "OUT", buf);
+    add(kParamSpectrum, "SPECTRUM", kSpectrumName[masterEqSettings.spectrum < 3 ? masterEqSettings.spectrum : 0]);
     v.fieldRow2 = v.fieldCount;
     v.showMeter = 0;
     if (canBeDynamic(s.shape))
@@ -440,6 +459,25 @@ void cMasterParams::eqChangeValue(int16_t value)
 
     switch (eqParam)
     {
+        case kParamBand:
+            if ((value > 0) == b.enabled)
+                return;
+            b.enabled = value > 0;
+            masterEqApplyBand(eqBand);
+            eqRefresh();
+            return;
+        case kParamSpectrum:
+        {
+            int m = (int)masterEqSettings.spectrum + dir;
+            m = m < 0 ? 0 : (m > 2 ? 2 : m);
+            if (m == masterEqSettings.spectrum)
+                return;
+            masterEqSettings.spectrum = (uint8_t)m;
+            masterEqApplySpectrum();
+            eqSpectrumTap(true);
+            eqRefresh();
+            return;
+        }
         case kParamShape: b.shape = cycle(b.shape, dir, (int)Shape::kCount); break;
         case kParamFreq: b.freq = clampFreq(b.freq * powf(2.0f, (float)value / 24.0f)); break;
         case kParamGain: b.gainDb = clampGain(roundf((b.gainDb + 0.5f * (float)value) * 2.0f) / 2.0f); break;
@@ -583,6 +621,13 @@ void cMasterParams::eqResetValue()
     const BandSettings d = masterEqDefaultBand(eqBand);
     switch (eqParam)
     {
+        case kParamBand: b.enabled = false; break;
+        case kParamSpectrum:
+            masterEqSettings.spectrum = 0;
+            masterEqApplySpectrum();
+            eqSpectrumTap(true);
+            eqRefresh();
+            return;
         case kParamShape: b.shape = d.shape; break;
         case kParamFreq: b.freq = d.freq; break;
         case kParamGain: b.gainDb = 0.0f; break;
@@ -644,6 +689,16 @@ bool cMasterParams::eqBackButton()
     return false; // EQ and Drive: back to the Master screen
 }
 
+// The analyzer only listens while the EQ page itself is up.
+void cMasterParams::eqSpectrumTap(bool eqPage)
+{
+    const uint8_t tap = eqPage ? masterEqSettings.spectrum : 0;
+    engine.getMasterEqEffect().setSpectrumTap(tap);
+    if (tap == 0)
+        for (int i = 0; i < kMasterEqSpecPoints; i++)
+            s_specDb[i] = -120.0f;
+}
+
 // Called from the module's update loop: while a dynamic band is on, redraw about 15 times a
 // second so the curve, the live markers and the NOW meter follow the music.
 void cMasterParams::eqTick()
@@ -681,6 +736,23 @@ void cMasterParams::eqTick()
             return;
         sinceDriveRefresh = 0;
         driveRefreshLive();
+        return;
+    }
+    if (masterEqSettings.spectrum != 0)
+    {
+        // Analyzer: a new line about 10 times a second (this also follows dynamic bands).
+        static elapsedMillis sinceSpectrum;
+        if (sinceSpectrum < 100)
+            return;
+        sinceSpectrum = 0;
+        int16_t raw[kSpectrumFft];
+        engine.getMasterEqEffect().copySpectrum(raw);
+        for (int i = 0; i < kSpectrumFft; i++)
+            s_specBuf[i] = (float)raw[i] * (1.0f / 32768.0f);
+        masterSpectrumCompute(s_specBuf, AUDIO_SAMPLE_RATE_EXACT, s_specDb, kMasterEqSpecPoints);
+        eqLiveRefresh = true;
+        eqRefresh();
+        eqLiveRefresh = false;
         return;
     }
     bool anyDynamic = false;

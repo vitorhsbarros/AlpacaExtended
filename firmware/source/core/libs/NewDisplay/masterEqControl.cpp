@@ -113,6 +113,23 @@ void cMasterEqControl::update()
 
     fillRect(0, 30, 799, 423, display.getTheme().backgroundColor);
 
+    // Analyzer: a filled spectrum behind the grid and the curves, clipped to the graph.
+    if (view->specOn)
+    {
+        API_SCISSOR_XY(kMasterEqGraphX0, kMasterEqGraphY0);
+        API_SCISSOR_SIZE(kMasterEqGraphX1 - kMasterEqGraphX0 + 1, kMasterEqGraphY1 - kMasterEqGraphY0 + 1);
+        API_COLOR(DISP_RGB(0x1f, 0x2b, 0x3d));
+        API_BEGIN(EDGE_STRIP_B);
+        for (int i = 0; i < kMasterEqSpecPoints; i++)
+        {
+            const int x = kMasterEqGraphX0 + ((kMasterEqGraphX1 - kMasterEqGraphX0) * i) / (kMasterEqSpecPoints - 1);
+            API_VERTEX2F(x, view->specY[i]);
+        }
+        API_END();
+        API_SCISSOR_XY(0, 0);
+        API_SCISSOR_SIZE(2048, 2048);
+    }
+
     static const int kGridFreqs[] = { 50, 100, 200, 500, 1000, 2000, 5000, 10000 };
     static const char* const kGridNames[] = { "50", "100", "200", "500", "1k", "2k", "5k", "10k" };
     static const int kGridDb[] = { -12, -6, 6, 12 };

@@ -78,8 +78,8 @@ void cMasterStereoControl::update()
     for (int i = 0; i < 5; i++)
         mono[i] = v.monoName[i];
     stockList(1, mono, 5, v.bassMono, true);
-    drawText(150, 192, kFont12, OPT_CENTERX, kStockDim, "Lows below");
-    drawText(150, 208, kFont12, OPT_CENTERX, kStockDim, "this go mono");
+    drawText(150, 224, kFont12, OPT_CENTERX, kStockDim, "Lows below");
+    drawText(150, 240, kFont12, OPT_CENTERX, kStockDim, "this go mono");
 
     stockBarCentred(2, v.filter);
     drawText(250, 52, kFont12, OPT_CENTERX, kStockDim, "High-pass");

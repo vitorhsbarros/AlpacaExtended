@@ -99,6 +99,7 @@ class cMasterParams : public ModuleBase
     void eqResetValue();
     void eqToggleBypass();
     void eqTick();
+    void eqSpectrumTap(bool eqPage); // feed the analyzer only while the EQ page shows it
     void eqButton7();   // EQ: bypass; Drive: More; Bus Comp: Mix / Ceiling
     bool eqBackButton(); // false: back to the Master screen
     // Drive page (driveMasterParams.cpp), shown inside the EQ screen
@@ -161,7 +162,7 @@ class cMasterParams : public ModuleBase
     hControl masterEqControl = -1;
     strMasterEqView& masterEqView = masterEqViewStorage();
     uint8_t eqBand = 2;
-    uint8_t eqParam = 1;
+    uint8_t eqParam = 2; // FREQ
     char (&eqLabelText)[8][16] = masterEqLabelStorage(0);
     char (&eqLabelText2)[8][16] = masterEqLabelStorage(1);
 

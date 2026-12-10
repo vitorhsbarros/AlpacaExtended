@@ -49,6 +49,7 @@ void cMasterParams::driveShow()
     if (masterDriveControl < 0)
         return;
     eqDriveView = true;
+    eqSpectrumTap(false);
     if (driveParam >= kDriveSlotCount)
         driveParam = kDriveSlotMode;
     driveRefreshTitle();

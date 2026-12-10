@@ -60,8 +60,8 @@ void cMasterParams::stereoShow()
     eqDriveView = false;
     compHide();
     eqStereoView = true;
+    eqSpectrumTap(false);
     engine.getMasterEqEffect().setCorrelationOn(true);
-    engine.getMasterEqEffect().setSpectrumTap(0);
     display.setControlHide(masterEqControl);
     display.refreshControl(masterEqControl);
     display.setControlValue(masterEqControl, kMasterPageStereo);
