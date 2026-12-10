@@ -30,9 +30,11 @@ float clampTo(float v, float lo, float hi)
     return v < lo ? lo : (v > hi ? hi : v);
 }
 
-int stepIndex(int idx, int dir, int count)
+// Lists: + moves up the list (towards index 0), the outer +/- jump further, as Tracker CE's own
+// lists do on the Mini.
+int stepList(int idx, int value, int count)
 {
-    idx += dir > 0 ? 1 : -1;
+    idx -= value;
     return idx < 0 ? 0 : (idx >= count ? count - 1 : idx);
 }
 
@@ -257,24 +259,23 @@ void cMasterParams::compChangeValue(int16_t value)
     if (value == 0)
         return;
     BusCompSettings& c = masterEqSettings.busComp;
-    const int dir = value > 0 ? 1 : -1;
     switch (compParam)
     {
         case kBusCompSlotThreshold:
             c.thresholdDb = clampTo(roundf((c.thresholdDb + 0.5f * value) * 2.0f) / 2.0f,
                                     kBusCompThresholdMin, kBusCompThresholdMax);
             break;
-        case kBusCompSlotRatio: c.ratio = (uint8_t)stepIndex(c.ratio, dir, kBusCompRatios); break;
-        case kBusCompSlotAttack: c.attack = (uint8_t)stepIndex(c.attack, dir, kBusCompAttacks); break;
-        case kBusCompSlotRelease: c.release = (uint8_t)stepIndex(c.release, dir, kBusCompReleases); break;
+        case kBusCompSlotRatio: c.ratio = (uint8_t)stepList(c.ratio, value, kBusCompRatios); break;
+        case kBusCompSlotAttack: c.attack = (uint8_t)stepList(c.attack, value, kBusCompAttacks); break;
+        case kBusCompSlotRelease: c.release = (uint8_t)stepList(c.release, value, kBusCompReleases); break;
         case kBusCompSlotMakeup:
             c.makeupDb = clampTo(roundf((c.makeupDb + 0.5f * value) * 2.0f) / 2.0f, 0.0f, kBusCompMakeupMax);
             break;
-        case kBusCompSlotHpf: c.hpf = (uint8_t)stepIndex(c.hpf, dir, kBusCompHpfs); break;
+        case kBusCompSlotHpf: c.hpf = (uint8_t)stepList(c.hpf, value, kBusCompHpfs); break;
         case kBusCompSlotMix: c.mix = clampTo(roundf(c.mix * 100.0f + value) / 100.0f, 0.0f, 1.0f); break;
         case kBusCompSlotKey:
         {
-            const int k = stepIndex(mtProject.values.limiterSidechain, dir, LIMITER_SIDECHAIN_MAX + 1);
+            const int k = stepList(mtProject.values.limiterSidechain, value, LIMITER_SIDECHAIN_MAX + 1);
             mtProject.values.limiterSidechain = (uint8_t)k;
             engine.setLimiterSidechain(mtProject.values.limiterSidechain);
             newFileManager.setProjectStructChanged();

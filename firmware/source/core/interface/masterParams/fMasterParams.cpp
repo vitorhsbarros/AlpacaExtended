@@ -604,7 +604,7 @@ static void functLeft()
     }
     else if (MP->isEqualizerScreen)
     {
-        MP->eqStepBand(-1);
+        MP->eqStepParam(-1); // Alpaca: left/right walk the values of the page
     }
     else
     {
@@ -666,7 +666,7 @@ static void functRight()
     }
     else if (MP->isEqualizerScreen)
     {
-        MP->eqStepBand(1);
+        MP->eqStepParam(1);
     }
     else
     {
@@ -779,7 +779,7 @@ static void functUp()
     }
     else if (MP->isEqualizerScreen)
     {
-        MP->eqStepParam(-1);
+        MP->eqArrowValue(1); // Alpaca: up/down change the value, as on the stock pages
     }
     else
     {
@@ -883,7 +883,7 @@ static void functDown()
     }
     else if (MP->isEqualizerScreen)
     {
-        MP->eqStepParam(1);
+        MP->eqArrowValue(-1);
     }
     else
     {

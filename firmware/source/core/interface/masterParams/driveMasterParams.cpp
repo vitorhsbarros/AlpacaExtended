@@ -239,8 +239,15 @@ void cMasterParams::driveChangeValue(int16_t value)
     switch (driveParam)
     {
         case kDriveMode:
-            d.mode = (DriveMode)(((int)d.mode + (value > 0 ? 1 : -1) + kDriveModes) % kDriveModes);
+        {
+            // A list: + moves up it, the outer +/- jump further (as Tracker CE's lists).
+            int m = (int)d.mode - value;
+            m = m < 0 ? 0 : (m >= kDriveModes ? kDriveModes - 1 : m);
+            if (m == (int)d.mode)
+                return;
+            d.mode = (DriveMode)m;
             break;
+        }
         case kDriveGain: d.driveDb = clampTo(roundf((d.driveDb + 0.5f * v) * 2.0f) / 2.0f, 0.0f, kMaxDriveDb); break;
         case kDriveDepth: p.depth = clampTo(roundf(p.depth * 100.0f + v) / 100.0f, 0.0f, 1.0f); break;
         case kDriveAsym: p.asym = clampTo(roundf(p.asym * 100.0f + v) / 100.0f, 0.0f, 1.0f); break;
@@ -253,7 +260,7 @@ void cMasterParams::driveChangeValue(int16_t value)
             float& x = which ? p.b : p.a;
             const float step = driveParamStep(d.mode, which);
             if (step >= 0.5f)
-                x = clampTo(roundf(x / step) * step + (value > 0 ? step : -step), 0.0f, 1.0f);
+                x = clampTo(roundf(x / step) * step + (float)value * step, 0.0f, 1.0f);
             else
                 x = clampTo(roundf(x * 100.0f + v) / 100.0f, 0.0f, 1.0f);
             break;

@@ -92,6 +92,7 @@ class cMasterParams : public ModuleBase
     void eqRefreshLabels();
     void eqChangeValue(int16_t value);
     void eqStepParam(int dir);
+    void eqArrowValue(int dir); // Up/Down
     void eqStepBand(int dir);
     void eqBandButton(uint8_t n);
     void eqResetValue();

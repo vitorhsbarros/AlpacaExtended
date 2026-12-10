@@ -1,4 +1,5 @@
 #include "masterEqState.h"
+#include "masterEqStore.h"
 
 #include "mtAudioEngine.h"
 #include <cr_section_macros.h>
@@ -44,20 +45,29 @@ void masterEqResetAll()
     masterEqApplyAll();
 }
 
+// Edits from the screens also mark the project as changed, so the workspace autosave keeps them.
 void masterEqApplyBand(int idx)
 {
     engine.getMasterEq().setBand(idx, masterEqSettings.band[idx]);
+    masterEqMarkChanged();
 }
 
 void masterEqApplyDrive()
 {
     engine.getMasterEq().setDrive(masterEqSettings.drive);
+    masterEqMarkChanged();
+}
+
+static void applyBusComp()
+{
+    engine.getBusComp().set(masterEqSettings.busComp);
+    engine.refreshSidechainRouting();
 }
 
 void masterEqApplyBusComp()
 {
-    engine.getBusComp().set(masterEqSettings.busComp);
-    engine.refreshSidechainRouting();
+    applyBusComp();
+    masterEqMarkChanged();
 }
 
 void masterEqApplyAll()
@@ -68,5 +78,5 @@ void masterEqApplyAll()
     p.setOutputGain(masterEqSettings.outputDb);
     p.setBypass(masterEqSettings.bypass);
     p.setDrive(masterEqSettings.drive);
-    masterEqApplyBusComp();
+    applyBusComp();
 }

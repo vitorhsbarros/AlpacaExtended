@@ -33,11 +33,15 @@ class cMasterPagesControl : public cDisplayControl
     virtual void setData(void* data); // the current page's view
 
   private:
-    cDisplayControl& current();
+    cDisplayControl& pageControl(uint8_t which);
+    cDisplayControl& current() { return pageControl(drawnPage); }
     cMasterEqControl eq;
     cMasterDriveControl drive;
     cMasterBusCompControl comp;
-    uint8_t page = kMasterPageEq;
+    uint8_t page = kMasterPageEq;      // the page asked for
+    uint8_t drawnPage = kMasterPageEq; // the page being drawn: the display draws a control's
+                                       // stages over several loop passes, so a page switch only
+                                       // takes effect at the next stage 0 (no mixed frames)
 };
 
 #endif /* LIBS_NEWDISPLAY_MASTERPAGESCONTROL_H_ */

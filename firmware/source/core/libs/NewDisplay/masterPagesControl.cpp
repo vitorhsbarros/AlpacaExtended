@@ -26,9 +26,9 @@ cMasterPagesControl::~cMasterPagesControl()
 {
 }
 
-cDisplayControl& cMasterPagesControl::current()
+cDisplayControl& cMasterPagesControl::pageControl(uint8_t which)
 {
-    switch (page)
+    switch (which)
     {
         case kMasterPageDrive: return drive;
         case kMasterPageBusComp: return comp;
@@ -38,6 +38,7 @@ cDisplayControl& cMasterPagesControl::current()
 
 void cMasterPagesControl::update()
 {
+    drawnPage = page;
     current().update();
 }
 
@@ -75,5 +76,5 @@ void cMasterPagesControl::setColors(const uint32_t* colors)
 
 void cMasterPagesControl::setData(void* data)
 {
-    current().setData(data);
+    pageControl(page).setData(data);
 }

@@ -2,10 +2,11 @@
 // screen; replaces Tracker CE's 5-band graphic EQ screen.
 //
 // Buttons 1-6 select a band (press again: on/off, Shift + press: reset the band), button 7
-// opens the Drive page (Shift + 7 bypasses the EQ), button 8 goes back. Up/Down choose the value, Left/Right the band, the +/-
-// buttons change it (inner pair fine, outer pair coarse), Delete resets the value.
+// bypasses the EQ, button 8 goes back. Left/Right choose the value, Up/Down and the +/- buttons
+// change it (inner pair fine, outer pair coarse), Delete resets the value.
 
 #include "masterEqState.h"
+#include "masterEqStore.h"
 #include "mtAudioEngine.h"
 #include <masterParams/masterParams.h>
 
@@ -265,14 +266,8 @@ void cMasterParams::eqRefreshLabels()
         display.refreshControl(label[i]);
     }
 
-    snprintf(eqLabelText[6], sizeof(eqLabelText[6]), "Drive");
-    if (masterEqSettings.bypass)
-        snprintf(eqLabelText2[6], sizeof(eqLabelText2[6]), "EQ BYPASSED");
-    else if (masterEqSettings.drive.enabled)
-        snprintf(eqLabelText2[6], sizeof(eqLabelText2[6]), "%s%s", driveModeShort(masterEqSettings.drive.mode),
-                 masterEqSettings.drive.wholeMix ? " mix" : "");
-    else
-        snprintf(eqLabelText2[6], sizeof(eqLabelText2[6]), "off");
+    snprintf(eqLabelText[6], sizeof(eqLabelText[6]), "Bypass");
+    snprintf(eqLabelText2[6], sizeof(eqLabelText2[6]), "%s", masterEqSettings.bypass ? "On" : "Off");
     display.setControlText(label[6], eqLabelText[6]);
     display.setControlText2(label[6], eqLabelText2[6]);
     display.refreshControl(label[6]);
@@ -451,6 +446,7 @@ void cMasterParams::eqChangeValue(int16_t value)
             o = o > kMaxOutputDb ? kMaxOutputDb : (o < kMinOutputDb ? kMinOutputDb : o);
             masterEqSettings.outputDb = o;
             engine.getMasterEq().setOutputGain(o);
+            masterEqMarkChanged();
             eqRefresh();
             return;
         }
@@ -462,18 +458,17 @@ void cMasterParams::eqChangeValue(int16_t value)
     eqRefresh();
 }
 
+void cMasterParams::eqArrowValue(int dir)
+{
+    eqChangeValue((int16_t)dir);
+}
+
+// Left/Right: the values of the selected band. On the Drive and Bus Comp pages every value has
+// its own button, so the arrows do not walk between them.
 void cMasterParams::eqStepParam(int dir)
 {
-    if (eqCompView)
-    {
-        compStepParam(dir);
+    if (eqCompView || eqDriveView)
         return;
-    }
-    if (eqDriveView)
-    {
-        driveStepParam(dir);
-        return;
-    }
     const BandSettings& b = masterEqSettings.band[eqBand];
     int p = eqParam;
     for (int tries = 0; tries < kParamCount; tries++)
@@ -571,6 +566,7 @@ void cMasterParams::eqResetValue()
         case kParamOut:
             masterEqSettings.outputDb = 0.0f;
             engine.getMasterEq().setOutputGain(0.0f);
+            masterEqMarkChanged();
             eqRefresh();
             return;
         default: return;
@@ -583,6 +579,7 @@ void cMasterParams::eqToggleBypass()
 {
     masterEqSettings.bypass = !masterEqSettings.bypass;
     engine.getMasterEq().setBypass(masterEqSettings.bypass);
+    masterEqMarkChanged();
     titleBar->setTitle(masterEqSettings.bypass ? "Master EQ  (BYPASSED)" : "Master EQ");
     eqRefresh();
 }
@@ -598,10 +595,8 @@ void cMasterParams::eqButton7()
     }
     else if (eqDriveView)
         driveSelectParam(6);
-    else if (buttons->isButtonPressed(interfaceButtonShift))
-        eqToggleBypass();
     else
-        driveShow();
+        eqToggleBypass(); // the Drive page is reached from the Master screen's button 6
 }
 
 bool cMasterParams::eqBackButton()
