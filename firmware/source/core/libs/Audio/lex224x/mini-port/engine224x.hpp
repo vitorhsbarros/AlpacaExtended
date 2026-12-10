@@ -87,6 +87,14 @@ public:
         return state;
     }
 
+    // How far the boot has got, 0-100.
+    unsigned boot_percent() const {
+        if (state == kRunning) return 100;
+        if (state == kLoading) return 99;
+        if (state != kBooting) return 0;
+        return unsigned(host.cycles * 99 / kBootStates);
+    }
+
     // ---- The front panel's operator ------------------------------------------
     // What the owner wants; the operator presses the 224X's buttons and moves
     // its pots (in machine time, from process()) until the machine has it.

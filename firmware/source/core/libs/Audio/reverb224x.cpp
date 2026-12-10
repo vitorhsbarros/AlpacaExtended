@@ -44,37 +44,80 @@ constexpr int kSleepFloor = 4;   // LSB, over a whole block
 uint32_t s_silentFrames = 0;
 bool s_asleep = false;
 
+// The v8.1 chips, told apart by content (FNV-1a of each), so any file names do.
 struct Chip
 {
-    const char* name;
     unsigned base, size;
+    uint32_t fnv;
 };
 constexpr Chip kChips[8] = {
-  {"SBC1_2716.BIN", 0x0000, 2048}, {"SBC2_2716.BIN", 0x0800, 2048}, {"NVS1_2732.BIN", 0x8000, 4096},
-  {"NVS2_2732.BIN", 0x9000, 4096}, {"NVS3_2732.BIN", 0xa000, 4096}, {"NVS4_2732.BIN", 0xb000, 4096},
-  {"NVS5_2732.BIN", 0xc000, 4096}, {"NVS6_2732.BIN", 0xd000, 4096},
+  {0x0000, 2048, 0x0f950b43u}, {0x0800, 2048, 0x919433a9u}, {0x8000, 4096, 0x5f15a10du}, {0x9000, 4096, 0xf77d3edfu},
+  {0xa000, 4096, 0xf91d3ad7u}, {0xb000, 4096, 0x42030049u}, {0xc000, 4096, 0x2576c001u}, {0xd000, 4096, 0xec9390b3u},
 };
 
-// Straight into the 8080's memory (the engine is made, so its fill is done).
+uint8_t s_chipsFound = 0;    // bit n: kChips[n]
+uint8_t s_romFiles = 0;      // ROM-sized files seen
+bool s_folderFound = false;
+
+uint32_t fnv(const uint8_t* p, unsigned n)
+{
+    uint32_t h = 0x811c9dc5u;
+    for (unsigned i = 0; i < n; i++)
+        h = (h ^ p[i]) * 16777619u;
+    return h;
+}
+
+// Every 2 KB or 4 KB file in /Lexicon224X, whatever its name: a chip of the set goes to its
+// address in the 8080's memory. Read through the delay memory (cleared afterwards).
 bool loadChips(FileSystem* fs)
 {
-    char path[48];
-    for (const Chip& chip : kChips)
+    static const char* const kDirs[2] = {"Lexicon224X", "/Lexicon224X"};
+    const char* dir = nullptr;
+    for (const char* d : kDirs)
+        if (fs->exists(d))
+        {
+            dir = d;
+            break;
+        }
+    s_folderFound = dir != nullptr;
+    if (dir == nullptr)
+        return false;
+
+    static __NOINIT(EXTERNAL_RAM) char names[24 * 64];
+    static __NOINIT(EXTERNAL_RAM) char* list[24];
+    int count = 24;
+    fs->listDirContents(dir, FileSystem::DirContentType::kFiles, [](const char*) { return true; }, names,
+                        sizeof(names), 63, count, list);
+    uint8_t* scratch = reinterpret_cast<uint8_t*>(s_delayMemory);
+    char path[96];
+    s_chipsFound = 0;
+    s_romFiles = 0;
+    for (int i = 0; i < count && i < 24; i++)
     {
-        snprintf(path, sizeof(path), "/Lexicon224X/%s", chip.name);
+        if (list[i] == nullptr || list[i][0] == 0)
+            continue;
+        snprintf(path, sizeof(path), "%s/%s", dir, list[i]);
         auto [isOpen, file] = fs->openFile(path, FileSystem::kRead);
         if (!isOpen || !file)
-        {
-            return false;
-        }
-        size_t got = fs->readFile(s_cpuMemory + chip.base, chip.size, file);
+            continue;
+        const size_t size = fs->getFileSize(file);
+        size_t got = 0;
+        if (size == 2048 || size == 4096)
+            got = fs->readFile(scratch, size, file);
         fs->closeFile(file);
-        if (got != chip.size)
-        {
-            return false;
-        }
+        if (got != size || (size != 2048 && size != 4096))
+            continue;
+        s_romFiles++;
+        const uint32_t h = fnv(scratch, (unsigned)size);
+        for (unsigned c = 0; c < 8; c++)
+            if (kChips[c].size == size && kChips[c].fnv == h)
+            {
+                memcpy(s_cpuMemory + kChips[c].base, scratch, size);
+                s_chipsFound |= uint8_t(1u << c);
+            }
     }
-    return true;
+    memset(s_delayMemory, 0, sizeof(s_delayMemory));
+    return s_chipsFound == 0xff;
 }
 
 }  // namespace
@@ -87,7 +130,7 @@ void idle(FileSystem* fs)
         case Status::kNoRoms:
         {
             // Look for the chips now and then (the card can go in later).
-            if (fs == nullptr || (s_idleCalls & 1023) != 1 || !fs->exists("/Lexicon224X"))
+            if (fs == nullptr || (s_idleCalls & (s_folderFound ? 4095u : 255u)) != 1 || !fs->isSdCardInserted())
             {
                 return;
             }
@@ -101,7 +144,7 @@ void idle(FileSystem* fs)
             }
             if (s_engine->rom_fingerprint() != fast224x::Engine::kRomSetV81)
             {
-                s_status = Status::kWrongRoms;
+                s_status = Status::kWrongRoms;   // cannot happen with every chip matched; kept as a guard
                 return;
             }
             s_engine->power_on(s_code, sizeof(s_code), s_settings.program, s_settings.variation);
@@ -126,6 +169,32 @@ void idle(FileSystem* fs)
 Status status()
 {
     return s_status;
+}
+
+void statusText(char* out, size_t n)
+{
+    switch (s_status)
+    {
+        case Status::kNoRoms:
+            if (!s_folderFound)
+                snprintf(out, n, "224X: no Lexicon224X folder");
+            else
+            {
+                int found = 0;
+                for (unsigned c = 0; c < 8; c++)
+                    found += (s_chipsFound >> c) & 1;
+                snprintf(out, n, "224X: %d of 8 chips (%d files)", found, s_romFiles);
+            }
+            return;
+        case Status::kWrongRoms: snprintf(out, n, "224X: not the v8.1 set"); return;
+        case Status::kBooting:
+        {
+            unsigned pct = s_engine ? s_engine->boot_percent() : 0;
+            snprintf(out, n, "224X: starting %u%%", pct);
+            return;
+        }
+        default: snprintf(out, n, "224X"); return;
+    }
 }
 
 bool active()
