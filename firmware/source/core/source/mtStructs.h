@@ -37,8 +37,10 @@ const uint8_t PRODUCT_VER_3 = FW_VER_PATCH;
 const uint8_t PRODUCT_BETA = FW_VER_BETA;
 
 //=====================================================================
-const char firmwareVersionLabelFormat[] = "%d.%d.%d " FW_EDITION_NAME;
-const char firmwareVersionLabelFormatBeta[] = "%d.%d.%d " FW_EDITION_NAME " beta %d";
+// Snake Leg: the firmware's own name in the version label (start screen, Config).
+#define FW_DISPLAY_NAME "Snake Leg"
+const char firmwareVersionLabelFormat[] = "%d.%d.%d " FW_DISPLAY_NAME;
+const char firmwareVersionLabelFormatBeta[] = "%d.%d.%d " FW_DISPLAY_NAME " beta %d";
 
 const uint8_t PROJECT_FILE_VERSION = 17;   // wersja struktury pliku projektu
 const uint8_t INSTRUMENT_FILE_VERSION = 9; // wersja struktury pliku instrumentu
