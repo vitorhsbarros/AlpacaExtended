@@ -197,6 +197,14 @@ void cMasterParams::eqShowScreen()
                                  controlStyleCenterX | controlStyleCenterY | controlStyleFont2);
         display.setControlShow(label[i]);
     }
+#ifdef FEATURE_SYNTH
+    // The Global Mixer's synth level meters (bars 9-12) sit over the right half of the screen.
+    for (uint8_t i = 8; i < 8 + kSynthParts; i++)
+    {
+        display.setControlHide(barControl[i]);
+        display.refreshControl(barControl[i]);
+    }
+#endif
     for (uint8_t i = 0; i < 3; i++)
     {
         display.setControlHide(blankSpaceCover[i]);
