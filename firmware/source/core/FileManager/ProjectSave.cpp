@@ -1,4 +1,5 @@
 #include "songRepeat.h"
+#include "reverb224xStore.h"
 #include "masterEqStore.h"
 #include "ProjectSave.h"
 
@@ -207,6 +208,18 @@ void ProjectSave::copyProject()
              newFileManager.getCurrentProjectName());
     songRepeatSaveFile(cSongRepeatFileNameInWorkspace);
     if (!songRepeatCopyFile(cSongRepeatFileNameInWorkspace, destProjectFilePath))
+    {
+        operationError();
+    }
+
+    // Snake Leg: the 224X reverb settings
+    snprintf(destProjectFilePath,
+             pathSize,
+             cReverb224xFileInProjectsFormat,
+             newFileManager.getCurrentProjectPath(),
+             newFileManager.getCurrentProjectName());
+    reverb224xSaveFile(cReverb224xFileNameInWorkspace);
+    if (!reverb224xCopyFile(cReverb224xFileNameInWorkspace, destProjectFilePath))
     {
         operationError();
     }

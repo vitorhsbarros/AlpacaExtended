@@ -1,4 +1,5 @@
 #include "songRepeat.h"
+#include "reverb224xStore.h"
 #include "masterEqStore.h"
 #include "fileManagerDefs.h"
 #include "mtStructs.h"
@@ -39,6 +40,7 @@ void cFileManager::saveProjectFileToWorkspace()
         {
             masterEqSaveFile(cMasterEqFileNameInWorkspace); // Alpaca
             songRepeatSaveFile(cSongRepeatFileNameInWorkspace); // Snake Leg
+            reverb224xSaveFile(cReverb224xFileNameInWorkspace); // Snake Leg
             clearProjectChangedFlag();
             return;
         }

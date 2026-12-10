@@ -4,7 +4,9 @@
 #include "Platform.h"
 #include <cr_section_macros.h>
 #include <new>
+#include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 // No exceptions in this build: the 8255/8251 models carry on past a state
 // they do not cover (the v8.1 firmware never makes one).
@@ -30,10 +32,11 @@ __NOINIT(SRAM_ITC) uint16_t s_code[kCodeBytes / 2];
 __BSS(SRAM_OC) alignas(8) uint8_t s_engineStorage[sizeof(fast224x::Engine)];
 fast224x::Engine* s_engine = nullptr;
 
-volatile bool s_active = false;
+volatile bool s_running = false;
 Status s_status = Status::kNoRoms;
 uint32_t s_idleCalls = 0;
-uint8_t s_program = 1;
+Settings s_settings;
+volatile float s_inPeak[2] = {0, 0};
 
 // Sleep: after this many silent input samples, once the tail is below the floor.
 constexpr uint32_t kSleepAfter = 44100 * 4;
@@ -101,7 +104,7 @@ void idle(FileSystem* fs)
                 s_status = Status::kWrongRoms;
                 return;
             }
-            s_engine->power_on(s_code, sizeof(s_code), s_program);
+            s_engine->power_on(s_code, sizeof(s_code), s_settings.program, s_settings.variation);
             s_status = Status::kBooting;
             return;
         }
@@ -110,8 +113,9 @@ void idle(FileSystem* fs)
             if (s_engine->background(16384))
             {
                 s_status = Status::kRunning;
+                applySettings();
                 __atomic_signal_fence(__ATOMIC_SEQ_CST);
-                s_active = true;
+                s_running = true;
             }
             return;
         default:
@@ -126,7 +130,7 @@ Status status()
 
 bool active()
 {
-    return s_active;
+    return s_running && s_settings.engineOn;
 }
 
 bool process(int16_t* left, int16_t* right, unsigned frames, bool silentInput)
@@ -148,6 +152,19 @@ bool process(int16_t* left, int16_t* right, unsigned frames, bool silentInput)
             s_engine->wake();
         }
     }
+    for (unsigned c = 0; c < 2; c++)
+    {
+        const int16_t* x = c ? right : left;
+        int peak = 0;
+        for (unsigned i = 0; i < frames; i++)
+        {
+            int a = x[i] < 0 ? -x[i] : x[i];
+            peak = a > peak ? a : peak;
+        }
+        float p = (float)peak * (1.0f / 32768.0f);
+        if (p > s_inPeak[c])
+            s_inPeak[c] = p;
+    }
     s_engine->process(left, right, left, right, frames);
     if (s_silentFrames >= kSleepAfter)
     {
@@ -167,18 +184,178 @@ bool process(int16_t* left, int16_t* right, unsigned frames, bool silentInput)
     return true;
 }
 
-void selectProgram(uint8_t buttons)
+namespace
 {
-    s_program = buttons;
-    if (s_engine != nullptr && s_status == Status::kRunning)
-    {
-        s_engine->select_program(buttons);
-    }
+float dbToGain(int db)
+{
+    return powf(10.0f, (float)db / 20.0f);
+}
+int clampInt(int v, int lo, int hi)
+{
+    return v < lo ? lo : (v > hi ? hi : v);
+}
+bool ready()
+{
+    return s_engine != nullptr && s_status == Status::kRunning;
+}
+}  // namespace
+
+Settings& settings()
+{
+    return s_settings;
 }
 
-uint8_t program()
+void applySettings()
 {
-    return s_program;
+    if (s_engine == nullptr || (s_status != Status::kRunning && s_status != Status::kBooting))
+        return;
+    s_engine->input_gain = dbToGain(s_settings.inputDb) * 0.7f;
+    s_engine->output_gain = dbToGain(s_settings.outputDb);
+    if (s_status != Status::kRunning)
+        return;   // the boot loads the program; the pots follow once it runs
+    s_engine->want_program(s_settings.program, s_settings.variation);
+    for (unsigned c = 0; c < 8; c++)
+        for (unsigned k = 0; k < 6; k++)
+            if (s_settings.valueSet[c] >> k & 1)
+                s_engine->want_slider(c, k, s_settings.values[6 * c + k]);
+}
+
+void resetSettings()
+{
+    s_settings = Settings();
+    applySettings();
+}
+
+void setEngineOn(bool on)
+{
+    s_settings.engineOn = on ? 1 : 0;
+}
+
+void setProgram(uint8_t identity, uint8_t variation)
+{
+    s_settings.program = identity;
+    s_settings.variation = variation;
+    memset(s_settings.valueSet, 0, sizeof(s_settings.valueSet));
+    if (ready())
+        s_engine->want_program(identity, variation);
+}
+
+void setVariation(uint8_t variation)
+{
+    setProgram(s_settings.program, variation);
+}
+
+void setSlider(unsigned column, unsigned slot, uint8_t raw)
+{
+    if (column >= 8 || slot >= 6)
+        return;
+    s_settings.valueSet[column] |= uint8_t(1u << slot);
+    s_settings.values[6 * column + slot] = raw;
+    if (ready())
+        s_engine->want_slider(column, slot, raw);
+}
+
+void setInputDb(int db)
+{
+    s_settings.inputDb = (int8_t)clampInt(db, kInputDbMin, kInputDbMax);
+    if (s_engine != nullptr)
+        s_engine->input_gain = dbToGain(s_settings.inputDb) * 0.7f;
+}
+
+void setOutputDb(int db)
+{
+    s_settings.outputDb = (int8_t)clampInt(db, kOutputDbMin, kOutputDbMax);
+    if (s_engine != nullptr)
+        s_engine->output_gain = dbToGain(s_settings.outputDb);
+}
+
+uint8_t sliderValue(unsigned column, unsigned slot)
+{
+    if (!ready())
+        return (column < 8 && slot < 6) ? s_settings.values[6 * column + slot] : 0;
+    return s_engine->shown(column, slot);
+}
+
+uint8_t loadedProgram()
+{
+    return ready() ? s_engine->loaded_program() : 0;
+}
+
+uint8_t loadedVariation()
+{
+    return ready() ? s_engine->loaded_variation() : 0;
+}
+
+bool busy()
+{
+    return ready() && s_engine->busy();
+}
+
+float takeInputPeak(unsigned channel)
+{
+    channel &= 1;
+    float p = s_inPeak[channel];
+    s_inPeak[channel] = 0;
+    return p;
+}
+
+namespace
+{
+constexpr uint32_t kMagic = 0x34323252;   // "R224"
+constexpr uint16_t kVersion = 1;
+constexpr size_t kPackedSize = 8 + 5 + 8 + 48;
+}  // namespace
+
+size_t pack(uint8_t* out, size_t cap)
+{
+    if (cap < kPackedSize)
+        return 0;
+    // The machine's values for the pots the user set (they may have been clamped).
+    if (ready())
+        for (unsigned c = 0; c < 8; c++)
+            for (unsigned k = 0; k < 6; k++)
+                if (s_settings.valueSet[c] >> k & 1)
+                    s_settings.values[6 * c + k] = s_engine->shown(c, k);
+    const uint16_t size = (uint16_t)kPackedSize;
+    memcpy(out, &kMagic, 4);
+    memcpy(out + 4, &kVersion, 2);
+    memcpy(out + 6, &size, 2);
+    uint8_t* p = out + 8;
+    *p++ = s_settings.engineOn;
+    *p++ = s_settings.program;
+    *p++ = s_settings.variation;
+    *p++ = (uint8_t)s_settings.inputDb;
+    *p++ = (uint8_t)s_settings.outputDb;
+    memcpy(p, s_settings.valueSet, 8);
+    memcpy(p + 8, s_settings.values, 48);
+    return kPackedSize;
+}
+
+void unpack(const uint8_t* in, size_t len)
+{
+    Settings s;
+    uint32_t magic = 0;
+    uint16_t version = 0;
+    if (in != nullptr && len >= kPackedSize)
+    {
+        memcpy(&magic, in, 4);
+        memcpy(&version, in + 4, 2);
+    }
+    if (magic == kMagic && version >= 1)
+    {
+        const uint8_t* p = in + 8;
+        s.engineOn = p[0] ? 1 : 0;
+        s.program = p[1];
+        s.variation = (p[2] >= 1 && p[2] <= 7) ? p[2] : 1;
+        s.inputDb = (int8_t)clampInt((int8_t)p[3], kInputDbMin, kInputDbMax);
+        s.outputDb = (int8_t)clampInt((int8_t)p[4], kOutputDbMin, kOutputDbMax);
+        memcpy(s.valueSet, p + 5, 8);
+        memcpy(s.values, p + 13, 48);
+        for (uint8_t& v : s.values)
+            v = v > 253 ? 253 : v;
+    }
+    s_settings = s;
+    applySettings();
 }
 
 }  // namespace reverb224x

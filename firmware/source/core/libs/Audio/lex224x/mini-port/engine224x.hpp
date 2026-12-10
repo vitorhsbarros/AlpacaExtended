@@ -1,7 +1,8 @@
 // The 224X as a 44.1 kHz stereo send effect, for the Tracker Mini: the fast
 // host (fast_host.hpp) with its DSP compiled to Thumb-2 where there is room,
 // a boot that runs in the background, the front panel's buttons pressed on
-// a clock (program changes), and the converters at the Mini's rate.
+// a clock (programs, variations, pages and pots, as the panel operator in
+// ../juce-plugin/source/operator/panel_operator.hpp), and the converters at the Mini's rate.
 //
 // The converters: the DSP makes a sample per pass (~32.8 kHz for a
 // 104-row program). Input: a 2-pole low-pass at 12 kHz (the original's
@@ -29,7 +30,9 @@ public:
     // The DSP outputs that make the stereo return (as the plugin: A left, C right).
     static constexpr unsigned kOutLeft = 0, kOutRight = 2;
 
-    Engine(uint8_t *cpu_memory, uint16_t *delay_memory) : host(cpu_memory, delay_memory) {}
+    Engine(uint8_t *cpu_memory, uint16_t *delay_memory) : host(cpu_memory, delay_memory) {
+        for (auto &t : target) t = -1;
+    }
 
     // A ROM chip at `base` (SBC1 0x0000, SBC2 0x0800, NVS1..6 0x8000 + 0x1000 * (n - 1)).
     void load(const uint8_t *data, unsigned length, unsigned base) {
@@ -52,11 +55,11 @@ public:
     // Power on. `code`: executable RAM for the compiled DSP (null: the
     // interpreter). `program`: the PROGRAM buttons to press once booted
     // (1 = PROG 1, 5 = PROG 1+3, ...).
-    void power_on(uint16_t *code, size_t code_bytes, uint8_t program) {
+    void power_on(uint16_t *code, size_t code_bytes, uint8_t program, uint8_t variation = 1) {
         if (code != nullptr) {
             host.use_compiled(code, code_bytes);
         }
-        wanted = program;
+        want_program(program, variation);
         state = kBooting;
     }
 
@@ -67,13 +70,14 @@ public:
         while (host.cycles < end && state != kRunning && state != kEmpty) {
             host.set_input(0, 0);
             host.run_period();
-            advance_panel();
             if (state == kBooting && host.cycles >= kBootStates) {
                 state = kLoading;
-                press(wanted);
             }
-            if (state == kLoading && script == 0 && host.cycles >= loaded_at) {
-                state = kRunning;
+            if (state == kLoading) {
+                operate();
+                if (op == kIdle && !work_left()) {
+                    state = kRunning;
+                }
             }
         }
         return state == kRunning;
@@ -83,15 +87,59 @@ public:
         return state;
     }
 
-    // Press PROGRAM buttons (a program's identity, as the catalog's). The
-    // load runs in process(); the reverb keeps sounding meanwhile, as the 224X's does.
-    void select_program(uint8_t buttons) {
-        wanted = buttons;
-        pending = true;
+    // ---- The front panel's operator ------------------------------------------
+    // What the owner wants; the operator presses the 224X's buttons and moves
+    // its pots (in machine time, from process()) until the machine has it.
+    // v8.1 panel (see ../juce-plugin/source/operator/panel_operator.hpp):
+    // CALL then PROGRAM buttons together load a factory program (identity =
+    // the button mask); PROGRAM n alone loads variation n; IMED steps the page
+    // of six pots; a pot takes over a parameter once its pickup bit is set.
+
+    // A program and variation (1-7), loaded again even if it is the current
+    // one (its own pot values come back). Clears pending slider moves.
+    void want_program(uint8_t identity, uint8_t variation) {
+        wanted_program = identity;
+        wanted_variation = (variation >= 1 && variation <= 7) ? variation : 1;
+        reload = true;   // press the variation even if it is loaded: its own values come back
+        for (auto &t : target) t = -1;
     }
 
-    uint8_t program() const {
-        return wanted;
+    // A parameter (record column, pot 0-5) to a raw pot value (0-253).
+    void want_slider(unsigned column, unsigned slot, uint8_t raw) {
+        if (column < 8 && slot < 6) {
+            target[6 * column + slot] = int16_t(raw > 253 ? 253 : raw);
+        }
+    }
+
+    // A parameter's value as the machine has it now.
+    uint8_t stored(unsigned column, unsigned slot) const {
+        return host.peek(uint16_t(kRecord + 1 + 6 * column + slot));
+    }
+    // The pending move of a parameter, or its stored value (what a screen should show).
+    uint8_t shown(unsigned column, unsigned slot) const {
+        int16_t t = (column < 8 && slot < 6) ? target[6 * column + slot] : int16_t(-1);
+        return t >= 0 ? uint8_t(t) : stored(column, slot);
+    }
+    uint8_t loaded_program() const {
+        return host.peek(kRecord);
+    }
+    // The loaded variation, 1-7 (0: none yet).
+    uint8_t loaded_variation() const {
+        uint8_t mask = host.peek(kVariation);
+        for (unsigned v = 0; v < 8; v++) {
+            if (mask == (1u << v)) return uint8_t(v + 1);
+        }
+        return 0;
+    }
+    uint8_t wanted_program_id() const {
+        return wanted_program;
+    }
+    uint8_t wanted_variation_no() const {
+        return wanted_variation;
+    }
+    // True while the operator still has something to do.
+    bool busy() const {
+        return op != kIdle || work_left();
     }
 
     // Levels: the send into the 224X's converters (1.0: full scale reaches the
@@ -101,10 +149,6 @@ public:
 
     // 44.1 kHz stereo in (the send), the wet return out. Running only.
     void process(const int16_t *in_l, const int16_t *in_r, int16_t *out_l, int16_t *out_r, unsigned frames) {
-        if (pending && script == 0) {
-            pending = false;
-            press(wanted);
-        }
         const float in_scale = input_gain / 32768.0f;
         const float out_scale = output_gain * 32767.0f;
         for (unsigned f = 0; f < frames; f++) {
@@ -115,8 +159,8 @@ public:
                 phase -= 1.0f;
                 host.set_input(xl, xr);
                 host.run_period();
-                if (script != 0) {
-                    advance_panel();
+                if (op != kIdle || work_left()) {
+                    operate();
                 }
                 prev[0] = cur[0];
                 prev[1] = cur[1];
@@ -151,11 +195,6 @@ private:
     // The v8.1 boot (memory test, then the default program) is done by
     // 8.3 s of machine time; press the program buttons after 9 s.
     static constexpr uint64_t kBootStates = 2048000ull * 9;
-    // A button held 101 ms, released 101 ms (the panel scan sees both).
-    static constexpr uint64_t kPressStates = 206848;
-    // A program's load is done 1.5 s after its buttons are released.
-    static constexpr uint64_t kLoadStates = 2048000ull * 3 / 2;
-
     struct Biquad {
         // 2-pole Butterworth low-pass at 12 kHz for 44.1 kHz.
         float b0 = 0.33478528f, b1 = 0.66957057f, b2 = 0.33478528f, a1 = 0.16287480f, a2 = 0.17626634f;
@@ -184,40 +223,225 @@ private:
 
     State state = kEmpty;
     DcBlock dc[2];
-    uint8_t wanted = 1;
-    bool pending = false;
-    // The panel script: 1 CALL held, 2 released, 3 PROGRAM held, 4 released; 0 idle.
-    uint8_t script = 0;
-    uint8_t script_buttons = 0;
-    uint64_t script_at = 0;
-    uint64_t loaded_at = 0;
     Biquad in_lp[2], out_lp[2];
     float phase = 0, pass_ratio = 0.7442f;
     unsigned last_length = 0;
     float prev[2] = {}, cur[2] = {};
 
-    void press(uint8_t buttons) {
-        script = 1;
-        script_buttons = buttons;
-        script_at = host.cycles;
-        host.panel.switches[1] = uint8_t(~4u);          // CALL
+    // ---- The operator ------------------------------------------------------------
+    // The firmware's RAM (v8.1).
+    static constexpr uint16_t kScan = 0x3c06;       // banks 0-2 as the firmware scanned them (FF: none held)
+    static constexpr uint16_t kPots = 0x3c00;       // its accepted reading of each pot
+    static constexpr uint16_t kMode = 0x3c43;       // bit 2: CALL pending
+    static constexpr uint16_t kPage = 0x3c50;
+    static constexpr uint16_t kColumn = 0x3c52;     // the record column the pots edit on this page
+    static constexpr uint16_t kVariation = 0x3c58;  // the loaded variation, as its button mask
+    static constexpr uint16_t kRecord = 0x3c9a;     // identity, then 6 bytes per column
+    static constexpr uint16_t kLive = 0x3c0a;       // per parameter: bit 7 = picked up by its pot
+    static constexpr uint64_t kSecond = 2048000;
+
+    enum Op : uint8_t { kIdle, kCall, kProgram, kWaitLoad, kSettle, kVariationPress, kWaitVariation, kImed, kWaitPage, kWaitPot };
+    Op op = kIdle;
+    uint8_t wanted_program = 1, wanted_variation = 1;
+    int16_t target[48];
+    uint8_t attempts = 0;
+    uint64_t deadline = 0;
+    unsigned pot_index = 0;
+    uint8_t page_before = 0;
+    // A button press: held until the scan has it, then released until the scan is idle.
+    struct Press {
+        bool active = false;
+        uint8_t bank = 0, mask = 0, phase = 0;
+        uint64_t deadline = 0;
+    } press_;
+
+    bool work_left() const {
+        if (state != kLoading && state != kRunning) return false;
+        if (reload || loaded_program() != wanted_program || loaded_variation() != wanted_variation) return true;
+        for (unsigned i = 0; i < 48; i++) {
+            if (target[i] >= 0) return true;
+        }
+        return false;
     }
 
-    void advance_panel() {
-        if (script == 0 || host.cycles < script_at + kPressStates) {
+    void start_press(uint8_t bank, uint8_t mask) {
+        press_.active = true;
+        press_.bank = bank;
+        press_.mask = mask;
+        press_.phase = 0;
+        press_.deadline = host.cycles + kSecond / 2;
+        host.panel.switches[bank] = uint8_t(~mask);
+    }
+
+    // True once the press is over.
+    bool press_step() {
+        if (press_.phase == 0) {
+            if (host.peek(uint16_t(kScan + press_.bank)) != uint8_t(~press_.mask) && host.cycles < press_.deadline) {
+                return false;
+            }
+            host.panel.switches[press_.bank] = 0xff;
+            press_.phase = 1;
+            press_.deadline = host.cycles + kSecond / 2;
+            return false;
+        }
+        if (host.peek(uint16_t(kScan + press_.bank)) != 0xff && host.cycles < press_.deadline) {
+            return false;
+        }
+        press_.active = false;
+        return true;
+    }
+
+    void operate() {
+        if (press_.active && !press_step()) {
             return;
         }
-        script_at = host.cycles;
-        switch (script) {
-            case 1: host.panel.switches[1] = 0xff; script = 2; break;
-            case 2: host.panel.switches[0] = uint8_t(~script_buttons); script = 3; break;
-            case 3: host.panel.switches[0] = 0xff; script = 4; break;
-            default:
-                script = 0;
-                loaded_at = host.cycles + kLoadStates;
-                break;
+        switch (op) {
+            case kIdle:
+                next_job();
+                return;
+            case kCall:
+                if (host.peek(kMode) & 4) {
+                    op = kProgram;
+                    start_press(0, wanted_program);
+                } else {
+                    retry_load();
+                }
+                return;
+            case kProgram:
+                op = kWaitLoad;
+                deadline = host.cycles + kSecond;
+                return;
+            case kWaitLoad:
+                if (host.peek(kRecord) == wanted_program && host.peek(kVariation) == 1) {
+                    op = kSettle;
+                    deadline = host.cycles + kSecond * 4 / 10;
+                } else if (host.cycles >= deadline) {
+                    retry_load();
+                }
+                return;
+            case kSettle:
+                if (host.cycles >= deadline) {
+                    op = kIdle;
+                }
+                return;
+            case kVariationPress:
+                op = kWaitVariation;
+                deadline = host.cycles + kSecond;
+                return;
+            case kWaitVariation:
+                if (host.peek(kVariation) == (1u << (wanted_variation - 1))) {
+                    op = kSettle;
+                    deadline = host.cycles + kSecond * 4 / 10;
+                } else if (host.cycles >= deadline) {
+                    // A variation the program does not have: keep the loaded one.
+                    uint8_t v = loaded_variation();
+                    wanted_variation = v ? v : 1;
+                    op = kIdle;
+                }
+                return;
+            case kImed:
+                op = kWaitPage;
+                deadline = host.cycles + kSecond / 2;
+                return;
+            case kWaitPage:
+                if (host.peek(kPage) != page_before || host.cycles >= deadline) {
+                    op = kIdle;
+                }
+                return;
+            case kWaitPot: {
+                unsigned slot = pot_index % 6;
+                int16_t want = target[pot_index];
+                if (nudging) {
+                    if (want < 0 || host.peek(uint16_t(kPots + slot)) != uint8_t(want) || host.cycles >= deadline) {
+                        nudging = false;
+                        op = kIdle;
+                    }
+                    return;
+                }
+                if (want < 0 || host.peek(uint16_t(kPots + slot)) == uint8_t(want) || host.cycles >= deadline) {
+                    // Done, or the parameter's own limit held it: the machine's value stands.
+                    target[pot_index] = -1;
+                    op = kIdle;
+                }
+                return;
+            }
         }
     }
+
+    void retry_load() {
+        if (++attempts >= 3) {
+            // Not a program this machine has: keep what is loaded.
+            wanted_program = loaded_program();
+            uint8_t v = loaded_variation();
+            wanted_variation = v ? v : 1;
+            op = kIdle;
+            return;
+        }
+        op = kCall;
+        start_press(1, 4);
+    }
+
+    void next_job() {
+        if (loaded_program() != wanted_program) {
+            attempts = 0;
+            op = kCall;
+            start_press(1, 4);   // CALL
+            return;
+        }
+        if (reload || loaded_variation() != wanted_variation) {
+            reload = false;
+            op = kVariationPress;
+            start_press(0, uint8_t(1u << (wanted_variation - 1)));
+            return;
+        }
+        for (unsigned i = 0; i < 48; i++) {
+            if (target[i] < 0) continue;
+            unsigned column = i / 6, slot = i % 6;
+            if (stored(column, slot) == uint8_t(target[i])) {
+                target[i] = -1;
+                continue;
+            }
+            if (host.peek(kColumn) != column) {
+                if (++page_steps > 9) {
+                    target[i] = -1;   // a column no page edits
+                    page_steps = 0;
+                    continue;
+                }
+                // The next page (IMED cycles through them).
+                page_before = host.peek(kPage);
+                op = kImed;
+                start_press(1, 1);
+                return;
+            }
+            page_steps = 0;
+            // Take the parameter over (the pickup bit, as the firmware sets it
+            // when a pot crosses the stored value), then move the pot. The scan
+            // takes a fall as it is and records a rise of 3 or more as reading - 2.
+            uint16_t live = uint16_t(kLive + 6 * column + slot);
+            host.poke(live, uint8_t(host.peek(live) | 0x80));
+            unsigned value = unsigned(target[i]);
+            unsigned recorded = host.peek(uint16_t(kPots + slot));
+            unsigned reading = value < recorded ? value : value + 2;
+            if (value == recorded) {
+                // Move off first (the scan only looks at a pot that moves), then back.
+                reading = value + 3 <= 255 ? value + 3 : value - 1;
+                host.panel.pots[slot] = uint8_t(reading);
+                op = kWaitPot;
+                nudging = true;
+                pot_index = i;
+                deadline = host.cycles + kSecond / 4;
+                return;
+            }
+            host.panel.pots[slot] = uint8_t(reading);
+            op = kWaitPot;
+            pot_index = i;
+            deadline = host.cycles + kSecond / 2;
+            return;
+        }
+    }
+    unsigned page_steps = 0;
+    bool nudging = false;
+    bool reload = false;
 
     static int16_t clip(float v) {
         if (v > 32767.0f) return 32767;

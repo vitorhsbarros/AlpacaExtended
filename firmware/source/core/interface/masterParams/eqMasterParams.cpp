@@ -262,6 +262,7 @@ void cMasterParams::eqShowScreen()
         masterMoreLabel(false);
     eqDriveView = false;
     stereoHide();
+    rvHide();
     if (masterDriveControl >= 0)
         display.setControlHide(masterDriveControl);
     compHide();
@@ -278,6 +279,7 @@ void cMasterParams::eqHideScreen()
 {
     eqSpectrumTap(false);
     stereoHide();
+    rvHide();
     compHide();
     if (eqDriveView)
         masterMoreLabel(false);
@@ -499,6 +501,11 @@ void cMasterParams::eqRefresh()
 
 void cMasterParams::eqChangeValue(int16_t value)
 {
+    if (eqReverbView)
+    {
+        rvChangeValue(value);
+        return;
+    }
     if (eqStereoView)
     {
         stereoChangeValue(value);
@@ -586,7 +593,7 @@ void cMasterParams::eqArrowValue(int dir)
 // its own button, so the arrows do not walk between them.
 void cMasterParams::eqStepParam(int dir)
 {
-    if (eqCompView || eqDriveView || eqStereoView)
+    if (eqCompView || eqDriveView || eqStereoView || eqReverbView)
         return;
     const BandSettings& b = masterEqSettings.band[eqBand];
     int p = eqParam;
@@ -606,7 +613,7 @@ void cMasterParams::eqStepParam(int dir)
 
 void cMasterParams::eqStepBand(int dir)
 {
-    if (eqStereoView)
+    if (eqStereoView || eqReverbView)
         return;
     if (eqCompView)
     {
@@ -627,6 +634,11 @@ void cMasterParams::eqStepBand(int dir)
 
 void cMasterParams::eqBandButton(uint8_t n)
 {
+    if (eqReverbView)
+    {
+        rvSelectParam(n);
+        return;
+    }
     if (eqStereoView)
     {
         stereoSelectParam(n);
@@ -668,6 +680,11 @@ void cMasterParams::eqBandButton(uint8_t n)
 
 void cMasterParams::eqResetValue()
 {
+    if (eqReverbView)
+    {
+        rvResetValue();
+        return;
+    }
     if (eqStereoView)
     {
         stereoResetValue();
@@ -728,6 +745,11 @@ void cMasterParams::eqToggleBypass()
 
 void cMasterParams::eqButton7()
 {
+    if (eqReverbView)
+    {
+        rvMore();
+        return;
+    }
     if (eqStereoView)
         return;
     if (eqCompView)
@@ -755,6 +777,8 @@ void cMasterParams::eqCycleSpectrum()
 
 bool cMasterParams::eqBackButton()
 {
+    if (eqReverbView)
+        return false; // back to the Master screen
     if (eqStereoView)
         return false; // back to the Master screen
     if (eqCompView)
@@ -781,6 +805,15 @@ void cMasterParams::eqTick()
 {
     if (!isEqualizerScreen || masterEqControl < 0)
         return;
+    if (eqReverbView)
+    {
+        static elapsedMillis sinceReverbRefresh;
+        if (sinceReverbRefresh < 100)
+            return;
+        sinceReverbRefresh = 0;
+        rvRefreshLive();
+        return;
+    }
     if (eqStereoView)
     {
         static elapsedMillis sinceStereoRefresh;

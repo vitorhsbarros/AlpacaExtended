@@ -1,4 +1,5 @@
 #include "songRepeat.h"
+#include "reverb224xStore.h"
 #include "masterEqStore.h"
 #include "WorkspaceProjectLoad.h"
 
@@ -241,6 +242,7 @@ void WorkspaceProjectLoad::loadProjectFileFromWorkspace()
         {
             masterEqLoadFile(cMasterEqFileNameInWorkspace); // Alpaca
             songRepeatLoadFile(cSongRepeatFileNameInWorkspace); // Snake Leg
+            reverb224xLoadFile(cReverb224xFileNameInWorkspace); // Snake Leg
             if (newFileManager.getCurrentProjectName()[0] == 0)
             {
                 strcpy(newFileManager.getCurrentProjectName(),

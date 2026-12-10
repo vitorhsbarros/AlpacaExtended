@@ -1,4 +1,5 @@
 #include "masterEqState.h"
+#include "reverb224xStore.h"
 #include "fileManagerDefs.h"
 #include "mtStructs.h"
 
@@ -22,6 +23,7 @@ bool cFileManager::createNewProjectInWorkspace()
 
     getDefaultProject(&mtProject);
     masterEqResetAll(); // Alpaca: a new project starts with the master EQ, Drive and Bus Comp off
+    reverb224xReset();  // Snake Leg: and the 224X reverb on Concert Hall
     mtProject.values.projectNotSavedFlag = 2; // nie zapiany do folderu Projects
     mtProject.values.actualPattern = 1;
 
