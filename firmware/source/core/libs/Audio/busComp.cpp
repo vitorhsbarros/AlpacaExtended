@@ -136,6 +136,7 @@ BusCompSettings busCompClamp(const BusCompSettings& in)
     s.makeupDb = clampf(s.makeupDb, 0.0f, kBusCompMakeupMax);
     s.hpf = (uint8_t)clampi(s.hpf, 0, kBusCompHpfs - 1);
     s.mix = clampf(s.mix, 0.0f, 1.0f);
+    s.color = clampf(s.color, 0.0f, 1.0f);
     return s;
 }
 
@@ -152,6 +153,12 @@ void BusCompEngine::init(float sampleRate)
     makeupLin = 1.0f;
     mixNow = cur.mix;
     hpf = Hpf();
+    Oversampler2x::design(osTaps);
+    for (int c = 0; c < 2; c++)
+        os[c].reset();
+    colorNow = 0.0f;
+    colorHqNow = false;
+    colorDcCoef = expf(-2.0f * kPi * 10.0f / fs);
     applySettings();
 }
 
@@ -203,6 +210,29 @@ void BusCompEngine::applySettings()
     }
 }
 
+// One channel through the Color stage (at 1x or 2x, called in time order).
+AUDIO_CORE_RAM float BusCompEngine::colorSample(int c, float u)
+{
+    // Second harmonic, DC removed, then a rational soft clip whose knee comes closer with more
+    // Color. Small signals keep unity gain.
+    const float e = colorEven * u * u;
+    const float hp = e - colorDcX[c] + colorDcCoef * colorDcY[c];
+    colorDcX[c] = e;
+    colorDcY[c] = hp;
+    const float v = (u + hp) * colorDrv;
+    float s;
+    if (v > 3.0f)
+        s = 1.0f;
+    else if (v < -3.0f)
+        s = -1.0f;
+    else
+    {
+        const float v2 = v * v;
+        s = v * (27.0f + v2) / (27.0f + 9.0f * v2);
+    }
+    return u + colorNow * (s * colorInvDrv - u);
+}
+
 AUDIO_CORE_RAM void BusCompEngine::process(float* left, float* right, const float* keyL,
                                            const float* keyR, int n)
 {
@@ -245,6 +275,28 @@ AUDIO_CORE_RAM void BusCompEngine::process(float* left, float* right, const floa
     if (absf(mx1 - cur.mix) < 1e-5f)
         mx1 = cur.mix;
     mixNow = mx1;
+
+    // Color: amount glides per call; 2x switches only while Color is at zero or on a new start.
+    float colTarget = cur.color;
+    if (cur.colorHq != colorHqNow)
+        colTarget = 0.0f; // fade out, switch, fade back in
+    colorNow += (colTarget - colorNow) * glide;
+    if (absf(colorNow - colTarget) < 1e-4f)
+        colorNow = colTarget;
+    if (colorNow <= 0.0f && cur.colorHq != colorHqNow)
+    {
+        colorHqNow = cur.colorHq;
+        for (int c = 0; c < 2; c++)
+        {
+            os[c].reset();
+            colorDcX[c] = colorDcY[c] = 0.0f;
+        }
+    }
+    const bool colorOn = colorNow > 0.0f;
+    const float colDrv = 1.0f + 1.5f * colorNow;
+    colorDrv = colDrv;
+    colorInvDrv = 1.0f / colDrv;
+    const float* taps = osTaps;
 
     const float* kl = keyL ? keyL : left;
     const float* kr = keyR ? keyR : right;
@@ -296,6 +348,8 @@ AUDIO_CORE_RAM void BusCompEngine::process(float* left, float* right, const floa
         if (gr > grMax)
             grMax = gr;
         const float gNext = fastExp2(-gr * (1.0f / kDbPerLog2));
+        // More even harmonics the harder it works, as a VCA does.
+        colorEven = 0.05f + 0.15f * (gr > 12.0f ? 1.0f : gr * (1.0f / 12.0f));
         const float gStep = (gNext - gPrev) / (float)m;
 
         for (int k = 0; k < m; k++)
@@ -311,9 +365,23 @@ AUDIO_CORE_RAM void BusCompEngine::process(float* left, float* right, const floa
             const float ip = absf(inL) > absf(inR) ? absf(inL) : absf(inR);
             if (ip > inMax)
                 inMax = ip;
-            left[i] = inL * total;
-            right[i] = inR * total;
-            const float op = ip * absf(total);
+            float oL = inL * total, oR = inR * total;
+            if (colorOn)
+            {
+                if (colorHqNow)
+                {
+                    oL = os[0].run(taps, oL, [&](float u) { return colorSample(0, u); });
+                    oR = os[1].run(taps, oR, [&](float u) { return colorSample(1, u); });
+                }
+                else
+                {
+                    oL = colorSample(0, oL);
+                    oR = colorSample(1, oR);
+                }
+            }
+            left[i] = oL;
+            right[i] = oR;
+            const float op = absf(oL) > absf(oR) ? absf(oL) : absf(oR);
             if (op > outMax)
                 outMax = op;
         }
@@ -330,6 +398,13 @@ AUDIO_CORE_RAM void BusCompEngine::process(float* left, float* right, const floa
             if (absf(hpf.z2[c]) < 1e-20f)
                 hpf.z2[c] = 0.0f;
         }
+    }
+    for (int c = 0; c < 2; c++)
+    {
+        if (absf(colorDcX[c]) < 1e-20f)
+            colorDcX[c] = 0.0f;
+        if (absf(colorDcY[c]) < 1e-20f)
+            colorDcY[c] = 0.0f;
     }
     grFast = gF;
     grSlow = gS;

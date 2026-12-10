@@ -111,6 +111,15 @@ size_t masterEqPack(uint8_t* out, size_t cap)
     w.put(c.makeupDb);
     w.put(c.hpf);
     w.put(c.mix);
+    // Added after version 1 shipped: older files simply end here (defaults kept).
+    w.put(c.color);
+    w.put((uint8_t)c.colorHq);
+    const StereoSettings& st = s.stereo;
+    w.put(st.width);
+    w.put(st.bassMono);
+    w.put(st.filter);
+    w.put(st.character);
+    w.put(s.spectrum);
 
     if (!w.ok)
         return 0;
@@ -219,8 +228,22 @@ bool masterEqUnpack(const uint8_t* in, size_t len)
     r.get(c.makeupDb);
     r.get(c.hpf);
     r.get(c.mix);
+    uint8_t chq = (uint8_t)c.colorHq;
+    r.get(c.color);
+    r.get(chq);
+    c.colorHq = chq != 0;
     c.enabled = cen != 0;
     c = busCompClamp(c);
+
+    StereoSettings& st = s.stereo;
+    r.get(st.width);
+    r.get(st.bassMono);
+    r.get(st.filter);
+    r.get(st.character);
+    st = stereoClamp(st);
+    r.get(s.spectrum);
+    if (s.spectrum > 2)
+        s.spectrum = 0;
 
     masterEqSettings = s;
     return true;

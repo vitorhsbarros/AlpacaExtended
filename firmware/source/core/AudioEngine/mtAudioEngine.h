@@ -192,6 +192,8 @@ class audioEngine
     AudioOutput* getAudioOutput();
     masterEq::Processor& getMasterEq() { return masterEqEffect.processor(); }
     masterEq::BusCompEngine& getBusComp() { return masterEqEffect.busComp(); }
+    masterEq::StereoEngine& getStereo() { return masterEqEffect.stereoStage(); }
+    AudioEffectMasterEq& getMasterEqEffect() { return masterEqEffect; }
     // Alpaca: who listens to the sidechain source. Bus Comp on: the compressor is keyed and the
     // limiter's own duck is off. Bus Comp off: Tracker CE's limiter duck, as before.
     void refreshSidechainRouting();

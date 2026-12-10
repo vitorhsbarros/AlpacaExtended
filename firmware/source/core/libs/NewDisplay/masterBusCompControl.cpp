@@ -71,7 +71,7 @@ static void listOf(int column, const char (&items)[N][L], int count, int selecte
     stockList(column, ptrs, n, selected - first, active);
 }
 
-// Stage 0: bars and lists
+// Stage 0: bars and lists of the current page
 void cMasterBusCompControl::update()
 {
     if (view == nullptr)
@@ -83,26 +83,33 @@ void cMasterBusCompControl::update()
     stageBegin();
     fillRect(0, 30, 799, 423, display.getTheme().backgroundColor);
 
-    stockBar(0, v.thresh, -1, barCol);
-    listOf(1, v.ratioName, 3, v.ratio, on);
-    listOf(2, v.attackName, 6, v.attack, on);
-    listOf(3, v.releaseName, 5, v.release, on);
-    stockBar(4, v.makeup, -1, barCol);
-    if (v.selected == kBusCompSlotKey)
+    if (v.page == 0)
     {
+        stockBar(0, v.thresh, -1, barCol);
+        listOf(1, v.ratioName, 3, v.ratio, on);
+        listOf(2, v.attackName, 6, v.attack, on);
+        listOf(3, v.releaseName, 5, v.release, on);
+        stockBar(4, v.makeup, -1, barCol);
+        stockBar(5, v.color, -1, barCol);
+    }
+    else
+    {
+        stockBar(0, v.mix, -1, barCol);
+        listOf(1, v.hpfName, 4, v.hpf, on);
         int first = (int)v.key - kMasterBusCompListLen / 2;
         if (first > (int)v.keyCount - kMasterBusCompListLen)
             first = (int)v.keyCount - kMasterBusCompListLen;
         if (first < 0)
             first = 0;
-        listOf(5, v.keyName, v.keyCount, v.key, true, first);
+        listOf(2, v.keyName, v.keyCount, v.key, true, first);
+        stockBar(3, v.ceiling, -1, kStockObject);
+        drawText(450, 200, kFont12, OPT_CENTERX, kStockDim, "Ceiling limiter");
+        drawText(450, 218, kFont12, OPT_CENTERX, kStockDim, "attack & release");
+        static const char* const kQuality[2] = { "1x eco", "2x" };
+        stockList(5, kQuality, 2, v.colorHq ? 1 : 0, on);
+        drawText(550, 120, kFont12, OPT_CENTERX, kStockDim, "Color");
+        drawText(550, 138, kFont12, OPT_CENTERX, kStockDim, "oversampling");
     }
-    else
-        listOf(5, v.hpfName, 4, v.hpf, on);
-    if (v.selected == kBusCompSlotCeiling)
-        stockBar(6, v.ceiling, -1, kStockObject);
-    else
-        stockBar(6, v.mix, -1, barCol);
 
     API_RESTORE_CONTEXT();
 }
@@ -117,24 +124,22 @@ void cMasterBusCompControl::update2()
 
     stageBegin();
 
-    stockBar(7, v.enabled ? v.needleDb / 20.0f : 0.0f, 0, kStockRed, true);
+    stockBar(6, v.enabled ? v.needleDb / 20.0f : 0.0f, 0, kStockRed, true);
     float in = (v.inDb + 48.0f) / 48.0f;
-    stockBar(7, v.enabled ? in : 0.0f, 1, kStockGreen);
-    drawText(727, 415, kFont12, OPT_CENTERX, kStockDim, "GR");
-    drawText(777, 415, kFont12, OPT_CENTERX, kStockDim, "IN");
+    stockBar(6, v.enabled ? in : 0.0f, 1, kStockGreen);
+    drawText(627, 415, kFont12, OPT_CENTERX, kStockDim, "GR");
+    drawText(677, 415, kFont12, OPT_CENTERX, kStockDim, "IN");
 
+    const int col = v.selected % 6;
     switch (v.selected)
     {
-        case kBusCompSlotThreshold: stockBarFrame(0); break;
-        case kBusCompSlotMakeup: stockBarFrame(4); break;
+        case kBusCompSlotThreshold:
+        case kBusCompSlotMakeup:
+        case kBusCompSlotColor:
         case kBusCompSlotMix:
-        case kBusCompSlotCeiling: stockBarFrame(6); break;
-        default:
-        {
-            const int col = v.selected == kBusCompSlotKey ? 5 : v.selected;
-            stockFrame(col * 100 + 3, 30, col * 100 + 97, 420);
-            break;
-        }
+        case kBusCompSlotCeiling: stockBarFrame(col); break;
+        case kBusCompSlotLimiter: break;
+        default: stockFrame(col * 100 + 3, 30, col * 100 + 97, 420); break;
     }
 
     API_RESTORE_CONTEXT();

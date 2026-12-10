@@ -5,6 +5,7 @@
 
 #include "busComp.h"
 #include "masterEqDsp.h"
+#include "masterStereo.h"
 
 struct strMasterEqSettings
 {
@@ -13,6 +14,8 @@ struct strMasterEqSettings
     bool bypass = false;
     masterEq::DriveSettings drive; // EQ-linked saturation, off by default
     masterEq::BusCompSettings busComp; // after the EQ and Drive, off by default
+    masterEq::StereoSettings stereo;   // Stereo & Filter, last before the limiter; neutral
+    uint8_t spectrum = 0;              // EQ analyzer: 0 off, 1 pre, 2 post
 };
 
 extern strMasterEqSettings masterEqSettings;
@@ -27,6 +30,8 @@ void masterEqApplyBand(int idx);
 void masterEqApplyDrive();
 // Sends the Bus Comp settings and updates who listens to the sidechain source.
 void masterEqApplyBusComp();
+void masterEqApplyStereo();
+void masterEqApplySpectrum(); // the analyzer tap (only fed while the EQ screen shows it)
 void masterEqApplyAll();
 
 #endif /* SOURCE_MASTEREQSTATE_H_ */

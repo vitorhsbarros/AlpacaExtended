@@ -1,11 +1,11 @@
-// Alpaca master Bus Comp page, opened with the Limiter button on the Master screen. A
-// stereo-linked VCA-style bus compressor after the master EQ and Drive; Tracker CE's limiter
-// stays behind it as the safety ceiling.
+// Alpaca master Bus Comp, opened with the Limiter button on the Master screen. A stereo-linked
+// VCA-style bus compressor after the master EQ and Drive, with an optional console-style Color
+// stage; Tracker CE's limiter stays behind it as the safety ceiling.
 //
-// Buttons: 1 Threshold, 2 Ratio, 3 Attack, 4 Release, 5 Make-up, 6 S/C HPF (press again: key
-// source), 7 Mix (press again: ceiling; Shift + 7: Bus Comp in/out), 8 back to the Master
-// screen (Shift + 8: Tracker CE's own limiter page). Up/Down and Left/Right walk all the values,
-// the +/- buttons change the selected one, Delete resets it.
+// Two pages, as Tracker CE's own screens. Page 1: 1 Threshold, 2 Ratio, 3 Attack, 4 Release,
+// 5 Make-up, 6 Color. Page 2: 1 Mix, 2 S/C HPF, 3 Key, 4 Ceiling, 5 Limiter (opens Tracker CE's
+// limiter page), 6 Color quality. Button 7 = More, 8 = Back to the Master screen. Shift + 7 =
+// Bus Comp in/out. Up/Down and the +/- buttons change the selected value, Delete resets it.
 
 #include "ampLogarythmicValues.h"
 #include "fileManager.h"
@@ -68,16 +68,6 @@ void formatHpf(char* out, size_t len, int idx)
         snprintf(out, len, "%.0f Hz", hz);
 }
 
-uint8_t buttonOfSlot(uint8_t slot)
-{
-    switch (slot)
-    {
-        case kBusCompSlotKey: return 5;
-        case kBusCompSlotMix:
-        case kBusCompSlotCeiling: return 6;
-        default: return slot;
-    }
-}
 } // namespace
 
 strMasterBusCompView& masterBusCompViewStorage()
@@ -112,11 +102,14 @@ void cMasterParams::compShow()
     display.setControlValue(masterBusCompControl, kMasterPageBusComp);
     display.setControlData(masterBusCompControl, &busCompView);
     display.setControlShow(masterBusCompControl);
+    masterMoreLabel(true);
     compRefresh();
 }
 
 void cMasterParams::compHide()
 {
+    if (eqCompView)
+        masterMoreLabel(false);
     eqCompView = false;
     if (masterBusCompControl < 0)
         return;
@@ -158,12 +151,16 @@ void cMasterParams::compRefresh()
     strMasterBusCompView& v = busCompView;
     const BusCompSettings& c = masterEqSettings.busComp;
     const uint8_t key = mtProject.values.limiterSidechain;
+    const bool page2 = compParam >= kBusCompSlotMix;
 
     v.enabled = c.enabled ? 1 : 0;
+    v.page = page2 ? 1 : 0;
     v.selected = compParam;
     v.thresh = (c.thresholdDb - kBusCompThresholdMin) / (kBusCompThresholdMax - kBusCompThresholdMin);
     v.makeup = c.makeupDb / kBusCompMakeupMax;
     v.mix = c.mix;
+    v.color = c.color;
+    v.colorHq = c.colorHq ? 1 : 0;
     v.ceiling = (float)mtProject.values.limiterThreshold / (float)LIMITER_THRESHOLD_MAX;
     v.ratio = c.ratio;
     v.attack = c.attack;
@@ -183,22 +180,27 @@ void cMasterParams::compRefresh()
     for (int i = 0; i < v.keyCount; i++)
         snprintf(v.keyName[i], sizeof(v.keyName[i]), "%s", limiterSidechainListTxt[i]);
 
-    snprintf(v.knobValue[0], sizeof(v.knobValue[0]), "%+.1f dB", c.thresholdDb);
-    snprintf(v.knobValue[1], sizeof(v.knobValue[1]), "%.0f : 1", busCompRatio(c.ratio));
-    formatAttack(v.knobValue[2], sizeof(v.knobValue[2]), c.attack);
-    formatRelease(v.knobValue[3], sizeof(v.knobValue[3]), c.release);
-    snprintf(v.knobValue[4], sizeof(v.knobValue[4]), "%+.1f dB", c.makeupDb);
-    if (compParam == kBusCompSlotKey)
-        snprintf(v.knobValue[5], sizeof(v.knobValue[5]), "%s", limiterSidechainListTxt[key]);
+    if (!page2)
+    {
+        snprintf(v.knobValue[0], sizeof(v.knobValue[0]), "%+.1f dB", c.thresholdDb);
+        snprintf(v.knobValue[1], sizeof(v.knobValue[1]), "%.0f : 1", busCompRatio(c.ratio));
+        formatAttack(v.knobValue[2], sizeof(v.knobValue[2]), c.attack);
+        formatRelease(v.knobValue[3], sizeof(v.knobValue[3]), c.release);
+        snprintf(v.knobValue[4], sizeof(v.knobValue[4]), "%+.1f dB", c.makeupDb);
+        snprintf(v.knobValue[5], sizeof(v.knobValue[5]), "%.0f %%", c.color * 100.0f);
+    }
     else
-        formatHpf(v.knobValue[5], sizeof(v.knobValue[5]), c.hpf);
-    if (compParam == kBusCompSlotCeiling)
-        snprintf(v.knobValue[6], sizeof(v.knobValue[6]), "%.1f dB", ceilingDb());
-    else
-        snprintf(v.knobValue[6], sizeof(v.knobValue[6]), "%.0f %%", c.mix * 100.0f);
+    {
+        snprintf(v.knobValue[0], sizeof(v.knobValue[0]), "%.0f %%", c.mix * 100.0f);
+        formatHpf(v.knobValue[1], sizeof(v.knobValue[1]), c.hpf);
+        snprintf(v.knobValue[2], sizeof(v.knobValue[2]), "%s", limiterSidechainListTxt[key]);
+        snprintf(v.knobValue[3], sizeof(v.knobValue[3]), "%.1f dB", ceilingDb());
+        snprintf(v.knobValue[4], sizeof(v.knobValue[4]), "open");
+        snprintf(v.knobValue[5], sizeof(v.knobValue[5]), "%s", c.colorHq ? "2x" : "1x eco");
+    }
 
-    snprintf(s_busCompTitle, sizeof(s_busCompTitle), "Master Bus Comp  %s   Key %s   Ceiling %.1f",
-             c.enabled ? "IN" : "OUT", key != 0 ? limiterSidechainListTxt[key] : "off", ceilingDb());
+    snprintf(s_busCompTitle, sizeof(s_busCompTitle), "Master Bus Comp %d/2  %s", page2 ? 2 : 1,
+             c.enabled ? "IN" : "OUT (Shift+More)");
     titleBar->setTitle(s_busCompTitle);
 
     compUpdateLive();
@@ -209,37 +211,38 @@ void cMasterParams::compRefresh()
 
 void cMasterParams::compRefreshLabels()
 {
-    static const char* const kNames[8] = { "Thresh", "Ratio", "Attack", "Release",
-                                           "Makeup", "SC HPF", "Mix",    "Back" };
+    static const char* const kNames[2][6] = {
+        { "Thresh", "Ratio", "Attack", "Release", "Makeup", "Color" },
+        { "Mix", "S/C HPF", "Key", "Ceiling", "Limiter", "Quality" } };
+    const int page = compParam >= kBusCompSlotMix ? 1 : 0;
     for (uint8_t i = 0; i < 8; i++)
     {
-        const char* name = kNames[i];
-        if (i == 5 && compParam == kBusCompSlotKey)
-            name = "Key";
-        if (i == 6 && compParam == kBusCompSlotCeiling)
-            name = "Ceiling";
+        const char* name = i < 6 ? kNames[page][i] : (i == 6 ? "More" : "Back");
         snprintf(eqLabelText[i], sizeof(eqLabelText[i]), "%s", name);
-        if (i < 7)
-            snprintf(eqLabelText2[i], sizeof(eqLabelText2[i]), "%s", busCompView.knobValue[i]);
-        else
-            snprintf(eqLabelText2[i], sizeof(eqLabelText2[i]), " ");
+        snprintf(eqLabelText2[i], sizeof(eqLabelText2[i]), "%s", i < 6 ? busCompView.knobValue[i] : "");
         display.setControlText(label[i], eqLabelText[i]);
         display.setControlText2(label[i], eqLabelText2[i]);
         display.refreshControl(label[i]);
     }
-    display.setControlValue(frameControl, buttonOfSlot(compParam));
+    masterMoreData.dotIndicator.current = page;
+    display.setControlValue(frameControl, compParam % 6);
     display.setControlShow(frameControl);
     display.refreshControl(frameControl);
 }
 
 void cMasterParams::compSelectParam(uint8_t n)
 {
-    if (n < 5)
-        compParam = n;
-    else if (n == 5)
-        compParam = compParam == kBusCompSlotHpf ? kBusCompSlotKey : kBusCompSlotHpf;
-    else if (n == 6)
-        compParam = compParam == kBusCompSlotMix ? kBusCompSlotCeiling : kBusCompSlotMix;
+    const bool page2 = compParam >= kBusCompSlotMix;
+    if (n == 6)
+        compParam = page2 ? kBusCompSlotThreshold : kBusCompSlotMix; // More
+    else if (n == 4 && page2)
+    {
+        busCompOpen = false;
+        switchToLimiterScreen(); // Tracker CE's own limiter page
+        return;
+    }
+    else if (n < 6)
+        compParam = (uint8_t)(n + (page2 ? 6 : 0));
     else
         return;
     compRefresh();
@@ -247,11 +250,7 @@ void cMasterParams::compSelectParam(uint8_t n)
 
 void cMasterParams::compStepParam(int dir)
 {
-    const int n = (int)compParam + (dir > 0 ? 1 : -1);
-    if (n < 0 || n >= kBusCompSlotCount)
-        return;
-    compParam = (uint8_t)n;
-    compRefresh();
+    (void)dir; // every value has its own button
 }
 
 void cMasterParams::compChangeValue(int16_t value)
@@ -271,8 +270,10 @@ void cMasterParams::compChangeValue(int16_t value)
         case kBusCompSlotMakeup:
             c.makeupDb = clampTo(roundf((c.makeupDb + 0.5f * value) * 2.0f) / 2.0f, 0.0f, kBusCompMakeupMax);
             break;
+        case kBusCompSlotColor: c.color = clampTo(roundf(c.color * 100.0f + value) / 100.0f, 0.0f, 1.0f); break;
         case kBusCompSlotHpf: c.hpf = (uint8_t)stepList(c.hpf, value, kBusCompHpfs); break;
         case kBusCompSlotMix: c.mix = clampTo(roundf(c.mix * 100.0f + value) / 100.0f, 0.0f, 1.0f); break;
+        case kBusCompSlotQuality: c.colorHq = stepList(c.colorHq ? 1 : 0, value, 2) == 1; break;
         case kBusCompSlotKey:
         {
             const int k = stepList(mtProject.values.limiterSidechain, value, LIMITER_SIDECHAIN_MAX + 1);
@@ -308,8 +309,10 @@ void cMasterParams::compResetValue()
         case kBusCompSlotAttack: c.attack = d.attack; break;
         case kBusCompSlotRelease: c.release = d.release; break;
         case kBusCompSlotMakeup: c.makeupDb = d.makeupDb; break;
+        case kBusCompSlotColor: c.color = d.color; break;
         case kBusCompSlotHpf: c.hpf = d.hpf; break;
         case kBusCompSlotMix: c.mix = d.mix; break;
+        case kBusCompSlotQuality: c.colorHq = d.colorHq; break;
         case kBusCompSlotKey:
             mtProject.values.limiterSidechain = LIMITER_SIDECHAIN_DEFAULT;
             engine.setLimiterSidechain(mtProject.values.limiterSidechain);

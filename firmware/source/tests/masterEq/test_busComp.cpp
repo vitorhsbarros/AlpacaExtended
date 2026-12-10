@@ -371,6 +371,89 @@ static void testCost()
     printf("bus comp: %.1f ns/sample on this host\n", ns);
 }
 
+// Color: off is unchanged, small signals keep their level, loud ones gain harmonics and get
+// softened, the 2x path is sane, and nothing blows up.
+static void testColor()
+{
+    // Color 0 = the same output as before Color existed (no colour stage runs).
+    {
+        BusCompEngine a, b;
+        a.init(kFs);
+        b.init(kFs);
+        BusCompSettings s = on(-20.0f);
+        a.set(s);
+        s.colorHq = true; // quality alone changes nothing while Color is 0
+        b.set(s);
+        float la[32], ra[32], lb[32], rb[32];
+        float maxDiff = 0.0f;
+        for (int k = 0; k < 2000; k++)
+        {
+            for (int i = 0; i < 32; i++)
+            {
+                la[i] = lb[i] = 0.7f * std::sin((k * 32 + i) * 0.03f);
+                ra[i] = rb[i] = 0.5f * std::sin((k * 32 + i) * 0.021f);
+            }
+            a.process(la, ra, nullptr, nullptr, 32);
+            b.process(lb, rb, nullptr, nullptr, 32);
+            for (int i = 0; i < 32; i++)
+                maxDiff = std::fmax(maxDiff, std::fabs(la[i] - lb[i]) + std::fabs(ra[i] - rb[i]));
+        }
+        CHECK(maxDiff == 0.0f, "Color 0: outputs differ by %g", maxDiff);
+    }
+    for (int hq = 0; hq < 2; hq++)
+    {
+        // Quiet signal well below threshold: level within 0.2 dB with Color full.
+        BusCompEngine c;
+        c.init(kFs);
+        BusCompSettings s = on(0.0f);
+        s.color = 1.0f;
+        s.colorHq = hq != 0;
+        c.set(s);
+        const float quiet = runSine(c, 0.05f, 1000.0f, 0.5f);
+        CHECK(std::fabs(toDb(quiet / 0.05f)) < 0.2f, "Color %s: quiet level moved %.2f dB", hq ? "2x" : "1x",
+              toDb(quiet / 0.05f));
+
+        // Loud, compressed signal: harmonics appear (2nd), peaks stay bounded.
+        BusCompEngine d;
+        d.init(kFs);
+        BusCompSettings t = on(-20.0f);
+        t.makeupDb = 6.0f;
+        t.color = 1.0f;
+        t.colorHq = hq != 0;
+        d.set(t);
+        const int n = 8192;
+        std::vector<float> out;
+        float l[32], r[32];
+        const double w = 2.0 * M_PI * 441.0 / kFs;
+        for (int k = 0; k < 4096 * 4; k += 32)
+        {
+            for (int i = 0; i < 32; i++)
+                l[i] = r[i] = 0.9f * (float)std::sin(w * (k + i));
+            d.process(l, r, nullptr, nullptr, 32);
+            for (int i = 0; i < 32; i++)
+            {
+                CHECK(std::isfinite(l[i]) && std::fabs(l[i]) < 2.0f, "Color: bad sample %g", l[i]);
+                out.push_back(l[i]);
+            }
+        }
+        // Goertzel at 441 and 882 Hz over the last n samples.
+        auto mag = [&](double hz) {
+            double ww = 2.0 * M_PI * hz / kFs, cr = 2.0 * std::cos(ww), s1 = 0, s2 = 0;
+            for (size_t i = out.size() - n; i < out.size(); i++)
+            {
+                double s0 = out[i] + cr * s1 - s2;
+                s2 = s1;
+                s1 = s0;
+            }
+            return std::sqrt(s1 * s1 + s2 * s2 - cr * s1 * s2);
+        };
+        const double h2 = mag(882.0) / mag(441.0);
+        CHECK(h2 > 0.003 && h2 < 0.2, "Color %s: 2nd harmonic ratio %.4f", hq ? "2x" : "1x", h2);
+        printf("bus comp color %s: 2nd harmonic %.1f dB under the fundamental\n", hq ? "2x" : "1x",
+               -20.0 * std::log10(h2));
+    }
+}
+
 int main()
 {
     testStaticCurve();
@@ -381,6 +464,7 @@ int main()
     testHpfAndKey();
     testMixMakeupAndSmoothness();
     testExtremes();
+    testColor();
     testCost();
     if (failures)
     {

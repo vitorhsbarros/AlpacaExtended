@@ -1,19 +1,21 @@
 #ifndef LIBS_NEWDISPLAY_MASTERPAGESCONTROL_H_
 #define LIBS_NEWDISPLAY_MASTERPAGESCONTROL_H_
 
-// Alpaca master pages (EQ, Drive, Bus Comp) in ONE display control. The display has a fixed
+// Alpaca master pages (EQ, Drive, Bus Comp, Stereo & Filter) in ONE display control. The display has a fixed
 // table of 65 controls and the Master module already uses nearly all of them, so the three
 // pages share a slot: setValue() picks the page, setData() gives that page its view data.
 
 #include "masterBusCompControl.h"
 #include "masterDriveControl.h"
 #include "masterEqControl.h"
+#include "masterStereoControl.h"
 
 enum MasterPage : uint8_t
 {
     kMasterPageEq,
     kMasterPageDrive,
-    kMasterPageBusComp
+    kMasterPageBusComp,
+    kMasterPageStereo
 };
 
 class cMasterPagesControl : public cDisplayControl
@@ -38,6 +40,7 @@ class cMasterPagesControl : public cDisplayControl
     cMasterEqControl eq;
     cMasterDriveControl drive;
     cMasterBusCompControl comp;
+    cMasterStereoControl stereo;
     uint8_t page = kMasterPageEq;      // the page asked for
     uint8_t drawnPage = kMasterPageEq; // the page being drawn: the display draws a control's
                                        // stages over several loop passes, so a page switch only

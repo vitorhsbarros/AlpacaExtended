@@ -111,10 +111,10 @@ class cMasterParams : public ModuleBase
     void driveChangeValue(int16_t value);
     void driveStepParam(int dir);
     void driveResetValue();
-    void driveHideMore();
+    void masterMoreLabel(bool on); // label 7 as the stock "More" button (Drive, Bus Comp)
     void driveRefreshTitle();
     void setMasterClip(uint8_t type); // Tracker CE's mix-bus clip (its old Saturation)
-    strLabelData driveMoreData;
+    strLabelData masterMoreData;
     char driveTitle[48];
     void masterDriveLabel(); // Master screen button 6
     hControl masterDriveControl = -1;
@@ -135,6 +135,18 @@ class cMasterParams : public ModuleBase
     void compStepParam(int dir);
     void compResetValue();
     void compToggle();
+    // Stereo & Filter page (stereoMasterParams.cpp), Master screen button 8
+    void switchToStereoScreen();
+    void stereoShow();
+    void stereoHide();
+    void stereoRefresh();
+    void stereoRefreshLive();
+    void stereoSelectParam(uint8_t n);
+    void stereoChangeValue(int16_t value);
+    void stereoResetValue();
+    bool eqStereoView = false;
+    uint8_t stereoParam = 0;
+    float stereoDrawnCorr = 2.0f;
     hControl masterBusCompControl = -1;
     strMasterBusCompView& busCompView = masterBusCompViewStorage();
     bool eqCompView = false;  // the Bus Comp page is up
@@ -483,7 +495,7 @@ class cMasterParams : public ModuleBase
     char delayTimeVal[9];
     char delayFilterFreqVal[9];
     char bassBoostVal[4];
-    char stereoBoostVal[4];
+    char stereoBoostVal[8];
 
     char reverbSizeVal[4];
     char reverbDampVal[4];

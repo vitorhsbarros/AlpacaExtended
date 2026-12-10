@@ -219,8 +219,9 @@ void cMasterParams::eqShowScreen()
         frameData.places[i] = &kEqFramePlaces[i][0];
 
     if (eqDriveView)
-        driveHideMore();
+        masterMoreLabel(false);
     eqDriveView = false;
+    stereoHide();
     if (masterDriveControl >= 0)
         display.setControlHide(masterDriveControl);
     compHide();
@@ -234,9 +235,10 @@ void cMasterParams::eqShowScreen()
 
 void cMasterParams::eqHideScreen()
 {
+    stereoHide();
     compHide();
     if (eqDriveView)
-        driveHideMore();
+        masterMoreLabel(false);
     eqDriveView = false;
     if (masterDriveControl >= 0)
     {
@@ -416,6 +418,11 @@ void cMasterParams::eqRefresh()
 
 void cMasterParams::eqChangeValue(int16_t value)
 {
+    if (eqStereoView)
+    {
+        stereoChangeValue(value);
+        return;
+    }
     if (eqCompView)
     {
         compChangeValue(value);
@@ -479,7 +486,7 @@ void cMasterParams::eqArrowValue(int dir)
 // its own button, so the arrows do not walk between them.
 void cMasterParams::eqStepParam(int dir)
 {
-    if (eqCompView || eqDriveView)
+    if (eqCompView || eqDriveView || eqStereoView)
         return;
     const BandSettings& b = masterEqSettings.band[eqBand];
     int p = eqParam;
@@ -499,6 +506,8 @@ void cMasterParams::eqStepParam(int dir)
 
 void cMasterParams::eqStepBand(int dir)
 {
+    if (eqStereoView)
+        return;
     if (eqCompView)
     {
         compStepParam(dir);
@@ -518,6 +527,11 @@ void cMasterParams::eqStepBand(int dir)
 
 void cMasterParams::eqBandButton(uint8_t n)
 {
+    if (eqStereoView)
+    {
+        stereoSelectParam(n);
+        return;
+    }
     if (eqCompView)
     {
         compSelectParam(n);
@@ -550,6 +564,11 @@ void cMasterParams::eqBandButton(uint8_t n)
 
 void cMasterParams::eqResetValue()
 {
+    if (eqStereoView)
+    {
+        stereoResetValue();
+        return;
+    }
     if (eqCompView)
     {
         compResetValue();
@@ -598,6 +617,8 @@ void cMasterParams::eqToggleBypass()
 
 void cMasterParams::eqButton7()
 {
+    if (eqStereoView)
+        return;
     if (eqCompView)
     {
         if (buttons->isButtonPressed(interfaceButtonShift))
@@ -613,14 +634,11 @@ void cMasterParams::eqButton7()
 
 bool cMasterParams::eqBackButton()
 {
+    if (eqStereoView)
+        return false; // back to the Master screen
     if (eqCompView)
     {
         busCompOpen = false;
-        if (buttons->isButtonPressed(interfaceButtonShift))
-        {
-            switchToLimiterScreen(); // Tracker CE's own limiter page
-            return true;
-        }
         return false; // back to the Master screen
     }
     return false; // EQ and Drive: back to the Master screen
@@ -632,6 +650,15 @@ void cMasterParams::eqTick()
 {
     if (!isEqualizerScreen || masterEqControl < 0)
         return;
+    if (eqStereoView)
+    {
+        static elapsedMillis sinceStereoRefresh;
+        if (sinceStereoRefresh < 100)
+            return;
+        sinceStereoRefresh = 0;
+        stereoRefreshLive();
+        return;
+    }
     if (eqCompView)
     {
         // Needle and LEDs while the Bus Comp is in, and until the needle has fallen back.

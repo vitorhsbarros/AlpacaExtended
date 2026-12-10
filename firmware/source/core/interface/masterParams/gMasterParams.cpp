@@ -300,7 +300,7 @@ void cMasterParams::showMasterScreen()
     display.setControlText2(label[4], " ");
     masterDriveLabel();
     display.setControlText(label[6], "Bass Boost");
-    display.setControlText(label[7], "Space");
+    display.setControlText(label[7], "Stereo");
     display.setControlText2(label[7], " ");
 
     resizeToDefaultMaster();
@@ -1243,14 +1243,14 @@ void cMasterParams::showBassBoost()
 
 void cMasterParams::showStereoBoost()
 {
-    uint8_t barValue = (uint8_t)map<int>(mtProject.values.stereoBoost, 0, 8, 0, 100);
-
-    sprintf(stereoBoostVal, "%d", mtProject.values.stereoBoost);
-
+    // Alpaca: button 8 opens the Stereo & Filter page; the bar shows its Width.
+    const float w = masterEqSettings.stereo.width;
+    uint8_t barValue = (uint8_t)(w * 50.0f + 0.5f);
+    snprintf(stereoBoostVal, sizeof(stereoBoostVal), "%d %%", (int)(w * 100.0f + 0.5f));
     display.setControlValue(barControl[7], barValue);
-    display.refreshControl(barControl[7]);
-
+    display.setControlText(label[7], "Stereo");
     display.setControlText2(label[7], stereoBoostVal);
+    display.refreshControl(barControl[7]);
     display.refreshControl(label[7]);
 }
 

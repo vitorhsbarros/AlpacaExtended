@@ -31,10 +31,61 @@ AUDIO_CORE_RAM void toInt(const float* in, int16_t* out)
 }
 } // namespace
 
+// Spectrum ring (mono) and correlation sums, from int16 blocks.
+AUDIO_CORE_RAM void AudioEffectMasterEq::tap(const audio_block_t* l, const audio_block_t* r, bool spectrum, bool corr)
+{
+    if (!l || !r)
+        return;
+    if (spectrum)
+    {
+        uint16_t p = specPos;
+        for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i++)
+        {
+            specRing[p] = (int16_t)(((int32_t)l->data[i] + (int32_t)r->data[i]) >> 1);
+            p = (uint16_t)((p + 1) & (kSpectrumLen - 1));
+        }
+        specPos = p;
+    }
+    if (corr)
+    {
+        float lr = 0.0f, ll = 0.0f, rr = 0.0f;
+        for (int i = 0; i < AUDIO_BLOCK_SAMPLES; i += 2) // every other sample is plenty
+        {
+            const float a = (float)l->data[i], b = (float)r->data[i];
+            lr += a * b;
+            ll += a * a;
+            rr += b * b;
+        }
+        // About 300 ms of memory.
+        corrLR = corrLR * 0.99f + lr;
+        corrLL = corrLL * 0.99f + ll;
+        corrRR = corrRR * 0.99f + rr;
+    }
+}
+
+void AudioEffectMasterEq::copySpectrum(int16_t* out) const
+{
+    const uint16_t p = specPos;
+    for (int i = 0; i < kSpectrumLen; i++)
+        out[i] = specRing[(p + i) & (kSpectrumLen - 1)];
+}
+
+float AudioEffectMasterEq::correlation() const
+{
+    const float ll = corrLL, rr = corrRR, lr = corrLR;
+    if (ll < 1e3f || rr < 1e3f)
+        return 0.0f;
+    const float c = lr / sqrtf(ll * rr);
+    return c > 1.0f ? 1.0f : (c < -1.0f ? -1.0f : c);
+}
+
 AUDIO_CORE_RAM void AudioEffectMasterEq::update(void)
 {
     const bool eqOn = !eq.isTransparent();
     const bool compOn = comp.active();
+    const bool stereoOn = stereo.active();
+    const uint8_t specTap = spectrumTap;
+    const bool corrOn = correlationOn;
 
     // The key is only needed while the Bus Comp listens to it; otherwise drop it.
     audio_block_t* keyL = receiveReadOnly(2);
@@ -49,12 +100,15 @@ AUDIO_CORE_RAM void AudioEffectMasterEq::update(void)
         keyL = keyR = nullptr;
     }
 
-    if (!eqOn && !compOn)
+    if (!eqOn && !compOn && !stereoOn)
     {
         // Pass through without touching the samples.
+        audio_block_t* inL = receiveReadOnly(0);
+        audio_block_t* inR = receiveReadOnly(1);
+        tap(inL, inR, specTap != kSpectrumOff, corrOn);
         for (int ch = 0; ch < 2; ch++)
         {
-            audio_block_t* block = receiveReadOnly(ch);
+            audio_block_t* block = ch == 0 ? inL : inR;
             if (block)
             {
                 transmit(block, ch);
@@ -66,6 +120,8 @@ AUDIO_CORE_RAM void AudioEffectMasterEq::update(void)
 
     audio_block_t* inL = receiveReadOnly(0);
     audio_block_t* inR = receiveReadOnly(1);
+    if (specTap == kSpectrumPre)
+        tap(inL, inR, true, false);
     audio_block_t* outL = allocate();
     audio_block_t* outR = outL ? allocate() : nullptr;
 
@@ -88,6 +144,8 @@ AUDIO_CORE_RAM void AudioEffectMasterEq::update(void)
             else
                 comp.process(left, right, nullptr, nullptr, kPiece);
         }
+        if (stereoOn)
+            stereo.process(left, right, kPiece);
         if (outR)
         {
             toInt(left, outL->data + start);
@@ -105,6 +163,7 @@ AUDIO_CORE_RAM void AudioEffectMasterEq::update(void)
         release(keyR);
     if (outR)
     {
+        tap(outL, outR, specTap == kSpectrumPost, corrOn);
         transmit(outL, 0);
         transmit(outR, 1);
         release(outR);

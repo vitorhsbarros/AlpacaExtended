@@ -1,17 +1,18 @@
 #ifndef LIBS_NEWDISPLAY_MASTERBUSCOMPCONTROL_H_
 #define LIBS_NEWDISPLAY_MASTERBUSCOMPCONTROL_H_
 
-// Alpaca master Bus Comp page in the stock look: Threshold, Make-up and Mix as bars, Ratio,
-// Attack, Release and S/C HPF (or the key source) as lists, and gain reduction + input meters
-// in column 8.
+// Alpaca master Bus Comp, two pages in the stock look. Page 1: Threshold, Ratio, Attack, Release,
+// Make-up, Color. Page 2: Mix, S/C HPF, Key, Ceiling, Limiter (opens Tracker CE's limiter page),
+// Color quality. Gain reduction + input meters in column 7 on both pages.
 // The Master screen fills in a strMasterBusCompView and passes it with setData(); this file
 // only draws.
 
 #include "displayControls.h"
 #include <stdint.h>
 
-constexpr int kMasterBusCompKnobs = 7;
+constexpr int kMasterBusCompKnobs = 8;
 
+// One slot per soft button; column = slot % 6.
 enum MasterBusCompSlot : uint8_t
 {
     kBusCompSlotThreshold,
@@ -19,10 +20,13 @@ enum MasterBusCompSlot : uint8_t
     kBusCompSlotAttack,
     kBusCompSlotRelease,
     kBusCompSlotMakeup,
-    kBusCompSlotHpf,
-    kBusCompSlotKey,     // shown on the S/C HPF knob's value box and the "ext key" button
+    kBusCompSlotColor,
     kBusCompSlotMix,
-    kBusCompSlotCeiling, // shown on the Mix knob's value box and the "ceiling" button
+    kBusCompSlotHpf,
+    kBusCompSlotKey,
+    kBusCompSlotCeiling,
+    kBusCompSlotLimiter, // a button only: opens the limiter page
+    kBusCompSlotQuality,
     kBusCompSlotCount
 };
 
@@ -32,9 +36,10 @@ constexpr int kMasterBusCompListLen = 12;
 struct strMasterBusCompView
 {
     uint8_t enabled;
+    uint8_t page;        // 0 or 1
     uint8_t selected;    // MasterBusCompSlot
-    float thresh, makeup, mix, ceiling; // bar positions, 0..1
-    uint8_t ratio, attack, release, hpf, key, keyCount; // list selections
+    float thresh, makeup, mix, ceiling, color; // bar positions, 0..1
+    uint8_t ratio, attack, release, hpf, key, keyCount, colorHq; // list selections
     char ratioName[3][8];
     char attackName[6][8];
     char releaseName[5][8];

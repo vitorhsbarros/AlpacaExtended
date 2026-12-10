@@ -58,19 +58,26 @@ void cMasterParams::driveShow()
     display.setControlData(masterDriveControl, &masterDriveView);
     display.setControlShow(masterDriveControl);
 
-    // Button 7 = More, with page dots, as on Tracker CE's own two-page screens.
-    driveMoreData.dotIndicator.count = 2;
-    display.setControlData(label[6], &driveMoreData);
-    display.setAddControlStyle(label[6], controlStyleSpecialFx2);
-    display.setControlColors(label[6], display.getTheme().moreButtonColors);
+    masterMoreLabel(true);
     driveRefresh();
 }
 
-// Leaving the Drive pages: label 7 back to a plain label.
-void cMasterParams::driveHideMore()
+// Button 7 = More, with page dots, as on Tracker CE's own two-page screens (Drive and Bus Comp);
+// off: back to a plain label.
+void cMasterParams::masterMoreLabel(bool on)
 {
-    display.setRemoveControlStyle(label[6], controlStyleSpecialFx2);
-    display.setControlColors(label[6], display.getTheme().activeLabelsColors);
+    if (on)
+    {
+        masterMoreData.dotIndicator.count = 2;
+        display.setControlData(label[6], &masterMoreData);
+        display.setAddControlStyle(label[6], controlStyleSpecialFx2);
+        display.setControlColors(label[6], display.getTheme().moreButtonColors);
+    }
+    else
+    {
+        display.setRemoveControlStyle(label[6], controlStyleSpecialFx2);
+        display.setControlColors(label[6], display.getTheme().activeLabelsColors);
+    }
     display.refreshControl(label[6]);
 }
 
@@ -216,7 +223,7 @@ void cMasterParams::driveRefreshLabels()
     eqLabelText2[6][0] = 0;
     snprintf(eqLabelText[7], sizeof(eqLabelText[7]), "Back");
     eqLabelText2[7][0] = 0;
-    driveMoreData.dotIndicator.current = page2 ? 1 : 0;
+    masterMoreData.dotIndicator.current = page2 ? 1 : 0;
     for (uint8_t i = 0; i < 8; i++)
     {
         display.setControlText(label[i], eqLabelText[i]);

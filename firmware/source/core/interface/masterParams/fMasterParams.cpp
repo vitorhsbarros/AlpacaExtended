@@ -1049,7 +1049,7 @@ static void functSelectVolume(uint8_t state)
 
 static void functSwitchToLimiterScreen()
 {
-    MP->switchToBusCompScreen(); // Alpaca: the Bus Comp page; Shift + Back opens the limiter page
+    MP->switchToBusCompScreen(); // Alpaca: the Bus Comp pages; page 2 opens the limiter page
 }
 
 static void functSwitchToEqualizerScreen()
@@ -1075,8 +1075,8 @@ static void functSelectBassBoost()
 
 static void functSelectStereoBoost()
 {
-    MP->selectedPlace = 7;
-    MP->activateLabelsBorder();
+    // Alpaca: button 8 opens the Master Stereo & Filter page (Tracker CE's Space is on it).
+    MP->switchToStereoScreen();
 }
 
 static void functSwitchModule(uint8_t button)

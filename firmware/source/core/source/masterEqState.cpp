@@ -42,6 +42,8 @@ void masterEqResetAll()
     masterEqSettings.bypass = false;
     masterEqSettings.drive = masterEq::DriveSettings();
     masterEqSettings.busComp = masterEq::BusCompSettings();
+    masterEqSettings.stereo = masterEq::StereoSettings();
+    masterEqSettings.spectrum = 0;
     masterEqApplyAll();
 }
 
@@ -70,6 +72,17 @@ void masterEqApplyBusComp()
     masterEqMarkChanged();
 }
 
+void masterEqApplyStereo()
+{
+    engine.getStereo().set(masterEqSettings.stereo);
+    masterEqMarkChanged();
+}
+
+void masterEqApplySpectrum()
+{
+    masterEqMarkChanged();
+}
+
 void masterEqApplyAll()
 {
     masterEq::Processor& p = engine.getMasterEq();
@@ -79,4 +92,5 @@ void masterEqApplyAll()
     p.setBypass(masterEqSettings.bypass);
     p.setDrive(masterEqSettings.drive);
     applyBusComp();
+    engine.getStereo().set(masterEqSettings.stereo);
 }

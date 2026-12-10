@@ -32,6 +32,7 @@ cDisplayControl& cMasterPagesControl::pageControl(uint8_t which)
     {
         case kMasterPageDrive: return drive;
         case kMasterPageBusComp: return comp;
+        case kMasterPageStereo: return stereo;
         default: return eq;
     }
 }
@@ -65,7 +66,7 @@ void cMasterPagesControl::setText(const char* text)
 void cMasterPagesControl::setValue(int value)
 {
     this->value = value;
-    if (value >= kMasterPageEq && value <= kMasterPageBusComp)
+    if (value >= kMasterPageEq && value <= kMasterPageStereo)
         page = (uint8_t)value;
 }
 

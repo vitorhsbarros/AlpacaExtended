@@ -14,6 +14,8 @@
 // No look-ahead, so it adds no latency. No dependency on the audio framework, so it runs in
 // host tests. The UI thread calls set(); the audio thread calls process().
 
+#include "masterDrive.h" // Oversampler2x
+
 #include <stdint.h>
 
 namespace masterEq
@@ -39,6 +41,8 @@ struct BusCompSettings
     float makeupDb = 0.0f;      // 0..+15, on the compressed signal only
     uint8_t hpf = 0;            // index: off
     float mix = 1.0f;           // 0..1, 1 = fully compressed
+    float color = 0.0f;         // 0..1: console-style colour after the gain stage (0 = clean)
+    bool colorHq = false;       // Color 2x oversampled (adds ~0.2 ms latency) instead of 1x
 };
 
 float busCompRatio(int idx);
@@ -77,6 +81,7 @@ class BusCompEngine
     };
     void applySettings();
     void designHpf(float hz);
+    float colorSample(int c, float u);
 
     float fs = 44100.0f;
     BusCompSettings target;
@@ -99,6 +104,16 @@ class BusCompEngine
     float mixNow = 1.0f;                // smoothed
     float onLevel = 0.0f;               // 0..1, fades on/off
     float onStep = 0.0f;                // per-chunk change of onLevel
+
+    // Color: even harmonics that grow with the gain reduction, then a soft output stage.
+    float colorNow = 0.0f;              // smoothed amount
+    float colorEven = 0.0f;             // per control step
+    float colorDrv = 1.0f, colorInvDrv = 1.0f;
+    float colorDcX[2] = {}, colorDcY[2] = {};
+    float colorDcCoef = 0.999f;
+    bool colorHqNow = false;
+    float osTaps[Oversampler2x::kTaps];
+    Oversampler2x os[2];
 
     // meters
     float grHold = 0.0f, inHold = 0.0f, outHold = 0.0f;
