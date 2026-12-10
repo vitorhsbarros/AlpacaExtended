@@ -1,8 +1,9 @@
 #ifndef LIBS_NEWDISPLAY_MASTERBUSCOMPCONTROL_H_
 #define LIBS_NEWDISPLAY_MASTERBUSCOMPCONTROL_H_
 
-// Alpaca master Bus Comp page: a navy console-style panel with lit buttons, an input LED
-// column, a gain-reduction readout and needle meter, and seven knobs over soft buttons 1-7.
+// Alpaca master Bus Comp page in the stock look: Threshold, Make-up and Mix as bars, Ratio,
+// Attack, Release and S/C HPF (or the key source) as lists, and gain reduction + input meters
+// in column 8.
 // The Master screen fills in a strMasterBusCompView and passes it with setData(); this file
 // only draws.
 
@@ -25,20 +26,24 @@ enum MasterBusCompSlot : uint8_t
     kBusCompSlotCount
 };
 
+constexpr int kMasterBusCompKeys = 16;
+constexpr int kMasterBusCompListLen = 12;
+
 struct strMasterBusCompView
 {
     uint8_t enabled;
     uint8_t selected;    // MasterBusCompSlot
-    uint8_t keyOn;       // a sidechain source is chosen
-    uint8_t hpfOn;
-    uint8_t autoRelease;
-    float needleDb;      // gain reduction for the needle, 0..20
+    float thresh, makeup, mix, ceiling; // bar positions, 0..1
+    uint8_t ratio, attack, release, hpf, key, keyCount; // list selections
+    char ratioName[3][8];
+    char attackName[6][8];
+    char releaseName[5][8];
+    char hpfName[4][8];
+    char keyName[kMasterBusCompKeys][kMasterBusCompListLen];
+    float needleDb;      // gain reduction, 0..20
     float inDb;          // input peak, dBFS
-    float knob[kMasterBusCompKnobs]; // 0..1 pointer positions
     char grText[8];
-    char knobValue[kMasterBusCompKnobs][14];
-    char ceilingText[8];
-    char hint[100];
+    char knobValue[kMasterBusCompKnobs][14]; // bottom label values
 };
 
 class cMasterBusCompControl : public cDisplayControl
@@ -47,9 +52,9 @@ class cMasterBusCompControl : public cDisplayControl
     cMasterBusCompControl(strControlProperties* properties = nullptr);
     virtual ~cMasterBusCompControl();
 
-    virtual void update();  // stage 0: panel, buttons, knob scales and captions
-    virtual void update2(); // stage 1: meter, LEDs, readout (the live parts)
-    virtual void update3(); // stage 2: knobs, values, hint
+    virtual void update();  // stage 0: bars and lists
+    virtual void update2(); // stage 1: GR and input meters, selection
+    virtual void update3(); // stage 2: unused
 
     virtual void setStyle(uint32_t style);
     virtual void setText(const char* text);

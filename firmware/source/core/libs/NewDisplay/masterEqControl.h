@@ -15,10 +15,10 @@ constexpr int kMasterEqFieldLabelLen = 8;
 constexpr int kMasterEqFieldValueLen = 12;
 
 // Graph area in screen pixels (inclusive). The title bar sits above, the button labels below.
-constexpr int kMasterEqGraphX0 = 48;
-constexpr int kMasterEqGraphX1 = 788;
-constexpr int kMasterEqGraphY0 = 40;
-constexpr int kMasterEqGraphY1 = 330;
+constexpr int kMasterEqGraphX0 = 10;
+constexpr int kMasterEqGraphX1 = 790;
+constexpr int kMasterEqGraphY0 = 36;
+constexpr int kMasterEqGraphY1 = 296;
 constexpr float kMasterEqGraphDbRange = 18.0f; // +-dB at the top and bottom edges
 
 struct strMasterEqDot

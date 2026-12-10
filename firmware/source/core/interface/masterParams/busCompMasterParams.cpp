@@ -46,7 +46,7 @@ void formatRelease(char* out, size_t len, int idx)
 {
     const float s = busCompReleaseS(idx);
     if (s < 0.0f)
-        snprintf(out, len, "auto");
+        snprintf(out, len, "Auto");
     else
         snprintf(out, len, "%.1f s", s);
 }
@@ -61,7 +61,7 @@ void formatHpf(char* out, size_t len, int idx)
 {
     const float hz = busCompHpfHz(idx);
     if (hz <= 0.0f)
-        snprintf(out, len, "off");
+        snprintf(out, len, "Off");
     else
         snprintf(out, len, "%.0f Hz", hz);
 }
@@ -140,9 +140,9 @@ void cMasterParams::compUpdateLive()
 void cMasterParams::compRefreshLive()
 {
     compUpdateLive();
-    // Skip the redraw when neither the needle nor an input LED would visibly change.
+    // Skip the redraw when neither meter would visibly change.
     const strMasterBusCompView& v = busCompView;
-    const int8_t leds = v.inDb < -27.0f ? -1 : (int8_t)fminf(9.0f, (v.inDb + 27.0f) / 3.0f);
+    const int8_t leds = v.inDb < -48.0f ? -1 : (int8_t)fminf(32.0f, (v.inDb + 48.0f) / 1.5f);
     if (fabsf(compNeedle - compDrawnNeedle) < 0.1f && leds == compDrawnLeds)
         return;
     compDrawnNeedle = compNeedle;
@@ -159,17 +159,27 @@ void cMasterParams::compRefresh()
 
     v.enabled = c.enabled ? 1 : 0;
     v.selected = compParam;
-    v.keyOn = key != 0 ? 1 : 0;
-    v.hpfOn = c.hpf != 0 ? 1 : 0;
-    v.autoRelease = c.release == kBusCompReleaseAuto ? 1 : 0;
-
-    v.knob[0] = (c.thresholdDb - kBusCompThresholdMin) / (kBusCompThresholdMax - kBusCompThresholdMin);
-    v.knob[1] = (float)c.ratio / (float)(kBusCompRatios - 1);
-    v.knob[2] = (float)c.attack / (float)(kBusCompAttacks - 1);
-    v.knob[3] = (float)c.release / (float)(kBusCompReleases - 1);
-    v.knob[4] = c.makeupDb / kBusCompMakeupMax;
-    v.knob[5] = (float)c.hpf / (float)(kBusCompHpfs - 1);
-    v.knob[6] = c.mix;
+    v.thresh = (c.thresholdDb - kBusCompThresholdMin) / (kBusCompThresholdMax - kBusCompThresholdMin);
+    v.makeup = c.makeupDb / kBusCompMakeupMax;
+    v.mix = c.mix;
+    v.ceiling = (float)mtProject.values.limiterThreshold / (float)LIMITER_THRESHOLD_MAX;
+    v.ratio = c.ratio;
+    v.attack = c.attack;
+    v.release = c.release;
+    v.hpf = c.hpf;
+    for (int i = 0; i < kBusCompRatios; i++)
+        snprintf(v.ratioName[i], sizeof(v.ratioName[i]), "%.0f : 1", busCompRatio(i));
+    for (int i = 0; i < kBusCompAttacks; i++)
+        formatAttack(v.attackName[i], sizeof(v.attackName[i]), i);
+    for (int i = 0; i < kBusCompReleases; i++)
+        formatRelease(v.releaseName[i], sizeof(v.releaseName[i]), i);
+    for (int i = 0; i < kBusCompHpfs; i++)
+        formatHpf(v.hpfName[i], sizeof(v.hpfName[i]), i);
+    const int keyCount = (int)(sizeof(limiterSidechainListTxt) / sizeof(limiterSidechainListTxt[0]));
+    v.keyCount = (uint8_t)(keyCount < kMasterBusCompKeys ? keyCount : kMasterBusCompKeys);
+    v.key = key < v.keyCount ? key : 0;
+    for (int i = 0; i < v.keyCount; i++)
+        snprintf(v.keyName[i], sizeof(v.keyName[i]), "%s", limiterSidechainListTxt[i]);
 
     snprintf(v.knobValue[0], sizeof(v.knobValue[0]), "%+.1f dB", c.thresholdDb);
     snprintf(v.knobValue[1], sizeof(v.knobValue[1]), "%.0f : 1", busCompRatio(c.ratio));
@@ -180,22 +190,13 @@ void cMasterParams::compRefresh()
         snprintf(v.knobValue[5], sizeof(v.knobValue[5]), "%s", limiterSidechainListTxt[key]);
     else
         formatHpf(v.knobValue[5], sizeof(v.knobValue[5]), c.hpf);
-    snprintf(v.ceilingText, sizeof(v.ceilingText), "%.1f", ceilingDb());
     if (compParam == kBusCompSlotCeiling)
         snprintf(v.knobValue[6], sizeof(v.knobValue[6]), "%.1f dB", ceilingDb());
     else
         snprintf(v.knobValue[6], sizeof(v.knobValue[6]), "%.0f %%", c.mix * 100.0f);
 
-    if (!c.enabled)
-        snprintf(v.hint, sizeof(v.hint), "Bus Comp is out. Shift + 7 puts it in.  Shift + 8: limiter page");
-    else
-        snprintf(v.hint, sizeof(v.hint),
-                 "Up/Down: pick  +/-: turn  Delete: reset  6 again: key  7 again: ceiling  Shift+8: limiter");
-
-    if (key != 0)
-        snprintf(s_busCompTitle, sizeof(s_busCompTitle), "Bus Comp   key: %s", limiterSidechainListTxt[key]);
-    else
-        snprintf(s_busCompTitle, sizeof(s_busCompTitle), "Bus Comp   after EQ and Drive");
+    snprintf(s_busCompTitle, sizeof(s_busCompTitle), "Master Bus Comp  %s   Key %s   Ceiling %.1f",
+             c.enabled ? "IN" : "OUT", key != 0 ? limiterSidechainListTxt[key] : "off", ceilingDb());
     titleBar->setTitle(s_busCompTitle);
 
     compUpdateLive();

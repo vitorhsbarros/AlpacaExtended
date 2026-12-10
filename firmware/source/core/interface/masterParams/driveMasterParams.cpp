@@ -49,8 +49,6 @@ void titleCase(char* out, size_t len, const char* in)
         out[i] = i == 0 ? in[i] : (char)((in[i] >= 'A' && in[i] <= 'Z') ? in[i] + 32 : in[i]);
     out[i] = 0;
 }
-
-float s_tfPeak = 1.0f; // scale of the drawn transfer curve, for the live marker
 } // namespace
 
 //==============================================================================================
@@ -84,26 +82,17 @@ void cMasterParams::driveUpdateLive()
 {
     strMasterDriveView& v = masterDriveView;
     const DriveSettings& d = masterEqSettings.drive;
-    const float g = gainOf(d);
-    const float boost = engine.getMasterEq().getDriveLevel() / g;
+    const float boost = engine.getMasterEq().getDriveLevel() / gainOf(d);
     if (!d.enabled || boost < 0.001f)
     {
-        v.liveX = -1;
-        snprintf(v.liveText, sizeof(v.liveText), "%s", d.enabled ? "no boost now" : "");
+        v.live = -1.0f;
+        v.liveText[0] = 0;
         return;
     }
-    const float frac = fminf(1.0f, boost / 0.5f);
-    // Ramp up to the level, so a slewing or hysteresis mode lands on its curve.
-    float in[32], outs[32];
-    for (int i = 0; i < 32; i++)
-        in[i] = frac * 0.5f * (float)(i + 1) / 32.0f;
-    driveSimulate(d.mode, d.current(), g, in, outs, 32);
-    const float out = outs[31];
-    v.liveX = (int16_t)(masterDriveTfX16(frac) / 16);
-    v.liveY = (int16_t)(masterDriveTfY16(out / s_tfPeak) / 16);
-    v.liveBar0 = (int16_t)(masterDriveTfX16(-frac) / 16);
-    v.liveBar1 = (int16_t)v.liveX;
-    snprintf(v.liveText, sizeof(v.liveText), "NOW boost %.0f dB", 20.0f * log10f(boost));
+    // Meter: -30..0 dB of boost into the shaper.
+    const float db = 20.0f * log10f(boost);
+    v.live = clampTo((db + 30.0f) / 30.0f, 0.0f, 1.0f);
+    snprintf(v.liveText, sizeof(v.liveText), "%.0fdB", db);
 }
 
 void cMasterParams::driveRefreshLive()
@@ -111,10 +100,10 @@ void cMasterParams::driveRefreshLive()
     driveUpdateLive();
     // Only redraw when the live marker moved.
     const strMasterDriveView& v = masterDriveView;
-    if (v.liveX == driveDrawnX && v.liveY == driveDrawnY)
+    const int16_t step = (int16_t)(v.live * 64.0f);
+    if (step == driveDrawnX)
         return;
-    driveDrawnX = v.liveX;
-    driveDrawnY = v.liveY;
+    driveDrawnX = step;
     display.refreshControl(masterDriveControl);
     display.synchronizeRefresh();
 }
@@ -124,86 +113,21 @@ void cMasterParams::driveRefresh()
     strMasterDriveView& v = masterDriveView;
     const DriveSettings& d = masterEqSettings.drive;
     const DriveModeParams& p = d.current();
-    const float g = gainOf(d);
-
-    // Transfer: one cycle of a +-6 dB boost after one cycle of warm-up, so Tape and a slewing
-    // Op-Amp draw their loops.
-    {
-        constexpr int kN = kMasterDrivePoints;
-        float in[2 * kN], out[2 * kN];
-        for (int i = 0; i < 2 * kN; i++)
-            in[i] = 0.5f * sinf(2.0f * (float)M_PI * (float)i / (float)kN);
-        driveSimulate(d.mode, p, g, in, out, 2 * kN);
-        float peak = 1e-6f;
-        for (int i = kN; i < 2 * kN; i++)
-            peak = fmaxf(peak, fabsf(out[i]));
-        s_tfPeak = peak;
-        for (int i = 0; i < kN; i++)
-        {
-            v.tfX[i] = (int16_t)masterDriveTfX16(in[kN + i] / 0.5f);
-            v.tfY[i] = (int16_t)masterDriveTfY16(out[kN + i] / peak);
-        }
-    }
-
-    // Harmonics of a -12 dB boost: three cycles, the last one analysed.
-    {
-        constexpr int kN = 64;
-        float in[3 * kN], out[3 * kN];
-        for (int i = 0; i < 3 * kN; i++)
-            in[i] = 0.25f * sinf(2.0f * (float)M_PI * (float)i / (float)kN);
-        driveSimulate(d.mode, p, g, in, out, 3 * kN);
-        const float* y = out + 2 * kN;
-        float fund = 1e-9f;
-        for (int k = 1; k <= kMasterDriveHarmonics; k++)
-        {
-            float re = 0.0f, im = 0.0f;
-            for (int i = 0; i < kN; i++)
-            {
-                const float ph = 2.0f * (float)M_PI * (float)((k * i) % kN) / (float)kN;
-                re += y[i] * cosf(ph);
-                im += y[i] * sinf(ph);
-            }
-            const float mag = sqrtf(re * re + im * im);
-            if (k == 1)
-            {
-                fund = fmaxf(mag, 1e-9f);
-                v.harmDb[0] = 0.0f;
-            }
-            else
-                v.harmDb[k - 1] = mag / fund < 1e-5f ? -100.0f : 20.0f * log10f(mag / fund);
-        }
-    }
 
     v.mode = (uint8_t)d.mode;
     v.enabled = d.enabled ? 1 : 0;
     v.selected = driveParam;
-    snprintf(v.note, sizeof(v.note), "%s: %s", driveModeShort(d.mode), driveModeNote(d.mode));
+    for (int m = 0; m < kMasterDriveModes && m < kDriveModes; m++)
+        snprintf(v.modeName[m], sizeof(v.modeName[m]), "%s", driveModeShort((DriveMode)m));
+    v.bar[0] = d.driveDb / kMaxDriveDb;
+    v.bar[1] = p.depth;
+    v.bar[2] = p.asym;
+    v.bar[3] = d.toneDb / kMaxToneDb;
+    v.bar[4] = d.mix;
+    v.bar[5] = p.a;
+    v.bar[6] = p.b;
     for (int i = 0; i < 2; i++)
-    {
-        snprintf(v.abName[i], sizeof(v.abName[i]), "%s", driveParamName(d.mode, i));
-        const float val = i == 0 ? p.a : p.b;
-        driveFormatParam(d.mode, i, val, v.abValue[i], sizeof(v.abValue[i]));
-        v.abBar[i] = val;
-    }
-
-    char buf[16];
-    auto field = [&](int i, const char* label, const char* value) {
-        snprintf(v.fieldLabel[i], sizeof(v.fieldLabel[i]), "%s", label);
-        snprintf(v.fieldValue[i], sizeof(v.fieldValue[i]), "%s", value);
-    };
-    field(kDriveMode, "MODE", driveModeShort(d.mode));
-    snprintf(buf, sizeof(buf), "%+.1f", d.driveDb);
-    field(kDriveGain, "DRIVE", buf);
-    snprintf(buf, sizeof(buf), "%.0f%%", p.depth * 100.0f);
-    field(kDriveDepth, "DEPTH", buf);
-    snprintf(buf, sizeof(buf), "%.0f%%", p.asym * 100.0f);
-    field(kDriveAsym, "ASYM", buf);
-    snprintf(buf, sizeof(buf), "%+.1f", fabsf(d.toneDb) < 0.05f ? 0.0f : d.toneDb);
-    field(kDriveTone, "TONE", buf);
-    snprintf(buf, sizeof(buf), "%.0f%%", d.mix * 100.0f);
-    field(kDriveMix, "MIX", buf);
-    field(kDriveA, v.abName[0], v.abValue[0]);
-    field(kDriveB, v.abName[1], v.abValue[1]);
+        titleCase(v.abName[i], sizeof(v.abName[i]), driveParamName(d.mode, i));
 
     // Which bands feed the Drive right now.
     char list[24] = "";
@@ -214,26 +138,23 @@ void cMasterParams::driveRefresh()
         if (s.enabled && canBeDynamic(s.shape) && (s.gainDb > 0.0f || (s.dynamic && s.rangeDb > 0.0f)))
         {
             char n[6];
-            snprintf(n, sizeof(n), boosting ? ", %d" : "%d", b + 1);
+            snprintf(n, sizeof(n), boosting ? ",%d" : "%d", b + 1);
             strncat(list, n, sizeof(list) - strlen(list) - 1);
             boosting++;
         }
     }
     if (!d.enabled)
-        snprintf(v.status, sizeof(v.status), "Drive is off. Press Mode again to switch it on.");
-    else if (d.wholeMix && masterEqSettings.bypass)
-        snprintf(v.status, sizeof(v.status), "The EQ is bypassed, and Drive with it.");
-    else if (d.wholeMix)
-        snprintf(v.status, sizeof(v.status), "Driving the whole mix (after the EQ).");
+        snprintf(v.status, sizeof(v.status), "Off");
     else if (masterEqSettings.bypass)
-        snprintf(v.status, sizeof(v.status), "The EQ is bypassed, so nothing is driven.");
+        snprintf(v.status, sizeof(v.status), "EQ bypassed");
+    else if (d.wholeMix)
+        snprintf(v.status, sizeof(v.status), "Whole mix");
     else if (boosting == 0)
-        snprintf(v.status, sizeof(v.status), "No band boosts, so nothing is driven yet.");
+        snprintf(v.status, sizeof(v.status), "No boost");
+    else if (boosting > 3)
+        snprintf(v.status, sizeof(v.status), "%d bands", boosting);
     else
-        snprintf(v.status, sizeof(v.status), "Driving the boost of band%s %s", boosting > 1 ? "s" : "", list);
-    snprintf(v.hint, sizeof(v.hint), "%s  7: %s/%s  Shift+1: %s  Shift+2: %s",
-             d.wholeMix ? "Whole mix." : "Cuts stay clean.", v.abName[0], v.abName[1],
-             d.wholeMix ? "EQ-linked" : "whole mix", d.eco ? "2x" : "1x eco");
+        snprintf(v.status, sizeof(v.status), "Band%s %s", boosting > 1 ? "s" : "", list);
 
     driveUpdateLive();
     display.refreshControl(masterDriveControl);

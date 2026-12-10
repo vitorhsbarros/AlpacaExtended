@@ -33,6 +33,30 @@ constexpr uint32_t kColDriveOdd = DISP_RGB(0xe8, 0x7a, 0x7a);
 constexpr uint32_t kColDriveBg = DISP_RGB(0x3a, 0x22, 0x10);
 constexpr uint32_t kColRef = DISP_RGB(0x3a, 0x6a, 0x9a);
 
+// Stock (Anniversary theme) palette, see source/Themes.cpp.
+constexpr uint32_t kStockObject = DISP_RGB(0xc9, 0xc9, 0xca); // active_object / bars
+constexpr uint32_t kStockText = DISP_RGB(0xff, 0xff, 0xff);
+constexpr uint32_t kStockDim = DISP_RGB(0x8a, 0x8a, 0x8a);
+constexpr uint32_t kStockFaint = DISP_RGB(0x57, 0x57, 0x57);
+constexpr uint32_t kStockGrid = DISP_RGB(0x22, 0x22, 0x22);
+constexpr uint32_t kStockZero = DISP_RGB(0x44, 0x44, 0x44);
+constexpr uint32_t kStockBox = DISP_RGB(0x0e, 0x0e, 0x0e);
+constexpr uint32_t kStockTrack = DISP_RGB(0x0a, 0x0a, 0x0a); // empty part of a bar
+constexpr uint32_t kStockRed = DISP_RGB(0xdd, 0x20, 0x20);   // two_true_red: selection
+constexpr uint32_t kStockGreen = DISP_RGB(0x30, 0xcb, 0x3f);
+
+// Stock-style pieces. Columns are the 100 px button columns (0..7).
+// Red selection frame, 2 px.
+void stockFrame(int x0, int y0, int x1, int y1);
+// A vertical bar in a column like the Master screen's (y 29..423). half: -1 full width, 0 left, 1 right.
+void stockBar(int column, float value, int half = -1, uint32_t color = kStockObject, bool fromTop = false);
+// Bar for a centred value (-1..1): fills from the middle.
+void stockBarCentred(int column, float value, int half = -1);
+// Selection box around a bar column, as the frame control draws it.
+void stockBarFrame(int column, int half = -1);
+// A stock list in a column: items from y0, 30 px apart, the selected one outlined.
+void stockList(int column, const char* const* items, int count, int selected, bool active, int y0 = 40);
+
 // Starts a stage: saves the context, pixel vertex format, forgets the loaded font.
 void stageBegin();
 void fillRect(int x0, int y0, int x1, int y1, uint32_t color);
