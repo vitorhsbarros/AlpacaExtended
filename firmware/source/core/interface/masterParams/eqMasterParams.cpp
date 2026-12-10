@@ -634,7 +634,11 @@ void cMasterParams::eqBandButton(uint8_t n)
     }
     if (eqCompView)
     {
-        compSelectParam(n);
+        // VT: Shift + Threshold (page 1) puts the Bus Comp in or out.
+        if (n == 0 && compParam < kBusCompSlotMix && buttons->isButtonPressed(interfaceButtonShift))
+            compToggle();
+        else
+            compSelectParam(n);
         return;
     }
     if (eqDriveView)
@@ -728,10 +732,7 @@ void cMasterParams::eqButton7()
         return;
     if (eqCompView)
     {
-        if (buttons->isButtonPressed(interfaceButtonShift))
-            compToggle();
-        else
-            compSelectParam(6);
+        compSelectParam(6); // More (In/Out is Shift + Threshold)
     }
     else if (eqDriveView)
         driveSelectParam(6);
