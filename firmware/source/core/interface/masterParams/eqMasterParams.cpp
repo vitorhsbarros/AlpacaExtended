@@ -77,7 +77,7 @@ enum EqParam : uint8_t
     kParamSlope,
     kParamChannel,
     kParamOut,
-    kParamSpectrum, // analyzer: Off / Pre / Post (whole EQ, not per band)
+    kParamSpectrum, // analyzer Off / Pre / Post: now on Shift + Bypass, not a field
     kParamDyn,
     kParamThreshold,
     kParamRange,
@@ -86,6 +86,16 @@ enum EqParam : uint8_t
     kParamCount
 };
 const char* const kSpectrumName[3] = { "Off", "Pre", "Post" };
+
+// "Master EQ", with the bypass and the analyzer state.
+const char* eqTitleText()
+{
+    static char title[48];
+    const uint8_t m = masterEqSettings.spectrum < 3 ? masterEqSettings.spectrum : 0;
+    snprintf(title, sizeof(title), "Master EQ%s%s%s", masterEqSettings.bypass ? "  (BYPASSED)" : "",
+             m ? "  Spectrum " : "", m ? kSpectrumName[m] : "");
+    return title;
+}
 
 const char* const kShapeName[(int)Shape::kCount] = { "BELL", "LO SHELF", "HI SHELF",
                                                      "LO CUT", "HI CUT", "NOTCH" };
@@ -119,6 +129,7 @@ bool paramApplies(uint8_t param, const BandSettings& b)
     {
         case kParamGain: return hasGain(b.shape);
         case kParamSlope: return isCutShape(b.shape);
+        case kParamSpectrum: return false; // Shift + Bypass
         case kParamDyn: return canBeDynamic(b.shape);
         case kParamThreshold:
         case kParamRange:
@@ -209,7 +220,7 @@ void cMasterParams::eqShowScreen()
     display.refreshControl(saturationList);
 
     titleBar->show();
-    titleBar->setTitle(masterEqSettings.bypass ? "Master EQ  (BYPASSED)" : "Master EQ");
+    titleBar->setTitle(eqTitleText());
 
     resizeToDefaultMaster();
     for (uint8_t i = 0; i < 8; i++)
@@ -457,7 +468,6 @@ void cMasterParams::eqRefresh()
     add(kParamChannel, "CH", kChannelName[(int)s.channel]);
     formatDb(buf, sizeof(buf), masterEqSettings.outputDb);
     add(kParamOut, "OUT", buf);
-    add(kParamSpectrum, "SPECTRUM", kSpectrumName[masterEqSettings.spectrum < 3 ? masterEqSettings.spectrum : 0]);
     v.fieldRow2 = v.fieldCount;
     v.showMeter = 0;
     if (canBeDynamic(s.shape))
@@ -708,7 +718,7 @@ void cMasterParams::eqToggleBypass()
     masterEqSettings.bypass = !masterEqSettings.bypass;
     engine.getMasterEq().setBypass(masterEqSettings.bypass);
     masterEqMarkChanged();
-    titleBar->setTitle(masterEqSettings.bypass ? "Master EQ  (BYPASSED)" : "Master EQ");
+    titleBar->setTitle(eqTitleText());
     eqRefresh();
 }
 
@@ -725,8 +735,21 @@ void cMasterParams::eqButton7()
     }
     else if (eqDriveView)
         driveSelectParam(6);
+    else if (buttons->isButtonPressed(interfaceButtonShift))
+        eqCycleSpectrum(); // VT: the analyzer switch lives on Shift + Bypass
     else
         eqToggleBypass(); // the Drive page is reached from the Master screen's button 6
+}
+
+// Analyzer: Off -> Post -> Pre -> Off.
+void cMasterParams::eqCycleSpectrum()
+{
+    static const uint8_t next[3] = { 2, 0, 1 };
+    masterEqSettings.spectrum = next[masterEqSettings.spectrum < 3 ? masterEqSettings.spectrum : 0];
+    masterEqApplySpectrum();
+    eqSpectrumTap(true);
+    titleBar->setTitle(eqTitleText());
+    eqRefresh();
 }
 
 bool cMasterParams::eqBackButton()

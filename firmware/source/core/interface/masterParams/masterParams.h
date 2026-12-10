@@ -90,6 +90,7 @@ class cMasterParams : public ModuleBase
     void eqShowScreen();
     void eqHideScreen();
     void eqRefresh();
+    void eqCycleSpectrum();
     void eqRefreshSpectrum(); // analyzer line only, the rest of the view as last drawn
     bool eqDynamicMoved();
     void eqRefreshLabels();
