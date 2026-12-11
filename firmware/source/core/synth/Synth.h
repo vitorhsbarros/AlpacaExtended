@@ -5,6 +5,7 @@
 #include "Platform.h"
 #include "PolySynth/Patch.h"
 #include "PolySynth/config.h"
+#include "engines/SwarmSynthVoice.h"
 #include "PolyUtil/misc.h"
 
 #include "mtStructs.h"
@@ -39,7 +40,8 @@ class Synth
                                                 polysynth::InstrumentTypeId::kVASynth,
                                                 polysynth::InstrumentTypeId::kFMSynth,
                                                 polysynth::InstrumentTypeId::kDrumSynth,
-                                                polysynth::InstrumentTypeId::kShapingSynth, polysynth::InstrumentTypeId::kChiptuneSynth };
+                                                polysynth::InstrumentTypeId::kShapingSynth, polysynth::InstrumentTypeId::kChiptuneSynth,
+                                                polysynth::kSwarmSynth };
     static constexpr auto kInitPatchName = "Init";
 
     Synth();
@@ -108,6 +110,7 @@ class Synth
     FileSystem* filesystem;
 
     void setPatch(int part, std::shared_ptr<polysynth::Patch> patch, std::string name);
+    void installSwarmPresets();
 
     friend class PolySynth;
 };
