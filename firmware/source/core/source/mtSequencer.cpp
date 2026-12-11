@@ -1,3 +1,4 @@
+#include "songRepeat.h"
 #include <algorithm>
 #include <numeric>
 
@@ -3352,6 +3353,7 @@ void Sequencer::switchRamPatternsNow()
     if (newSlotMaybe != -1 && current_song_pos != newSlotMaybe)
     {
         mtProject.song.playlistPos = (uint8_t)newSlotMaybe;
+        songRepeatPass = 0; // Snake Leg: a new slot starts on its first pass
     }
 }
 

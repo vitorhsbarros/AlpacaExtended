@@ -1,3 +1,4 @@
+#include "songRepeat.h"
 #include "masterEqStore.h"
 #include "ProjectSave.h"
 
@@ -194,6 +195,18 @@ void ProjectSave::copyProject()
              newFileManager.getCurrentProjectName());
     masterEqSaveFile(cMasterEqFileNameInWorkspace);
     if (!masterEqCopyFile(cMasterEqFileNameInWorkspace, destProjectFilePath))
+    {
+        operationError();
+    }
+
+    // Snake Leg: the Song repeat counts go with project.mt too.
+    snprintf(destProjectFilePath,
+             pathSize,
+             cSongRepeatFileInProjectsFormat,
+             newFileManager.getCurrentProjectPath(),
+             newFileManager.getCurrentProjectName());
+    songRepeatSaveFile(cSongRepeatFileNameInWorkspace);
+    if (!songRepeatCopyFile(cSongRepeatFileNameInWorkspace, destProjectFilePath))
     {
         operationError();
     }
