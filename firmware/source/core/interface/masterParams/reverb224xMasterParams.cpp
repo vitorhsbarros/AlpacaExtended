@@ -154,8 +154,9 @@ void cMasterParams::rvRefresh()
             unsigned c8080, dsp, conv;
             reverb224x::cpuParts(c8080, dsp, conv);
             const unsigned rest = rvShownLoad > c8080 + dsp + conv ? rvShownLoad - c8080 - dsp - conv : 0;
-            snprintf(title, sizeof(title), "Reverb 224X 1/%d  CPU %u%%: 8080 %u dsp %u cv %u io %u", pages,
-                     (unsigned)rvShownLoad, c8080, dsp, conv, rest);
+            (void)pages;
+            snprintf(title, sizeof(title), "%u%% 8080:%u dsp:%u cv:%u io:%u", (unsigned)rvShownLoad, c8080, dsp,
+                     conv, rest);
         }
     }
     else
