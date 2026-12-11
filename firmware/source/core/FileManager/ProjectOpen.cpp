@@ -1,4 +1,5 @@
 #include "songRepeat.h"
+#include "reverb224xStore.h"
 #include "masterEqStore.h"
 #include "ProjectOpen.h"
 
@@ -189,6 +190,13 @@ void ProjectOpen::loadProjectFileFromSd()
                      newFileManager.getCurrentProjectPath(),
                      newFileManager.getCurrentProjectName());
             songRepeatLoadFile(projectFilePath);
+            // Snake Leg: the 224X reverb settings (defaults when there is no file).
+            snprintf(projectFilePath,
+                     pathSize,
+                     cReverb224xFileInProjectsFormat,
+                     newFileManager.getCurrentProjectPath(),
+                     newFileManager.getCurrentProjectName());
+            reverb224xLoadFile(projectFilePath);
         }
     }
     else if (loadStatus >= fileTransferError)

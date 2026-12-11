@@ -6,6 +6,10 @@
 #if defined(__has_include)
 #if __has_include(<cr_section_macros.h>)
 #include <cr_section_macros.h>
+// Per-block loops: run from flash (cached), leaving ITCM to the 224X's per-pass code.
+#ifndef AUDIO_CORE_FLASH
+#define AUDIO_CORE_FLASH
+#endif
 #endif
 #endif
 #ifndef __BSS
@@ -19,7 +23,7 @@ constexpr int kPiece = AudioEffectMasterEq::kPiece;
 // Analyzer sample ring (mono), in OCRAM so it does not take DTCM. One master EQ exists.
 __BSS(SRAM_OC) int16_t s_specRing[AudioEffectMasterEq::kSpectrumLen];
 
-AUDIO_CORE_RAM void toFloat(const audio_block_t* block, int start, float* out)
+AUDIO_CORE_FLASH void toFloat(const audio_block_t* block, int start, float* out)
 {
     if (!block)
     {
@@ -31,7 +35,7 @@ AUDIO_CORE_RAM void toFloat(const audio_block_t* block, int start, float* out)
         out[i] = (float)block->data[start + i] * kToFloat;
 }
 
-AUDIO_CORE_RAM void toInt(const float* in, int16_t* out)
+AUDIO_CORE_FLASH void toInt(const float* in, int16_t* out)
 {
     for (int i = 0; i < kPiece; i++)
     {
@@ -43,7 +47,7 @@ AUDIO_CORE_RAM void toInt(const float* in, int16_t* out)
 } // namespace
 
 // Spectrum ring (mono) and correlation sums, from int16 blocks.
-AUDIO_CORE_RAM void AudioEffectMasterEq::tap(const audio_block_t* l, const audio_block_t* r, bool spectrum, bool corr)
+AUDIO_CORE_FLASH void AudioEffectMasterEq::tap(const audio_block_t* l, const audio_block_t* r, bool spectrum, bool corr)
 {
     if (!l || !r)
         return;
@@ -90,7 +94,7 @@ float AudioEffectMasterEq::correlation() const
     return c > 1.0f ? 1.0f : (c < -1.0f ? -1.0f : c);
 }
 
-AUDIO_CORE_RAM void AudioEffectMasterEq::update(void)
+AUDIO_CORE_FLASH void AudioEffectMasterEq::update(void)
 {
     const bool eqOn = !eq.isTransparent();
     const bool compOn = comp.active();

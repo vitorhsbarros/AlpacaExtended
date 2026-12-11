@@ -1,3 +1,4 @@
+#include "reverb224x.h"
 #include "ampLogarythmicValues.h"
 #include "mtMasterEnhancer.h"
 #ifdef FEATURE_SYNTH
@@ -386,7 +387,12 @@ void cMasterParams::showReverbScreen()
     }
 
     titleBar->show();
-    titleBar->setTitle("Master Reverb");
+    // Snake Leg: the 224X's state while the stock page shows (no chips yet, or still starting).
+    static char reverbTitle[64];
+    char status224x[44];
+    reverb224x::statusText(status224x, sizeof(status224x));
+    snprintf(reverbTitle, sizeof(reverbTitle), "Master Reverb   %s", status224x);
+    titleBar->setTitle(reverbTitle);
 
     display.setControlText(label[0], "Size");
     display.setControlText(label[1], "Damping");

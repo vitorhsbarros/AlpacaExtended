@@ -1,7 +1,7 @@
 #ifndef LIBS_NEWDISPLAY_MASTERPAGESCONTROL_H_
 #define LIBS_NEWDISPLAY_MASTERPAGESCONTROL_H_
 
-// Alpaca master pages (EQ, Drive, Bus Comp, Stereo & Filter) in ONE display control. The display has a fixed
+// Alpaca master pages (EQ, Drive, Bus Comp, Stereo & Filter, Snake Leg's 224X reverb) in ONE display control. The display has a fixed
 // table of 65 controls and the Master module already uses nearly all of them, so the three
 // pages share a slot: setValue() picks the page, setData() gives that page its view data.
 
@@ -9,13 +9,15 @@
 #include "masterDriveControl.h"
 #include "masterEqControl.h"
 #include "masterStereoControl.h"
+#include "masterReverb224xControl.h"
 
 enum MasterPage : uint8_t
 {
     kMasterPageEq,
     kMasterPageDrive,
     kMasterPageBusComp,
-    kMasterPageStereo
+    kMasterPageStereo,
+    kMasterPage224x
 };
 
 class cMasterPagesControl : public cDisplayControl
@@ -41,6 +43,7 @@ class cMasterPagesControl : public cDisplayControl
     cMasterDriveControl drive;
     cMasterBusCompControl comp;
     cMasterStereoControl stereo;
+    cMasterReverb224xControl reverb224x;
     uint8_t page = kMasterPageEq;      // the page asked for
     uint8_t drawnPage = kMasterPageEq; // the page being drawn: the display draws a control's
                                        // stages over several loop passes, so a page switch only

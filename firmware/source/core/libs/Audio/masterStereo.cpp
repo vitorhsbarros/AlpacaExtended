@@ -6,6 +6,10 @@
 #if defined(__has_include)
 #if __has_include("config.h")
 #include "config.h"
+// Per-block loops: run from flash (cached), leaving ITCM to the 224X's per-pass code.
+#ifndef AUDIO_CORE_FLASH
+#define AUDIO_CORE_FLASH
+#endif
 #endif
 #endif
 #ifndef AUDIO_CORE_RAM
@@ -118,7 +122,7 @@ void StereoEngine::design(Biquad& f, float hz, float q, bool highPass)
     f.a2 = (1.0f - alpha) / a0;
 }
 
-AUDIO_CORE_RAM void StereoEngine::process(float* left, float* right, int n)
+AUDIO_CORE_FLASH void StereoEngine::process(float* left, float* right, int n)
 {
     const uint32_t v = version;
     if (v != seen)

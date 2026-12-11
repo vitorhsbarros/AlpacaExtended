@@ -150,6 +150,21 @@ class cMasterParams : public ModuleBase
     void stereoResetValue();
     bool eqStereoView = false;
     uint8_t stereoParam = 0;
+    // Snake Leg: 224X reverb pages (reverb224xMasterParams.cpp), Master screen button 2
+    void switchToReverb224xScreen();
+    void rvShow();
+    void rvHide();
+    void rvRefresh();
+    void rvRefreshLive();
+    void rvSelectParam(uint8_t n);
+    void rvChangeValue(int16_t value);
+    void rvResetValue();
+    void rvMore();
+    bool eqReverbView = false;
+    uint8_t rvPage = 0;
+    uint8_t rvParam = 0;
+    bool rvWasBusy = false;
+    uint8_t rvShownLoad = 0;
     float stereoDrawnCorr = 2.0f;
     hControl masterBusCompControl = -1;
     strMasterBusCompView& busCompView = masterBusCompViewStorage();

@@ -1,3 +1,4 @@
+#include "reverb224x.h"
 #include "mtAudioEngine.h"
 #include "mtConfig.h"
 #include "mtPadBoard.h"
@@ -1418,7 +1419,11 @@ static void functDelayCancel()
 // reverb
 static void functSwitchToReverbWindow()
 {
-    MP->switchToReverbScreen();
+    // Snake Leg: the 224X's pages once it runs (the stock Reverb page without its ROM chips).
+    if (reverb224x::status() == reverb224x::Status::kRunning)
+        MP->switchToReverb224xScreen();
+    else
+        MP->switchToReverbScreen();
 }
 
 static void functSelectReverbSize()
