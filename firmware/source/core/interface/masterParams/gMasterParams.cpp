@@ -6,6 +6,7 @@
 #include "util_math.h"
 #include <cmath>
 #include <masterParams/masterParams.h>
+#include "masterEqState.h"
 
 static const uint16_t framesPlaces[8][4] = {
     { 0 + 1, 31, 800 / 8 - 3, 391 },
@@ -22,7 +23,7 @@ const char* const saturationListTexts[5] = { "Hard Clip",
                                              "Soft Clip",
                                              "Saturate",
                                              "Overdrive",
-                                             "Drive+"
+                                             "Overdrive 2"
 
 };
 
@@ -248,6 +249,25 @@ void cMasterParams::initDisplayControls()
     saturationListProperties.data = &saturationListData;
     saturationListProperties.colors = nullptr;
     saturationList = display.createControl<cList>(&saturationListProperties);
+
+    // Alpaca: one control for the master EQ, Drive and Bus Comp pages, created with the rest of
+    // the module's controls. The display destroys every module control on a module switch, so a
+    // handle kept from an earlier visit would point at some other control.
+    strControlProperties pagesProp;
+    pagesProp.colors = nullptr;
+    pagesProp.text = nullptr;
+    pagesProp.data = &masterEqView;
+    pagesProp.style = 0; // hidden until a page is opened
+    pagesProp.value = 0;
+    pagesProp.x = 0;
+    pagesProp.y = 30;
+    pagesProp.w = 800;
+    pagesProp.h = 394;
+    masterEqControl = display.createControl<cMasterPagesControl>(&pagesProp);
+    masterDriveControl = masterEqControl;
+    masterBusCompControl = masterEqControl;
+    eqDriveView = false;
+    eqCompView = false;
 }
 
 void cMasterParams::showMasterScreen()
@@ -257,7 +277,7 @@ void cMasterParams::showMasterScreen()
     display.setControlHide(delaySyncEnableList);
     display.setControlHide(delaySyncRateList);
     display.setControlHide(limiterSidechainList);
-    display.setControlShow(saturationList);
+    display.setControlHide(saturationList); // Alpaca: button 6 is the master Drive now
 
     display.refreshControl(saturationList);
 
@@ -278,10 +298,9 @@ void cMasterParams::showMasterScreen()
     display.setControlText2(label[3], "");
     display.setControlText(label[4], "EQ");
     display.setControlText2(label[4], " ");
-    display.setControlText(label[5], "Saturation");
-    display.setControlText2(label[5], " ");
+    masterDriveLabel();
     display.setControlText(label[6], "Bass Boost");
-    display.setControlText(label[7], "Space");
+    display.setControlText(label[7], "Stereo");
     display.setControlText2(label[7], " ");
 
     resizeToDefaultMaster();
@@ -1188,10 +1207,26 @@ void cMasterParams::showVolume()
 
 void cMasterParams::showSaturationType()
 {
-    display.setControlValue(saturationList, mtProject.values.saturationType);
-    display.refreshControl(saturationList);
+    // Alpaca: button 6 shows and opens the master Drive instead of Tracker CE's Saturation.
+    masterDriveLabel();
+}
 
-    display.setControlText2(label[5], saturationListTexts[mtProject.values.saturationType]);
+const char* masterClipName(uint8_t type)
+{
+    return type < (uint8_t)SaturationType::kSaturationTypeEnd ? saturationListTexts[type] : saturationListTexts[0];
+}
+
+// Line 1: the master Drive (opened with button 6). Line 2: Tracker CE's mix-bus clip type,
+// set on the Drive's page 2.
+void cMasterParams::masterDriveLabel()
+{
+    const masterEq::DriveSettings& d = masterEqSettings.drive;
+    const char* drive = !d.enabled ? "Drive off" : (d.wholeMix ? "Drive mix" : "Drive EQ");
+    uint8_t clip = mtProject.values.saturationType;
+    if (clip >= (uint8_t)SaturationType::kSaturationTypeEnd)
+        clip = 0;
+    display.setControlText(label[5], drive);
+    display.setControlText2(label[5], saturationListTexts[clip]);
     display.refreshControl(label[5]);
 }
 
@@ -1208,14 +1243,14 @@ void cMasterParams::showBassBoost()
 
 void cMasterParams::showStereoBoost()
 {
-    uint8_t barValue = (uint8_t)map<int>(mtProject.values.stereoBoost, 0, 8, 0, 100);
-
-    sprintf(stereoBoostVal, "%d", mtProject.values.stereoBoost);
-
+    // Alpaca: button 8 opens the Stereo & Filter page; the bar shows its Width.
+    const float w = masterEqSettings.stereo.width;
+    uint8_t barValue = (uint8_t)(w * 50.0f + 0.5f);
+    snprintf(stereoBoostVal, sizeof(stereoBoostVal), "%d %%", (int)(w * 100.0f + 0.5f));
     display.setControlValue(barControl[7], barValue);
-    display.refreshControl(barControl[7]);
-
+    display.setControlText(label[7], "Stereo");
     display.setControlText2(label[7], stereoBoostVal);
+    display.refreshControl(barControl[7]);
     display.refreshControl(label[7]);
 }
 
@@ -2023,6 +2058,7 @@ void cMasterParams::refreshOtherMixerVolume()
 
 void cMasterParams::hideControlUnderMenu()
 {
+    eqHideScreen();
     if (displayType == displayMode::mixerDelayReverb)
     {
         for (int idx = 0; idx < screenPositionCount; idx++)

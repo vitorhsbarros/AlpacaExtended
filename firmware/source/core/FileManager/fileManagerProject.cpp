@@ -1,3 +1,4 @@
+#include "masterEqStore.h"
 #include "fileManagerDefs.h"
 #include "mtStructs.h"
 
@@ -35,6 +36,7 @@ void cFileManager::saveProjectFileToWorkspace()
 
         if (saveStatus == fileTransferEnd)
         {
+            masterEqSaveFile(cMasterEqFileNameInWorkspace); // Alpaca
             clearProjectChangedFlag();
             return;
         }

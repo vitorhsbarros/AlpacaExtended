@@ -28,7 +28,7 @@
 #ifndef TRACKER_MINI
 #include "images/poly_logo_160x172_L8.h"
 #else
-#include "images/alpaca_logo_172x172_L8.h"
+#include "images/snake_leg_logo_151x186_L8.h"
 #endif
 #include "CompressionRLE.h"
 #include "images/arrowIcons.h"
@@ -151,13 +151,13 @@ const strBitmap bitmaps[displayBitmapsCount] = {
     },
 #else
     {
-      alpaca_logo_172x172_l8,
+      snake_leg_logo_151x186_l8,
       80000,
-      29584,
-      172,
-      172,
+      28086,
+      151,
+      186,
       L8,
-      172,
+      151,
     },
 #endif
 

@@ -5,6 +5,18 @@
 #include "mtKeyboardManager.h"
 
 #include "mtStructs.h"
+#include "masterEqControl.h"
+#include "masterDriveControl.h"
+#include "masterBusCompControl.h"
+#include "masterPagesControl.h"
+
+// Alpaca master EQ / Drive screen data, kept in on-chip RAM (OCRAM) rather than the fast DTCM
+// (eqMasterParams.cpp).
+strMasterEqView& masterEqViewStorage();
+strMasterDriveView& masterDriveViewStorage();
+strMasterBusCompView& masterBusCompViewStorage(); // busCompMasterParams.cpp
+char (&masterEqLabelStorage(int which))[8][16];
+const char* masterClipName(uint8_t type); // gMasterParams.cpp
 
 #undef MAX_SELECT_NODES
 #define MAX_SELECT_NODES 7
@@ -73,6 +85,89 @@ class cMasterParams : public ModuleBase
     // EQ
     void showEqualizerScreen();
     void showEqualizerBand(uint8_t n);
+
+    // Alpaca master EQ screen (eqMasterParams.cpp)
+    void eqShowScreen();
+    void eqHideScreen();
+    void eqRefresh();
+    void eqCycleSpectrum();
+    void eqRefreshSpectrum(); // analyzer line only, the rest of the view as last drawn
+    bool eqDynamicMoved();
+    void eqRefreshLabels();
+    void eqChangeValue(int16_t value);
+    void eqStepParam(int dir);
+    void eqArrowValue(int dir); // Up/Down
+    void eqStepBand(int dir);
+    void eqBandButton(uint8_t n);
+    void eqResetValue();
+    void eqToggleBypass();
+    void eqTick();
+    void eqSpectrumTap(bool eqPage); // feed the analyzer only while the EQ page shows it
+    void eqButton7();   // EQ: bypass; Drive: More; Bus Comp: Mix / Ceiling
+    bool eqBackButton(); // false: back to the Master screen
+    // Drive page (driveMasterParams.cpp), shown inside the EQ screen
+    void driveShow();
+    void driveRefresh();
+    void driveRefreshLive();
+    void driveUpdateLive();
+    void driveRefreshLabels();
+    void driveSelectParam(uint8_t n);
+    void driveChangeValue(int16_t value);
+    void driveStepParam(int dir);
+    void driveResetValue();
+    void masterMoreLabel(bool on); // label 7 as the stock "More" button (Drive, Bus Comp)
+    void driveRefreshTitle();
+    void setMasterClip(uint8_t type); // Tracker CE's mix-bus clip (its old Saturation)
+    strLabelData masterMoreData;
+    char driveTitle[48];
+    void masterDriveLabel(); // Master screen button 6
+    hControl masterDriveControl = -1;
+    strMasterDriveView& masterDriveView = masterDriveViewStorage();
+    bool eqDriveView = false;
+    uint8_t driveParam = kDriveSlotMode;
+    // Bus Comp page (busCompMasterParams.cpp), shown inside the EQ screen; opened with the
+    // Master screen's Limiter button
+    void switchToBusCompScreen();
+    void compShow();
+    void compHide();
+    void compRefresh();
+    void compRefreshLive();
+    void compUpdateLive();
+    void compRefreshLabels();
+    void compSelectParam(uint8_t n);
+    void compChangeValue(int16_t value);
+    void compStepParam(int dir);
+    void compResetValue();
+    void compToggle();
+    // Stereo & Filter page (stereoMasterParams.cpp), Master screen button 8
+    void switchToStereoScreen();
+    void stereoShow();
+    void stereoHide();
+    void stereoRefresh();
+    void stereoRefreshLive();
+    void stereoSelectParam(uint8_t n);
+    void stereoChangeValue(int16_t value);
+    void stereoResetValue();
+    bool eqStereoView = false;
+    uint8_t stereoParam = 0;
+    float stereoDrawnCorr = 2.0f;
+    hControl masterBusCompControl = -1;
+    strMasterBusCompView& busCompView = masterBusCompViewStorage();
+    bool eqCompView = false;  // the Bus Comp page is up
+    bool busCompOpen = false; // the EQ screen should open on the Bus Comp page
+    uint8_t compParam = 0;
+    float compNeedle = 0.0f;
+    float compDrawnNeedle = -1.0f; // what the live redraw last showed
+    int8_t compDrawnLeds = -1;
+    float eqDrawnDyn[6] = {};      // dynamic offsets the EQ curve last showed
+    bool eqLiveRefresh = false;    // eqRefresh from the live tick: skip the labels
+    int16_t driveDrawnX = -2, driveDrawnY = -2;
+    hControl masterEqControl = -1;
+    strMasterEqView& masterEqView = masterEqViewStorage();
+    uint8_t eqBand = 2;
+    uint8_t eqParam = 2; // FREQ
+    char (&eqLabelText)[8][16] = masterEqLabelStorage(0);
+    char (&eqLabelText2)[8][16] = masterEqLabelStorage(1);
 
     enum displayMode
     {
@@ -404,7 +499,7 @@ class cMasterParams : public ModuleBase
     char delayTimeVal[9];
     char delayFilterFreqVal[9];
     char bassBoostVal[4];
-    char stereoBoostVal[4];
+    char stereoBoostVal[8];
 
     char reverbSizeVal[4];
     char reverbDampVal[4];
