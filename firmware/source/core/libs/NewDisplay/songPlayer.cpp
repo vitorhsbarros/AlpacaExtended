@@ -278,9 +278,13 @@ void cSongPlayer::showList()
             API_LINE_WIDTH(kRedFrameWidth);
             API_BEGIN(LINE_STRIP);
             {
-                // Snake Leg: with Repeat selected the frame holds only the repeat cell.
-                const int16_t fx0 = controlData->isRepeatActive ? x_pos + 136 : x_pos;
-                const int16_t fx1 = controlData->isRepeatActive ? x_pos + 200 : x_pos + w_bar;
+                // Snake Leg: the frame holds only the selected column, the pattern (number
+                // and name) or the repeat cell, never both.
+                const bool hasRepeat = controlData->repeatCounts != nullptr;
+                const int16_t fx0 = controlData->isRepeatActive ? x_pos + 133 : x_pos;
+                const int16_t fx1 = controlData->isRepeatActive
+                                      ? x_pos + 200
+                                      : (hasRepeat ? x_pos + 131 : x_pos + w_bar);
                 const int16_t fx1c = fx1 > x_pos + w_bar ? x_pos + w_bar : fx1;
                 API_VERTEX2F(fx0, y_pos);
                 API_VERTEX2F(fx1c, y_pos);
@@ -454,9 +458,13 @@ void cSongPlayer::showList()
             API_LINE_WIDTH(kRedFrameWidth);
             API_BEGIN(LINE_STRIP);
             {
-                // Snake Leg: with Repeat selected the frame holds only the repeat cell.
-                const int16_t fx0 = controlData->isRepeatActive ? x_pos + 136 : x_pos;
-                const int16_t fx1 = controlData->isRepeatActive ? x_pos + 200 : x_pos + w_bar;
+                // Snake Leg: the frame holds only the selected column, the pattern (number
+                // and name) or the repeat cell, never both.
+                const bool hasRepeat = controlData->repeatCounts != nullptr;
+                const int16_t fx0 = controlData->isRepeatActive ? x_pos + 133 : x_pos;
+                const int16_t fx1 = controlData->isRepeatActive
+                                      ? x_pos + 200
+                                      : (hasRepeat ? x_pos + 131 : x_pos + w_bar);
                 const int16_t fx1c = fx1 > x_pos + w_bar ? x_pos + w_bar : fx1;
                 API_VERTEX2F(fx0, y_pos);
                 API_VERTEX2F(fx1c, y_pos);
@@ -636,7 +644,7 @@ void cSongPlayer::drawRepeat(int pos, int row, int x, int y, int h)
 
     API_COLOR(colors[3]);
     API_BEGIN(RECTS);
-    API_VERTEX2F(cx - 26, cy - h / 2 + 3);
+    API_VERTEX2F(cx - 29, cy - h / 2 + 3);
     API_VERTEX2F(cx + 26, cy + h / 2 - 3);
     API_END();
 
