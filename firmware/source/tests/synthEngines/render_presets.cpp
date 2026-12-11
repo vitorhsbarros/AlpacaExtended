@@ -23,7 +23,7 @@ struct Synthish {
   void off(int note){ for(size_t i=0;i<v.size();i++) if(voiceNote[i]==note){ MidiEvent e{}; e.type=MidiEvent::Type::kNoteOff; e.data.note.note=note; v[i]->onMidiEvent(ctx,e); voiceNote[i]=-1;} }
   double ns=0; long blocks=0;
   void render(std::vector<float>& L,std::vector<float>& R,int nblocks){ static float a[128],b[128];
-    for(int bI=0;bI<nblocks;bI++){ float sl[128]={},sr[128]={}; for(auto& vo: v){ AudioBufferStereoRef o{AudioBufferRef(a),AudioBufferRef(b)}; auto t0=std::chrono::steady_clock::now(); vo->renderVoiceAudio(ctx,std::nullopt,o,{}); if(md.outputChannels==Patch::Metadata::OutputChannels::kMono) std::copy(a,a+128,b); // the firmware plays mono engines on both sides ns+=std::chrono::duration<double,std::nano>(std::chrono::steady_clock::now()-t0).count(); for(int i=0;i<128;i++){sl[i]+=a[i];sr[i]+=b[i];} }
+    for(int bI=0;bI<nblocks;bI++){ float sl[128]={},sr[128]={}; for(auto& vo: v){ AudioBufferStereoRef o{AudioBufferRef(a),AudioBufferRef(b)}; auto t0=std::chrono::steady_clock::now(); vo->renderVoiceAudio(ctx,std::nullopt,o,{}); if(md.outputChannels==Patch::Metadata::OutputChannels::kMono) std::copy(a,a+128,b); /* the firmware plays mono engines on both sides */ ns+=std::chrono::duration<double,std::nano>(std::chrono::steady_clock::now()-t0).count(); for(int i=0;i<128;i++){sl[i]+=a[i];sr[i]+=b[i];} }
       blocks++; for(int i=0;i<128;i++){L.push_back(sl[i]);R.push_back(sr[i]);} } }
 };
 void wav(const char* fn,const std::vector<float>&L,const std::vector<float>&R){ FILE*f=fopen(fn,"wb"); int n=L.size(); int ds=n*4; 
