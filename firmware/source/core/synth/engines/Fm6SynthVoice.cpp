@@ -2,10 +2,14 @@
 //
 // Original design in the style of the classic 80s FM keyboards: six sine operators, 32
 // routings (algorithms), feedback on one operator, an ADSR envelope per operator, per-operator
-// velocity and key scaling, an LFO with delay and a pitch envelope. Mono output.
+// velocity and key scaling, an LFO with delay and a pitch envelope. Stereo out via the built-in chorus (dry voices are mono).
 //
 // Cost notes: operators with Level 0 are skipped; LFO, pitch envelope and glide run at
 // control rate (every kChunk samples); idle voices return at once.
+//
+// Built-in stereo chorus (Voice section): one delay line on the instrument's mixdown, read by two
+// taps with opposite LFO phase (left/right). It runs once per instrument in
+// renderPostProcessAudio; its delay memory is a small shared pool in SDRAM, claimed per patch.
 #include "config.h"
 #ifdef FEATURE_SYNTH
 
@@ -17,6 +21,14 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstring>
+
+#if defined(__arm__) && __has_include(<cr_section_macros.h>)
+#include <cr_section_macros.h>
+#define FM6_CHORUS_RAM __NOINIT(EXTERNAL_RAM)
+#else
+#define FM6_CHORUS_RAM
+#endif
 
 namespace polysynth
 {
@@ -103,6 +115,8 @@ enum class FmParamId : int
     kGlide,
     kBendRange,
     kTone,
+    kChorus,
+    kChorusMix,
 };
 
 constexpr int kOps = 6;
@@ -196,6 +210,62 @@ constexpr int kChunk = 16;
 
 constexpr std::array<const char*, 6> kLfoWaveNames = { "Tri", "Saw Down", "Saw Up", "Square", "Sine", "S&H" };
 constexpr std::array<const char*, 2> kPlayModeNames = { "Retrig", "Legato" };
+constexpr std::array<const char*, 4> kChorusNames = { "Off", "Light", "Deep", "Shimmer" };
+
+// ---- chorus ----
+struct ChorusMode
+{
+    float rateHz, centreMs, depthMs;
+};
+constexpr ChorusMode kChorusModes[4] = {
+    { 0.f, 0.f, 0.f },     // Off
+    { 0.45f, 5.5f, 1.5f }, // Light: slow, shallow
+    { 0.8f, 7.f, 2.6f },   // Deep: wider sweep
+    { 5.f, 4.f, 0.35f },   // Shimmer: fast, small
+};
+constexpr int kChorusSlots = 4;   // FM6 instruments with chorus on at the same time
+constexpr int kChorusLen = 512;   // > 9.6 ms at 44.1 kHz, power of two
+constexpr uint32_t kChorusStale = 4000; // calls without use before a slot can be taken over
+
+FM6_CHORUS_RAM float gChorusBuf[kChorusSlots][kChorusLen];
+struct ChorusSlot
+{
+    const void* owner = nullptr;
+    uint32_t lastUse = 0;
+    int pos = 0;
+    float lfoPhase = 0.f;
+    float centre = 0.f, depth = 0.f; // samples, smoothed towards the mode's values
+};
+ChorusSlot gChorusSlots[kChorusSlots];
+uint32_t gChorusClock = 0;
+
+int chorusSlotFor(const void* owner)
+{
+    ++gChorusClock;
+    int take = -1;
+    for (int i = 0; i < kChorusSlots; ++i)
+    {
+        ChorusSlot& c = gChorusSlots[i];
+        if (c.owner == owner)
+        {
+            c.lastUse = gChorusClock;
+            return i;
+        }
+        if (take < 0 && (c.owner == nullptr || gChorusClock - c.lastUse > kChorusStale))
+        {
+            take = i;
+        }
+    }
+    if (take >= 0)
+    {
+        ChorusSlot& c = gChorusSlots[take];
+        c = ChorusSlot{};
+        c.owner = owner;
+        c.lastUse = gChorusClock;
+        std::memset(gChorusBuf[take], 0, sizeof(gChorusBuf[take]));
+    }
+    return take;
+}
 
 inline float levelToAmp(float level)
 {
@@ -290,11 +360,80 @@ class Fm6SynthVoice : public sdk::CustomSynthVoice<Fm6SynthVoice, FmParamId>
                           std::span<AudioBufferRef> /*auxOutBuffer*/) final
     {
         auto out = outputBuffer[0];
+        auto outR = outputBuffer[1];
         if (!isActive())
         {
             std::fill(out.begin(), out.end(), 0.0f);
+            std::fill(outR.begin(), outR.end(), 0.0f);
             return;
         }
+        renderMono(out);
+        std::copy(out.begin(), out.end(), outR.begin());
+    }
+
+    void renderPostProcessAudio(const InstrumentVoiceContext& /*ctx*/, AudioBufferStereoRef outputBuffer) final
+    {
+        if (chorusMode == 0)
+        {
+            return;
+        }
+        const void* owner = getPatch() != nullptr ? static_cast<const void*>(getPatch()) : this;
+        const int slot = chorusSlotFor(owner);
+        if (slot < 0)
+        {
+            return; // pool full: stay dry
+        }
+        ChorusSlot& c = gChorusSlots[slot];
+        float* buf = gChorusBuf[slot];
+        const ChorusMode& m = kChorusModes[chorusMode];
+        const float centreT = m.centreMs * 0.001f * kSr;
+        const float depthT = m.depthMs * 0.001f * kSr;
+        const float lfoInc = m.rateHz * kInvSr;
+        const float dryG = 1.f - 0.4f * chorusMix;
+        const float wetG = 0.7f * chorusMix;
+        auto l = outputBuffer[0];
+        auto r = outputBuffer[1];
+        const size_t n = l.size();
+        // Smooth mode changes over the block so the delay taps don't jump.
+        const float centreStep = (centreT - c.centre) / static_cast<float>(n);
+        const float depthStep = (depthT - c.depth) / static_cast<float>(n);
+        int pos = c.pos;
+        float ph = c.lfoPhase;
+        float centre = c.centre, depth = c.depth;
+        for (size_t i = 0; i < n; ++i)
+        {
+            const float x = l[i];
+            buf[pos] = x;
+            ph += lfoInc;
+            ph -= static_cast<float>(ph >= 1.f);
+            const float tri = 4.f * std::fabs(ph - 0.5f) - 1.f; // -1..1
+            centre += centreStep;
+            depth += depthStep;
+            const float d1 = centre + depth * tri;
+            const float d2 = centre - depth * tri;
+            auto tap = [&](float d)
+            {
+                const float rp = static_cast<float>(pos) - d + static_cast<float>(kChorusLen);
+                const int i0 = static_cast<int>(rp);
+                const float fr = rp - static_cast<float>(i0);
+                const float a = buf[i0 & (kChorusLen - 1)];
+                const float b = buf[(i0 + 1) & (kChorusLen - 1)];
+                return a + (b - a) * fr;
+            };
+            const float w1 = tap(d1);
+            const float w2 = tap(d2);
+            l[i] = x * dryG + w1 * wetG;
+            r[i] = r[i] * dryG + w2 * wetG;
+            pos = (pos + 1) & (kChorusLen - 1);
+        }
+        c.pos = pos;
+        c.lfoPhase = ph;
+        c.centre = centreT;
+        c.depth = depthT;
+    }
+
+    void renderMono(AudioBufferRef out)
+    {
 
         const Algorithm& a = *algo;
         const int fbOp = a.feedbackOp - 1;
@@ -487,6 +626,8 @@ class Fm6SynthVoice : public sdk::CustomSynthVoice<Fm6SynthVoice, FmParamId>
     float bendRange = 2.f;
     bool toneOn = false;
     float toneLo = 1.f, toneHi = 1.f;
+    int chorusMode = 0;
+    float chorusMix = 0.5f;
 
     // ---- state ----
     float fb1 = 0.f, fb2 = 0.f;
@@ -673,6 +814,13 @@ void Fm6SynthVoice::createMetadata(const Patch& /*patch*/, Patch::Metadata& meta
                    v.toneHi = sdk::dbToAmplitude(db);
                    v.toneLo = sdk::dbToAmplitude(-db);
                });
+    h.addParam(*FmParamId::kChorus,
+               { .displayName = "Chorus", .defaultValue = 0.f, .minValue = 0, .maxValue = 3, .isEnum = true,
+                 .valueFormatter = [](const Patch&, Patch::paramvalue_t v)
+                 { return std::string(kChorusNames[std::clamp<int>(static_cast<int>(std::lround(v)), 0, 3)]); } },
+               [](V& v, X x) { v.chorusMode = std::clamp<int>(static_cast<int>(std::lround(*x)), 0, 3); });
+    h.addParam(*FmParamId::kChorusMix, percentParam("Chorus Mix", 0.5f, 0, 1),
+               [](V& v, X x) { v.chorusMix = std::clamp(*x, 0.f, 1.f); });
 
     auto el = [](int id) { return E{ .type = E::Type::kParam, .id = id }; };
     auto opSection = [&](int i)
@@ -698,7 +846,7 @@ void Fm6SynthVoice::createMetadata(const Patch& /*patch*/, Patch::Metadata& meta
                           el(*FmParamId::kPEnvAttack), el(*FmParamId::kPEnvDecay) } },
           { .name = "Voice", .shortName = "Voice",
             .elements = { el(*FmParamId::kPlayMode), el(*FmParamId::kGlide), el(*FmParamId::kBendRange),
-                          el(*FmParamId::kTone) } },
+                          el(*FmParamId::kTone), el(*FmParamId::kChorus), el(*FmParamId::kChorusMix) } },
         },
     };
     metadata.layout23 = metadata.layoutFlat;
@@ -726,7 +874,7 @@ void Fm6SynthVoice::createMetadata(const Patch& /*patch*/, Patch::Metadata& meta
     };
 
     metadata.instrumentTypeId = kFm6SynthTypeId;
-    metadata.outputChannels = Patch::Metadata::OutputChannels::kMono;
+    metadata.outputChannels = Patch::Metadata::OutputChannels::kStereo;
 }
 
 } // namespace
@@ -803,6 +951,8 @@ constexpr EnginePresetValue kTinePiano[] = {
     SV(kLfoRate, 5.0),
     SV(kLfoAmp, 0.12),
     SV(kLfoWave, 0),
+    SV(kChorus, 1),
+    SV(kChorusMix, 0.5),
 };
 constexpr EnginePresetValue kGlassKeys[] = {
     SV(kAlgorithm, 4),
@@ -867,6 +1017,8 @@ constexpr EnginePresetValue kGlassKeys[] = {
     SV(kOp6Release, 0.6),
     SV(kOp6Velocity, 0.6),
     SV(kOp6KeyScale, 0.4),
+    SV(kChorus, 1),
+    SV(kChorusMix, 0.45),
 };
 constexpr EnginePresetValue kSolidBass[] = {
     SV(kAlgorithm, 0),
@@ -1002,6 +1154,8 @@ constexpr EnginePresetValue kBrassSection[] = {
     SV(kLfoDelay, 0.6),
     SV(kPEnvDepth, -2),
     SV(kPEnvDecay, 0.1),
+    SV(kChorus, 1),
+    SV(kChorusMix, 0.4),
 };
 constexpr EnginePresetValue kTubularBell[] = {
     SV(kAlgorithm, 4),
@@ -1261,6 +1415,8 @@ constexpr EnginePresetValue kFMStrings[] = {
     SV(kLfoPitch, 0.12),
     SV(kLfoRate, 5.2),
     SV(kLfoDelay, 0.8),
+    SV(kChorus, 2),
+    SV(kChorusMix, 0.6),
 };
 constexpr EnginePresetValue kOrganTone[] = {
     SV(kAlgorithm, 31),
@@ -1329,6 +1485,8 @@ constexpr EnginePresetValue kOrganTone[] = {
     SV(kLfoRate, 6.5),
     SV(kLfoAmp, 0.1),
     SV(kVolume, 0.75),
+    SV(kChorus, 3),
+    SV(kChorusMix, 0.4),
 };
 constexpr EnginePresetValue kWoodFlute[] = {
     SV(kAlgorithm, 4),
@@ -1465,6 +1623,8 @@ constexpr EnginePresetValue kHarmonicLead[] = {
     SV(kLfoPitch, 0.11),
     SV(kLfoRate, 5.6),
     SV(kLfoDelay, 0.4),
+    SV(kChorus, 1),
+    SV(kChorusMix, 0.3),
 };
 constexpr EnginePresetValue kCrystalPad[] = {
     SV(kAlgorithm, 18),
@@ -1533,6 +1693,8 @@ constexpr EnginePresetValue kCrystalPad[] = {
     SV(kLfoRate, 0.4),
     SV(kLfoAmp, 0.15),
     SV(kLfoWave, 4),
+    SV(kChorus, 2),
+    SV(kChorusMix, 0.6),
 };
 #undef SV
 #define PRESET(name, arr) EnginePreset{ name, arr, static_cast<int>(std::size(arr)) }

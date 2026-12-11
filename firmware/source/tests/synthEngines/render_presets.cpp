@@ -21,9 +21,10 @@ struct Synthish {
   }
   void on(int note,int vel=100){ int k=0; for(size_t i=0;i<v.size();i++) if(!v[i]->isActive()){k=i;break;} voiceNote[k]=note; MidiEvent e{}; e.type=MidiEvent::Type::kNoteOn; e.data.note.note=note; e.data.note.velocity=vel; v[k]->onMidiEvent(ctx,e);}  
   void off(int note){ for(size_t i=0;i<v.size();i++) if(voiceNote[i]==note){ MidiEvent e{}; e.type=MidiEvent::Type::kNoteOff; e.data.note.note=note; v[i]->onMidiEvent(ctx,e); voiceNote[i]=-1;} }
-  double ns=0; long blocks=0;
+  double ns=0, post=0; long blocks=0;
   void render(std::vector<float>& L,std::vector<float>& R,int nblocks){ static float a[128],b[128];
     for(int bI=0;bI<nblocks;bI++){ float sl[128]={},sr[128]={}; for(auto& vo: v){ AudioBufferStereoRef o{AudioBufferRef(a),AudioBufferRef(b)}; auto t0=std::chrono::steady_clock::now(); vo->renderVoiceAudio(ctx,std::nullopt,o,{}); if(md.outputChannels==Patch::Metadata::OutputChannels::kMono) std::copy(a,a+128,b); /* the firmware plays mono engines on both sides */ ns+=std::chrono::duration<double,std::nano>(std::chrono::steady_clock::now()-t0).count(); for(int i=0;i<128;i++){sl[i]+=a[i];sr[i]+=b[i];} }
+      { AudioBufferStereoRef mix{AudioBufferRef(sl),AudioBufferRef(sr)}; auto t0=std::chrono::steady_clock::now(); v[0]->renderPostProcessAudio(ctx,mix); post+=std::chrono::duration<double,std::nano>(std::chrono::steady_clock::now()-t0).count(); }
       blocks++; for(int i=0;i<128;i++){L.push_back(sl[i]);R.push_back(sr[i]);} } }
 };
 void wav(const char* fn,const std::vector<float>&L,const std::vector<float>&R){ FILE*f=fopen(fn,"wb"); int n=L.size(); int ds=n*4; 
@@ -54,5 +55,6 @@ int main(int argc,char**argv){
   // CPU: 1 sounding voice per wave/unison
   for(int w=0;w<6;w++) for(int u: {0,3}){ Synthish s(1,{{0,(float)w},{42,(float)u}}); std::vector<float>L,R; s.on(60); s.render(L,R,4000); printf("wave %d unison %d: %.1f ns/sample\n",w,u+1,s.ns/(s.blocks*128.0)); }
   for(int alg: {0,4,31}){ std::map<int,float> p{{0,(float)alg}}; for(int o=0;o<6;o++) p[5+o*10+3]=90; Synthish s(1,p,createFm6Synth()); std::vector<float>L,R; s.on(60); s.render(L,R,4000); printf("fm6 algorithm %d, 6 ops on: %.1f ns/sample\n",alg+1,s.ns/(s.blocks*128.0)); }
+  { Synthish s(1,{{77,2}},createFm6Synth()); std::vector<float>L,R; s.on(60); s.render(L,R,4000); printf("fm6 chorus (per instrument): %.1f ns/sample\n", s.post/(s.blocks*128.0)); }
   { Synthish s(8,{}); std::vector<float>L,R; s.render(L,R,4000); printf("8 idle voices: %.2f ns/sample\n", s.ns/(s.blocks*128.0)); }
 }
