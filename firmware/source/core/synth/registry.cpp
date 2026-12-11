@@ -5,6 +5,8 @@
 #include "engines/ChiptuneSynthVoice.h"
 #include "engines/SwarmSynthVoice.h"
 #include "engines/Fm6SynthVoice.h"
+#include "engines/Pd8SynthVoice.h"
+#include "engines/ScanSynthVoice.h"
 
 namespace polysynth
 {
@@ -39,6 +41,9 @@ void InstrumentTypeRegistry::registerInstrumentTypes(
     registry.addInstrumentType(kSwarmSynthTypeId, createSwarmSynth());
     // Snake Leg: FM6 6-operator FM synth
     registry.addInstrumentType(kFm6SynthTypeId, createFm6Synth());
+    // Snake Leg: SCAN wavetable synth and PD8 phase distortion synth
+    registry.addInstrumentType(kScanSynthTypeId, createScanSynth());
+    registry.addInstrumentType(kPd8SynthTypeId, createPd8Synth());
 }
 
 } // namespace polysynth

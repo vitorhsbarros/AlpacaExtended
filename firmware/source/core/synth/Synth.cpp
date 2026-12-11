@@ -158,10 +158,14 @@ std::vector<std::string_view> Synth::getPatchList(int part)
     {
         // Snake Leg: write an engine's factory presets the first time its list is opened.
         const auto type = parts[part].instrumentTypeId;
-        if (type == polysynth::kSwarmSynth || type == polysynth::kFm6Synth)
+        std::span<const polysynth::EnginePreset> presets;
+        if (type == polysynth::kSwarmSynth) presets = polysynth::swarmPresets();
+        else if (type == polysynth::kFm6Synth) presets = polysynth::fm6Presets();
+        else if (type == polysynth::kScanSynth) presets = polysynth::scanPresets();
+        else if (type == polysynth::kPd8Synth) presets = polysynth::pd8Presets();
+        if (!presets.empty())
         {
-            installFactoryPresets(*type, type == polysynth::kSwarmSynth ? polysynth::swarmPresets()
-                                                                         : polysynth::fm6Presets());
+            installFactoryPresets(*type, presets);
             list = patchStore->listPatchesByType(*type);
         }
     }

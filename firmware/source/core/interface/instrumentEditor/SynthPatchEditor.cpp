@@ -20,7 +20,8 @@ const char* const OffOnNames[] = { "Off", "On" };
 static const int synthModelListImages[Synth::kSynthTypes.size()] = {
     enDisplayBitmaps::kBitmapACD,  enDisplayBitmaps::kBitmapFAT,  enDisplayBitmaps::kBitmapVAP,
     enDisplayBitmaps::kBitmapWTFM, enDisplayBitmaps::kBitmapPERC, enDisplayBitmaps::kBitmapDIRT, enDisplayBitmaps::kBitmapCHIP,
-    enDisplayBitmaps::kBitmapSWRM, enDisplayBitmaps::kBitmapFM6
+    enDisplayBitmaps::kBitmapSWRM, enDisplayBitmaps::kBitmapFM6,
+    enDisplayBitmaps::kBitmapSCAN, enDisplayBitmaps::kBitmapPD8
 };
 
 static cInstrumentEditor* IE = &instrumentEditor;
@@ -1177,7 +1178,30 @@ void cInstrumentEditor::showSynthPatchSection(bool refreshList)
                             sectionName.c_str(),
                             kMaxSynthListStringLen);
 
-                if (sectionName.find("Amp Envelope") != std::string::npos)
+                // Snake Leg: SCAN / PD8 sections use their own short names (max 7 characters).
+                static const struct { const char* name; const char* label; int icon; } kSnakeSections[] = {
+                    { "Wave Env", "Wv Env", kBitmapEnv },   { "Filter Env", "Flt Env", kBitmapEnv },
+                    { "Amp Env", "Amp Env", kBitmapEnv },   { "Lines", "Lines", kBitmapMixer },
+                    { "Line 1", "Line 1", kBitmapOsc },     { "Line 2", "Line 2", kBitmapOsc },
+                    { "Shape 1", "Shape 1", kBitmapEnv },   { "Shape 2", "Shape 2", kBitmapEnv },
+                    { "Amp 1", "Amp 1", kBitmapEnv },       { "Amp 2", "Amp 2", kBitmapEnv },
+                };
+                int snakeIdx = -1;
+                for (int s = 0; s < static_cast<int>(sizeof(kSnakeSections) / sizeof(kSnakeSections[0])); ++s)
+                {
+                    if (sectionName == kSnakeSections[s].name)
+                    {
+                        snakeIdx = s;
+                        break;
+                    }
+                }
+                if (snakeIdx >= 0)
+                {
+                    shortName = kSnakeSections[snakeIdx].label;
+                    number = 0;
+                    sectionImgList[idx] = kSnakeSections[snakeIdx].icon;
+                }
+                else if (sectionName.find("Amp Envelope") != std::string::npos)
                 {
                     shortName = "Amp Env";
                     number = 0;

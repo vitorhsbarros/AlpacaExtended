@@ -12,5 +12,5 @@ mkdir -p "$STUB" "$OUT"
 printf '#pragma once\n#define FEATURE_SYNTH 1\n#define WAVE 1\n#define PRODUCT WAVE\n' > "$STUB/config.h"
 g++ -std=c++20 -O2 -I"$STUB" -I"$CORE/synth/engines" -I"$TCE/synth/include" -I"$TCE/util/include" \
     -I"$TCE/util/3rdparty" -I"$TCE/util/3rdparty/fmt/include" -DFMT_HEADER_ONLY -include "$STUB/config.h" \
-    "$HERE/render_presets.cpp" "$CORE/synth/engines/SwarmSynthVoice.cpp" "$CORE/synth/engines/Fm6SynthVoice.cpp" -o /tmp/engines_render
+    "$HERE/render_presets.cpp" "$CORE/synth/engines/SwarmSynthVoice.cpp" "$CORE/synth/engines/Fm6SynthVoice.cpp" "$CORE/synth/engines/EngineChorus.cpp" "$CORE/synth/engines/ScanSynthVoice.cpp" "$CORE/synth/engines/Pd8SynthVoice.cpp" -o /tmp/engines_render
 /tmp/engines_render "$OUT"

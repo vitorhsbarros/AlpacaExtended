@@ -7,6 +7,8 @@
 #include "PolySynth/config.h"
 #include "engines/SwarmSynthVoice.h"
 #include "engines/Fm6SynthVoice.h"
+#include "engines/Pd8SynthVoice.h"
+#include "engines/ScanSynthVoice.h"
 #include "PolyUtil/misc.h"
 
 #include "mtStructs.h"
@@ -42,7 +44,8 @@ class Synth
                                                 polysynth::InstrumentTypeId::kFMSynth,
                                                 polysynth::InstrumentTypeId::kDrumSynth,
                                                 polysynth::InstrumentTypeId::kShapingSynth, polysynth::InstrumentTypeId::kChiptuneSynth,
-                                                polysynth::kSwarmSynth, polysynth::kFm6Synth };
+                                                polysynth::kSwarmSynth, polysynth::kFm6Synth,
+                                                polysynth::kScanSynth, polysynth::kPd8Synth };
     static constexpr auto kInitPatchName = "Init";
 
     Synth();
