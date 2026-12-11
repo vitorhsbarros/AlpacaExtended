@@ -146,7 +146,11 @@ void cMasterParams::rvRefresh()
         snprintf(eqLabelText2[4], sizeof(eqLabelText2[4]), "%d", mtProject.values.lineInReverbSend);
         snprintf(eqLabelText[5], sizeof(eqLabelText[5]), "Engine");
         snprintf(eqLabelText2[5], sizeof(eqLabelText2[5]), "%s", s.engineOn ? "224X" : "Stock");
-        snprintf(title, sizeof(title), "Master Reverb 224X 1/%d%s", pages, rvWasBusy ? "  loading" : "");
+        rvShownLoad = (uint8_t)reverb224x::cpuPercent();
+        if (rvWasBusy)
+            snprintf(title, sizeof(title), "Master Reverb 224X 1/%d  loading", pages);
+        else
+            snprintf(title, sizeof(title), "Master Reverb 224X 1/%d  CPU %u%%", pages, (unsigned)rvShownLoad);
     }
     else
     {
@@ -210,6 +214,11 @@ void cMasterParams::rvRefreshLive()
     }
     if (rvPage != 0)
         return;
+    if (reverb224x::cpuPercent() != rvShownLoad)
+    {
+        rvRefresh();
+        return;
+    }
     s_rvView.meter[0] = s_meter[0];
     s_rvView.meter[1] = s_meter[1];
     display.refreshControl(masterEqControl);

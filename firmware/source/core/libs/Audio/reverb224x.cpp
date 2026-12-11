@@ -197,6 +197,37 @@ void statusText(char* out, size_t n)
     }
 }
 
+// The engine's share of the processor, measured with the cycle counter over
+// about half a second of blocks (only while it runs; asleep counts as 0).
+// The Cortex-M7 cycle counter (DWT_CYCCNT; TimeControl turns it on) and the core clock.
+extern "C" uint32_t SystemCoreClock;
+static inline uint32_t cycleCount()
+{
+    return *(volatile uint32_t*)0xE0001004u;
+}
+
+static uint32_t s_loadCycles = 0, s_loadFrames = 0;
+static uint8_t s_loadPercent = 0;
+
+static void countLoad(uint32_t cycles, unsigned frames)
+{
+    s_loadCycles += cycles;
+    s_loadFrames += frames;
+    if (s_loadFrames >= 22050)
+    {
+        const float available = (float)s_loadFrames * ((float)SystemCoreClock / 44100.0f);
+        const float pct = 100.0f * (float)s_loadCycles / available + 0.5f;
+        s_loadPercent = (uint8_t)(pct > 99.0f ? 99.0f : pct);
+        s_loadCycles = 0;
+        s_loadFrames = 0;
+    }
+}
+
+unsigned cpuPercent()
+{
+    return active() ? s_loadPercent : 0;
+}
+
 bool active()
 {
     return s_running && s_settings.engineOn;
@@ -209,6 +240,7 @@ bool process(int16_t* left, int16_t* right, unsigned frames, bool silentInput)
         s_silentFrames += frames;
         if (s_asleep)
         {
+            countLoad(0, frames);
             return false;
         }
     }
@@ -221,6 +253,7 @@ bool process(int16_t* left, int16_t* right, unsigned frames, bool silentInput)
             s_engine->wake();
         }
     }
+    const uint32_t start = cycleCount();
     for (unsigned c = 0; c < 2; c++)
     {
         const int16_t* x = c ? right : left;
@@ -235,6 +268,7 @@ bool process(int16_t* left, int16_t* right, unsigned frames, bool silentInput)
             s_inPeak[c] = p;
     }
     s_engine->process(left, right, left, right, frames);
+    countLoad(cycleCount() - start, frames);
     if (s_silentFrames >= kSleepAfter)
     {
         int peak = 0;

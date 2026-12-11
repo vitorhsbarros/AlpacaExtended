@@ -164,6 +164,7 @@ class cMasterParams : public ModuleBase
     uint8_t rvPage = 0;
     uint8_t rvParam = 0;
     bool rvWasBusy = false;
+    uint8_t rvShownLoad = 0;
     float stereoDrawnCorr = 2.0f;
     hControl masterBusCompControl = -1;
     strMasterBusCompView& busCompView = masterBusCompViewStorage();

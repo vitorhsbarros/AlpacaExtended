@@ -8,9 +8,14 @@
 // changes only those updates the table and leaves the code alone. Any other
 // change (a program load) recompiles the pass.
 //
-// Rows the code does not handle itself (a converter clock, a DAC or XREG
-// write, an XREG or ADC read, keep-shifting) call back into the
-// interpreter for that one row.
+// Converter, DAC and XREG rows run without a call: the input path does not
+// depend on the data, so run() clocks the converter for a range's rows
+// before the code runs and leaves each ADC/XREG row's bus in a slot the
+// code loads; a row whose bus goes to the DAC or XREG stores it to its slot,
+// and run() sends those in row order after the code. Keep-shifting rows (and
+// the row before one) call back into the interpreter for that one row; a
+// range is split at such a row when it is also a converter row, so the
+// side effects stay in order.
 //
 // Registers inside a pass:
 //   r1-r4  R0..R3 (sign-extended)   r5 ACC   r6 the pending product   r7 RR
@@ -37,6 +42,8 @@ public:
         uint32_t m_c1;      // bits 0-15 +-m, bits 16-31 +-c1
     };
     RowData table[128];
+    // The bus of each converter/XREG row (offset 1024: in LDRSH/STRH reach).
+    int16_t slot[128];
     // State, in register order r1..r9 (stm/ldm): R0-R3, ACC, pending, RR, memory, CPC.
     int32_t r[4];
     int32_t acc, pend, rr;
@@ -57,6 +64,11 @@ public:
         rare = &Jit::rare_bus;
     }
 
+    // How many rows of the pass are converter/XREG rows handled without a call.
+    unsigned deferred_rows() const {
+        return special_count;
+    }
+
     // Compile the machine's current pass. False if it does not fit.
     bool compile() {
         const Machine &m = *machine;
@@ -64,6 +76,13 @@ public:
         ok = true;
         stale = false;
         length = m.length;
+        special_count = 0;
+        for (unsigned i = 0; i < length; i++) {
+            if (is_rare(m.rows[i])) {
+                special_index[special_count++] = uint8_t(i);
+            }
+        }
+        special_index[special_count] = 128;
         for (unsigned i = 0; i < 128; i++) {
             baked[i] = m.wcs[i] & kBakedBits;
             update_row(i);
@@ -119,6 +138,84 @@ public:
         if (stale) {
             compile();
         }
+        // The converter/XREG rows in [a, b), in order; split after a
+        // callback row that has converter work (the interpreter does it).
+        unsigned k = 0;
+        while (special_index[k] < a) k++;
+        while (a < b) {
+            unsigned first = k;
+            unsigned end = b;
+            while (special_index[k] < b) {
+                unsigned i = special_index[k];
+                if (via_callback[i]) {
+                    // The rows before it first (their DAC/XREG writes come
+                    // before its own), then it alone.
+                    end = i > a ? i : i + 1;
+                    break;
+                }
+                k++;
+            }
+            unsigned last = k;          // [first, last): deferred rows of this segment
+            if (end < b && special_index[k] < end) k++;   // past the callback row
+            Machine &m = *machine;
+            for (unsigned s = first; s < last; s++) {
+                unsigned i = special_index[s];
+                const Row &row = m.rows[i];
+                before[i] = m.input_sample;
+                if (row.flags & F_INPUT) {
+                    m.converter_clock(row.input);
+                }
+                unsigned base = row.kind == K_SPECIAL ? row.bus_kind : row.kind;
+                if (base == K_ADC) slot[i] = int16_t(m.input_sample);
+                else if (base == K_XREG) slot[i] = int16_t(m.xreg_from_cpu);
+            }
+            run_range(a, end);
+            for (unsigned s = first; s < last; s++) {
+                unsigned i = special_index[s];
+                const Row &row = m.rows[i];
+                if (row.kind != K_SPECIAL) continue;
+                if (row.flags & F_DAC) {
+                    m.to_dac(row.bus_kind == K_ADC ? before[i] : uint16_t(slot[i]), row.channels);
+                }
+                if (row.flags & F_XREG) {
+                    m.xreg_to_cpu = uint16_t(slot[i]);
+                }
+            }
+            a = end;
+        }
+    }
+
+    size_t code_bytes() const {
+        return size_t(n) * 2;
+    }
+
+    // Make freshly written code visible to instruction fetch. ITCM has no
+    // cache; a barrier is enough. Under qemu (the test), the kernel's
+    // cacheflush call.
+    static void sync_code(void *start, size_t bytes);
+
+private:
+    uint16_t *buffer = nullptr;
+    size_t capacity_halfwords = 0;
+    unsigned n = 0;              // halfwords emitted
+    bool ok = true;
+    unsigned length = 0;
+    unsigned entry_offset = 0, exit_offset = 0;
+    unsigned row_offset[129] = {};
+    bool via_callback[128] = {};
+    static constexpr uint32_t kBakedBits = 0xfu << 18 | 3u << 24;   // RA, WA, XFER, ZERO
+    uint32_t baked[128] = {};
+    bool stale = false;
+
+    unsigned special_count = 0;
+    uint8_t special_index[129] = {};
+    uint16_t before[128] = {};
+
+    static bool is_rare(const Row &r) {
+        return r.kind == K_SPECIAL || r.kind == K_XREG || r.kind == K_ADC;
+    }
+
+    void run_range(unsigned a, unsigned b) {
         load_state();
         uint16_t saved[2] = {0, 0};
         bool patched = b < length;
@@ -146,28 +243,6 @@ public:
             machine->operand = int16_t(r[last.regs >> 4]) * 2;
         }
     }
-
-    size_t code_bytes() const {
-        return size_t(n) * 2;
-    }
-
-    // Make freshly written code visible to instruction fetch. ITCM has no
-    // cache; a barrier is enough. Under qemu (the test), the kernel's
-    // cacheflush call.
-    static void sync_code(void *start, size_t bytes);
-
-private:
-    uint16_t *buffer = nullptr;
-    size_t capacity_halfwords = 0;
-    unsigned n = 0;              // halfwords emitted
-    bool ok = true;
-    unsigned length = 0;
-    unsigned entry_offset = 0, exit_offset = 0;
-    unsigned row_offset[129] = {};
-    bool via_callback[128] = {};
-    static constexpr uint32_t kBakedBits = 0xfu << 18 | 3u << 24;   // RA, WA, XFER, ZERO
-    uint32_t baked[128] = {};
-    bool stale = false;
 
     void load_state() {
         const Machine &m = *machine;
@@ -289,18 +364,7 @@ private:
             case K_SPECIAL:
             case K_XREG:
             case K_ADC:
-                // The bus from the interpreter (converter, DAC, XREG side
-                // effects); r1-r3 and r12 saved around the call.
-                emit16(0xB40E);                                        // push {r1-r3}
-                emit32(0xF84D, 0xCD04);                                // str r12, [sp, #-4]!
-                emit32(0xF8DC, 0x0000 | offsetof(Jit, machine));       // ldr r0, [r12, #machine]
-                load_imm(1, i);                                        // r1 = row
-                emit16(0x463A);                                        // mov r2, r7
-                emit32(0xF8DC, 0xE000 | offsetof(Jit, rare));          // ldr lr, [r12, #rare]
-                emit16(0x47F0);                                        // blx lr
-                emit32(0xF85D, 0xCB04);                                // ldr r12, [sp], #4
-                emit16(0xBC0E);                                        // pop {r1-r3}
-                emit32(0xFA0F, 0xF080 | wa << 8 | 0);                  // sxth rW, r0
+                emit_rare(i, row, wa);
                 break;
             default:
                 emit32(0xF04F, wa << 8);                               // mov.w rW, #0
@@ -320,6 +384,40 @@ private:
         emit32(0xFB10 | 11, 6 << 12 | 6 << 8 | 1 << 5 | 14);           // smlatb r6, r11, lr, r6
         emit32(0xEA4F, 14 << 8 | 2 << 6 | 2 << 4 | ra);                // asr.w lr, rA, #2
         emit32(0xFB10 | 10, 6 << 12 | 6 << 8 | 1 << 5 | 14);           // smlatb r6, r10, lr, r6
+    }
+
+    // A converter/XREG row: an ADC or XREG bus comes from its slot (run()
+    // filled it); any other bus is made as usual and stored to the slot
+    // when the DAC or XREG takes it.
+    void emit_rare(unsigned i, const Row &row, unsigned wa) {
+        unsigned base = row.kind == K_SPECIAL ? row.bus_kind : row.kind;
+        unsigned at = offsetof(Jit, slot) + 2 * i;
+        switch (base) {
+            case K_ADC:
+            case K_XREG:
+                emit32(0xF9B0 | 12, wa << 12 | at);                    // ldrsh.w rW, [r12, #slot+2i]
+                return;
+            case K_MEMR:
+                emit32(0xFA19, 0xF080 | 14 << 8 | 10);                 // uxtah lr, r9, r10
+                emit32(0xFA1F, 0xF080 | 14 << 8 | 14);                 // uxth lr, lr
+                emit32(0xF938, wa << 12 | 1 << 4 | 14);                // ldrsh rW, [r8, lr, lsl #1]
+                break;
+            case K_MEMW:
+                emit32(0xFA19, 0xF080 | 14 << 8 | 10);                 // uxtah lr, r9, r10
+                emit32(0xFA1F, 0xF080 | 14 << 8 | 14);                 // uxth lr, lr
+                emit32(0xF828, 7 << 12 | 1 << 4 | 14);                 // strh r7, [r8, lr, lsl #1]
+                emit32(0xEA4F, wa << 8 | 7);                           // mov.w rW, r7
+                break;
+            case K_RR:
+                emit32(0xEA4F, wa << 8 | 7);                           // mov.w rW, r7
+                break;
+            default:
+                emit32(0xF04F, wa << 8);                               // mov.w rW, #0
+                break;
+        }
+        if (row.flags & (F_DAC | F_XREG)) {
+            emit32(0xF8A0 | 12, wa << 12 | at);                        // strh.w rW, [r12, #slot+2i]
+        }
     }
 
     void load_imm(unsigned rd, unsigned v) {

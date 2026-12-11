@@ -199,6 +199,7 @@ public:
             // Read as at the end of the IN's T3 (its 10th state).
             uint64_t at = cycles + 10;
             remote.advance(at);
+            remote_check = 0;
             if (port == SerialData) return remote.read();
             if (port == SerialControl) return remote.status();
             return panel.read(port, at);
@@ -223,6 +224,7 @@ public:
         if (is_sbc_port(port)) {
             uint64_t at = cycles + 10;   // written as at the end of the OUT's T3
             remote.advance(at);
+            remote_check = 0;
             if (port == SerialData) remote.write(value);
             else if (port == SerialControl) remote.control(value);
             else panel.write(port, value, at);
@@ -316,18 +318,59 @@ private:
 
     void cpu_until(uint64_t end, bool stop_on_start) {
         while (5 * cycles < end && !(stop_on_start && started)) {
-            if (remote_active) {
+            // The serial port changes only at its own events and when the
+            // CPU touches it: look again at the next of those (every
+            // instruction while it asks for an interrupt).
+            if (remote_active && cycles >= remote_check) {
                 remote.advance(cycles);
-                if (remote.interrupt_pending() && cpu.can_interrupt()) {
-                    cycles += cpu.interrupt(*this);
-                    continue;
+                if (remote.interrupt_pending()) {
+                    if (cpu.can_interrupt()) {
+                        cycles += cpu.interrupt(*this);
+                        continue;
+                    }
+                    remote_check = 0;
+                } else {
+                    auto event = remote.next_event();
+                    remote_check = event ? *event : ~uint64_t(0);
                 }
+            }
+            if (mem[cpu.pc] == 0x3D && cpu.pc < 0x4000) {
+                skip_delay_loop(end);
             }
             cycles += cpu.step(*this);
         }
     }
 
+    // The firmware's delay loop, DCR A / JNZ back (15 states a turn): run
+    // its turns at once, short of the last (whose DCR sets the flags) and of
+    // any instruction boundary where the loop above would stop or look at
+    // the serial port.
+    void skip_delay_loop(uint64_t end) {
+        uint16_t pc = cpu.pc;
+        if (mem[uint16_t(pc + 1)] != 0xC2 || mem[uint16_t(pc + 2)] != uint8_t(pc) ||
+            mem[uint16_t(pc + 3)] != uint8_t(pc >> 8) || cpu.a < 2) {
+            return;
+        }
+        uint64_t turns = cpu.a - 1u;
+        // Boundaries inside k turns: up to cycles + 15k - 10.
+        uint64_t limit = end / 5;                    // boundaries must be < end / 5 (exactly: 5 * t < end)
+        if (5 * limit >= end) limit--;               // largest t with 5 * t < end
+        if (remote_active && remote_check <= limit) limit = remote_check ? remote_check - 1 : 0;
+        if (limit + 10 < cycles + 15) {
+            return;
+        }
+        uint64_t fit = (limit + 10 - cycles) / 15;
+        if (fit < turns) turns = fit;
+        if (turns == 0) {
+            return;
+        }
+        cpu.a = uint8_t(cpu.a - turns);
+        cpu.last_opcode = 0xC2;
+        cycles += 15 * turns;
+    }
+
     bool remote_active = true;
+    uint64_t remote_check = 0;   // the next cycle the serial port needs a look
 
     uint8_t dsp_port(uint8_t port) {
         using namespace lexicon224x::sbc;

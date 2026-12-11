@@ -47,6 +47,8 @@ void idle(FileSystem* fs);
 Status status();
 // For the stock Reverb page's title: "224X: no Lexicon224X folder", "224X: starting 40%", ...
 void statusText(char* out, size_t n);
+// The engine's share of the processor while it runs, in percent (about every half second).
+unsigned cpuPercent();
 
 // The audio side (the reverb effect's update): true while the 224X runs the send.
 bool active();

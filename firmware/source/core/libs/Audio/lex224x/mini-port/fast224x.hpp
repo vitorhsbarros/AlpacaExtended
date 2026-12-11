@@ -236,6 +236,12 @@ public:
         return 0;
     }
 
+    // A converter clock on its own (compiled code runs the clocks of a range
+    // before its rows: the input path does not depend on the data).
+    void converter_clock(uint8_t action) {
+        clock_input(action);
+    }
+
 private:
     void decode_row(unsigned pc) {
         uint32_t w = wcs[pc];
