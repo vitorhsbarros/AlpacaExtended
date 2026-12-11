@@ -5,6 +5,10 @@
 #include "Platform.h"
 #include "PolySynth/Patch.h"
 #include "PolySynth/config.h"
+#include "engines/SwarmSynthVoice.h"
+#include "engines/Fm6SynthVoice.h"
+#include "engines/Pd8SynthVoice.h"
+#include "engines/ScanSynthVoice.h"
 #include "PolyUtil/misc.h"
 
 #include "mtStructs.h"
@@ -39,7 +43,9 @@ class Synth
                                                 polysynth::InstrumentTypeId::kVASynth,
                                                 polysynth::InstrumentTypeId::kFMSynth,
                                                 polysynth::InstrumentTypeId::kDrumSynth,
-                                                polysynth::InstrumentTypeId::kShapingSynth, polysynth::InstrumentTypeId::kChiptuneSynth };
+                                                polysynth::InstrumentTypeId::kShapingSynth, polysynth::InstrumentTypeId::kChiptuneSynth,
+                                                polysynth::kSwarmSynth, polysynth::kFm6Synth,
+                                                polysynth::kScanSynth, polysynth::kPd8Synth };
     static constexpr auto kInitPatchName = "Init";
 
     Synth();
@@ -108,6 +114,7 @@ class Synth
     FileSystem* filesystem;
 
     void setPatch(int part, std::shared_ptr<polysynth::Patch> patch, std::string name);
+    void installFactoryPresets(int typeId, std::span<const polysynth::EnginePreset> presets);
 
     friend class PolySynth;
 };

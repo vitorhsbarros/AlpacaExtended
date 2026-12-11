@@ -80,6 +80,14 @@ enum enDisplayBitmaps
     kBitmapShaper,
     kBitmapMiniCHIP,
     kBitmapCHIP,
+    kBitmapMiniSWRM, // Snake Leg: SWRM synth engine
+    kBitmapSWRM,
+    kBitmapMiniFM6, // Snake Leg: FM6 synth engine
+    kBitmapFM6,
+    kBitmapMiniSCAN, // Snake Leg: SCAN wavetable engine
+    kBitmapSCAN,
+    kBitmapMiniPD8, // Snake Leg: PD8 phase distortion engine
+    kBitmapPD8,
 
 #endif
 

@@ -153,7 +153,44 @@ std::vector<std::string_view> Synth::getPatchList(int part)
 {
     newFileManager.createPatchesFolder();
 
-    return patchStore->listPatchesByType(*parts[part].instrumentTypeId);
+    auto list = patchStore->listPatchesByType(*parts[part].instrumentTypeId);
+    if (list.empty())
+    {
+        // Snake Leg: write an engine's factory presets the first time its list is opened.
+        const auto type = parts[part].instrumentTypeId;
+        std::span<const polysynth::EnginePreset> presets;
+        if (type == polysynth::kSwarmSynth) presets = polysynth::swarmPresets();
+        else if (type == polysynth::kFm6Synth) presets = polysynth::fm6Presets();
+        else if (type == polysynth::kScanSynth) presets = polysynth::scanPresets();
+        else if (type == polysynth::kPd8Synth) presets = polysynth::pd8Presets();
+        if (!presets.empty())
+        {
+            installFactoryPresets(*type, presets);
+            list = patchStore->listPatchesByType(*type);
+        }
+    }
+    return list;
+}
+
+void Synth::installFactoryPresets(int typeId, std::span<const polysynth::EnginePreset> presets)
+{
+    for (const auto& preset : presets)
+    {
+        std::unique_ptr<polysynth::Patch> patch = patchStore->createPatch(typeId);
+        if (!patch)
+        {
+            return;
+        }
+        patch->startBatchUpdate();
+        for (int i = 0; i < preset.count; ++i)
+        {
+            patch->setParamValue(preset.values[i].paramId,
+                                 preset.values[i].value,
+                                 polysynth::Patch::ParamChangeSource::kPatchAssign);
+        }
+        patch->finishBatchUpdate();
+        patchStore->savePatch(preset.name, *patch);
+    }
 }
 
 bool Synth::loadPatch(int part, const char* name)

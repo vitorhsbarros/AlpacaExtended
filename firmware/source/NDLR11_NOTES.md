@@ -28,6 +28,7 @@ display code, so these files are for `v1.0.0`.
 | `core/source/mtSequencer.*`, `mtMidi.*` | The Tracker clock for the panel, and notes to the four synths |
 | `core/synth/Synth.*` | Voice sharing between the four synths |
 | `core/synth/SynthActivity.h`, `core/synth/MidiAdapter.cpp`, `core/libs/Audio/synth_PolySynth.cpp` | Idle synth parts stop rendering: no held notes and silent for ~1.5 s (test: `tests/synthActivity/run.sh`) |
+| `core/synth/engines/` (SwarmSynthVoice, Fm6SynthVoice, EngineDsp.h), `core/synth/registry.cpp` | SWRM (stacked-saw virtual analog) and FM6 (6-operator FM, 32 algorithms) synth engines. Each writes its 12 factory presets to `Patches` the first time its list is opened. Host check: `tests/synthEngines/run.sh <tracker-ce>` renders every preset to WAV |
 | `core/interface/samplePlayback/`, `core/libs/Audio/play_memory*` | Loop setting for sample playback |
 | `core/interface/sampleRecorder/` | Master Mix as a Sample Recorder source |
 | the other files | Menu entries, the start screen and the settings that connect the above |
