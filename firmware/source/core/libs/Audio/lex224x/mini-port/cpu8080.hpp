@@ -10,6 +10,15 @@
 #pragma once
 #include <cstdint>
 
+// Optional placement of step() and interrupt() (e.g. a fast RAM section).
+#ifndef CPU8080_HOT
+#define CPU8080_HOT
+#endif
+// The same for the small non-template helpers (a section attribute works there).
+#ifndef CPU8080_HELPER
+#define CPU8080_HELPER
+#endif
+
 namespace cpu8080 {
 
 enum : uint8_t { CF = 1, PF = 4, HF = 16, ZF = 64, SF = 128 };
@@ -49,7 +58,7 @@ struct Cpu {
     bool can_interrupt() const { return inte && last_opcode != 0xFB; }
 
     // Take an interrupt: the SBC's 8238 answers INTA with RST 7.
-    template <class Bus> unsigned interrupt(Bus &bus, uint8_t rst_opcode = 0xFF) {
+    template <class Bus> CPU8080_HOT unsigned interrupt(Bus &bus, uint8_t rst_opcode = 0xFF) {
         inte = false;
         halted = false;
         push(bus, pc);
@@ -58,7 +67,7 @@ struct Cpu {
         return 11;
     }
 
-    template <class Bus> unsigned step(Bus &bus) {
+    template <class Bus> CPU8080_HOT unsigned step(Bus &bus) {
         if (halted) {
             return 4;
         }
@@ -235,7 +244,7 @@ struct Cpu {
 
 private:
     uint8_t dummy = 0;
-    uint8_t &reg(unsigned r) {
+    CPU8080_HELPER uint8_t &reg(unsigned r) {
         switch (r) {
             case 0: return b;
             case 1: return c;
@@ -247,21 +256,21 @@ private:
             default: return dummy;
         }
     }
-    template <class Bus> uint16_t imm16(Bus &bus) {
+    template <class Bus> CPU8080_HOT uint16_t imm16(Bus &bus) {
         uint8_t lo = bus.read(pc++);
         uint8_t hi = bus.read(pc++);
         return uint16_t(hi << 8 | lo);
     }
-    template <class Bus> void push(Bus &bus, uint16_t v) {
+    template <class Bus> CPU8080_HOT void push(Bus &bus, uint16_t v) {
         bus.write(--sp, uint8_t(v >> 8));
         bus.write(--sp, uint8_t(v));
     }
-    template <class Bus> uint16_t pop(Bus &bus) {
+    template <class Bus> CPU8080_HOT uint16_t pop(Bus &bus) {
         uint8_t lo = bus.read(sp++);
         uint8_t hi = bus.read(sp++);
         return uint16_t(hi << 8 | lo);
     }
-    bool condition(unsigned cc) const {
+    CPU8080_HELPER bool condition(unsigned cc) const {
         switch (cc) {
             case 0: return !(f & ZF);
             case 1: return f & ZF;
@@ -290,7 +299,7 @@ private:
         f = fl;
         if (store) a = uint8_t(res);
     }
-    void alu(unsigned kind, uint8_t t) {
+    CPU8080_HELPER void alu(unsigned kind, uint8_t t) {
         unsigned cy = f & CF;
         uint8_t x = a;
         switch (kind) {
@@ -307,17 +316,17 @@ private:
             default: sub(x, t, 0, false); break;
         }
     }
-    uint8_t inr(uint8_t v) {
+    CPU8080_HELPER uint8_t inr(uint8_t v) {
         uint8_t r = uint8_t(v + 1);
         f = uint8_t((f & CF) | 0x02 | parity.szp[r] | ((r & 0x0F) == 0 ? HF : 0));
         return r;
     }
-    uint8_t dcr(uint8_t v) {
+    CPU8080_HELPER uint8_t dcr(uint8_t v) {
         uint8_t r = uint8_t(v - 1);
         f = uint8_t((f & CF) | 0x02 | parity.szp[r] | ((r & 0x0F) != 0x0F ? HF : 0));
         return r;
     }
-    void dad(uint16_t v) {
+    CPU8080_HELPER void dad(uint16_t v) {
         unsigned r = unsigned(hl()) + v;
         set_hl(r);
         f = uint8_t((f & ~CF) | (r >> 16));

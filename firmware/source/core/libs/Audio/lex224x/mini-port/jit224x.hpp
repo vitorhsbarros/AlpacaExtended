@@ -114,7 +114,7 @@ public:
     }
 
     // Refresh one row's table entry (its coefficient or offset changed).
-    void update_row(unsigned i) {
+    FAST224X_HOT void update_row(unsigned i) {
         uint32_t w = machine->wcs[i];
         // Registers and XFER/ZERO are in the code: a change there means
         // compiling the pass again (before the next rows run).
@@ -131,7 +131,7 @@ public:
     }
 
     // Run rows [a, b) of the compiled pass on the machine's state.
-    void run(unsigned a, unsigned b) {
+    FAST224X_HOT FAST224X_SMALL void run(unsigned a, unsigned b) {
         if (a >= b) {
             return;
         }
@@ -217,7 +217,7 @@ private:
         return r.kind == K_SPECIAL || r.kind == K_XREG || r.kind == K_ADC;
     }
 
-    void run_range(unsigned a, unsigned b) {
+    FAST224X_HOT void run_range(unsigned a, unsigned b) {
         load_state();
         uint16_t saved[2] = {0, 0};
         bool patched = b < length;

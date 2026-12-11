@@ -48,7 +48,7 @@ public:
     // ---- Audio ----------------------------------------------------------------
     // The input for the next pass, 1.0 = 5 V at the converter (the onset of
     // ADC clipping), and the gain ranger's choice, as ../analog/analog.hpp.
-    void set_input(float left, float right) {
+    FAST224X_HOT void set_input(float left, float right) {
         set_channel(0, left);
         set_channel(1, right);
     }
@@ -62,7 +62,7 @@ public:
     }
 
     // The four DAC outputs (A-D) as last converted, 1.0 = full scale.
-    float output(unsigned channel) const {
+    FAST224X_HOT float output(unsigned channel) const {
         return outputs[channel & 3];
     }
 
@@ -70,7 +70,7 @@ public:
     // One DSP pass's time: the CPU, then the pass (if the DSP runs).
     // Returns the passes run (normally 1: an audio sample was made). While
     // the DSP is halted the CPU runs for 100 rows' time, or until it starts it.
-    unsigned run_period() {
+    FAST224X_HOT unsigned run_period() {
         if (!running()) {
             started = false;
             cpu_until(5 * cycles + 300, true);
@@ -143,7 +143,7 @@ public:
     uint64_t unknown_diagnostic_reads = 0;
 
     // ---- The 8080's bus ------------------------------------------------------------
-    uint8_t read(uint16_t address) {
+    FAST224X_HOT uint8_t read(uint16_t address) {
         if (address >= 0x4000 && address < 0x4200) {
             return peek(address);
         }
@@ -153,7 +153,7 @@ public:
         return mem[address];
     }
 
-    void write(uint16_t address, uint8_t value) {
+    FAST224X_HOT FAST224X_SMALL void write(uint16_t address, uint8_t value) {
         if (address >= 0x4000 && address < 0x4200) {
             unsigned row = lexicon224x::sbc::wcs_row(address), lane = lexicon224x::sbc::wcs_lane(address);
             catch_up_now(8);
@@ -193,7 +193,7 @@ public:
     void out(uint8_t port, uint8_t value) { out_(port, value); }
 #endif
 
-    uint8_t in_(uint8_t port) {
+    FAST224X_HOT FAST224X_SMALL uint8_t in_(uint8_t port) {
         using namespace lexicon224x::sbc;
         if (is_sbc_port(port)) {
             // Read as at the end of the IN's T3 (its 10th state).
@@ -219,7 +219,7 @@ public:
         return v;
     }
 
-    void out_(uint8_t port, uint8_t value) {
+    FAST224X_HOT FAST224X_SMALL void out_(uint8_t port, uint8_t value) {
         using namespace lexicon224x::sbc;
         if (is_sbc_port(port)) {
             uint64_t at = cycles + 10;   // written as at the end of the OUT's T3
@@ -272,7 +272,7 @@ private:
         }
     }
 
-    void start_pass(uint64_t at) {
+    FAST224X_HOT void start_pass(uint64_t at) {
         if (dirty) {
             recompile();
         }
@@ -282,7 +282,7 @@ private:
     }
 
     // Run the pass's rows up to row `target` (or the CPU's time).
-    void catch_up(unsigned target) {
+    FAST224X_HOT void catch_up(unsigned target) {
         if (halt || target <= rows_done) {
             return;
         }
@@ -302,7 +302,7 @@ private:
 
     // `state`: how far into the current instruction the bus access falls
     // (an IN's byte is read in its 9th state, an OUT's strobe in its 8th).
-    void catch_up_now(unsigned state) {
+    FAST224X_HOT FAST224X_SMALL void catch_up_now(unsigned state) {
         uint64_t t = 5 * (cycles + state);
         if (!halt && t > pass_start) {
             uint64_t rows = (t - pass_start) / 3;
@@ -316,7 +316,7 @@ private:
     uint8_t headroom[2] = {0x1f, 0x1f};
     float outputs[4] = {};
 
-    void cpu_until(uint64_t end, bool stop_on_start) {
+    FAST224X_HOT void cpu_until(uint64_t end, bool stop_on_start) {
 #ifdef FAST224X_CYCLES
         const uint32_t jit_before = profile().jit;
         FAST224X_START(t_cpu);
@@ -324,7 +324,7 @@ private:
         FAST224X_ADD(cpu, t_cpu);
         profile().cpu -= profile().jit - jit_before;
     }
-    void cpu_until_(uint64_t end, bool stop_on_start) {
+    FAST224X_HOT void cpu_until_(uint64_t end, bool stop_on_start) {
 #endif
         while (5 * cycles < end && !(stop_on_start && started)) {
             // The serial port changes only at its own events and when the
@@ -334,7 +334,7 @@ private:
                 remote.advance(cycles);
                 if (remote.interrupt_pending()) {
                     if (cpu.can_interrupt()) {
-                        cycles += cpu.interrupt(*this);
+                        cycles += cpu_interrupt();
                         continue;
                     }
                     remote_check = 0;
@@ -346,7 +346,7 @@ private:
             if (mem[cpu.pc] == 0x3D && cpu.pc < 0x4000) {
                 skip_delay_loop(end);
             }
-            cycles += cpu.step(*this);
+            cycles += cpu_step();
         }
     }
 
@@ -354,7 +354,17 @@ private:
     // its turns at once, short of the last (whose DCR sets the flags) and of
     // any instruction boundary where the loop above would stop or look at
     // the serial port.
-    void skip_delay_loop(uint64_t end) {
+    // The 8080 as plain members (a section attribute does not reach a
+    // template's instances: with CPU8080_HOT = always_inline the
+    // instruction set lands here, in FAST224X_HOT's section).
+    FAST224X_HOT FAST224X_SMALL unsigned cpu_step() {
+        return cpu.step(*this);
+    }
+    FAST224X_HOT FAST224X_SMALL unsigned cpu_interrupt() {
+        return cpu.interrupt(*this);
+    }
+
+    FAST224X_HOT void skip_delay_loop(uint64_t end) {
         uint16_t pc = cpu.pc;
         if (mem[uint16_t(pc + 1)] != 0xC2 || mem[uint16_t(pc + 2)] != uint8_t(pc) ||
             mem[uint16_t(pc + 3)] != uint8_t(pc >> 8) || cpu.a < 2) {
@@ -381,7 +391,7 @@ private:
     bool remote_active = true;
     uint64_t remote_check = 0;   // the next cycle the serial port needs a look
 
-    uint8_t dsp_port(uint8_t port) {
+    FAST224X_HOT FAST224X_SMALL uint8_t dsp_port(uint8_t port) {
         using namespace lexicon224x::sbc;
         switch (port) {
             case OffsetLow:
@@ -432,7 +442,7 @@ private:
     }
 
     // Single precision only (the Mini's FPU has no doubles).
-    void set_channel(unsigned c, float x) {
+    FAST224X_HOT void set_channel(unsigned c, float x) {
         float volts = 5.0f * x;
         float a = volts < 0 ? -volts : volts;
         unsigned iga = 0;
@@ -458,7 +468,7 @@ private:
         headroom[c] = uint8_t(headroom[c] & ~asserted & 0x1f);
     }
 
-    void convert_outputs() {
+    FAST224X_HOT FAST224X_SMALL void convert_outputs() {
         for (unsigned c = 0; c < 4; c++) {
             if (dsp.dac_written >> c & 1) {
                 int mantissa = int(dsp.dac[c].code ^ 0x800);

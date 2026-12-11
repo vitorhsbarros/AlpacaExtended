@@ -25,6 +25,15 @@
 #include <cstdint>
 #include <cstring>
 
+// Optional placement of the per-pass code (on the Mini: ITCM, see
+// reverb224x.cpp), e.g. __attribute__((section(...))).
+#ifndef FAST224X_HOT
+#define FAST224X_HOT
+#endif
+#ifndef FAST224X_SMALL
+#define FAST224X_SMALL
+#endif
+
 namespace fast224x {
 
 // Optional time profile: define FAST224X_CYCLES() as a cycle counter read
@@ -174,7 +183,7 @@ public:
 
     // A pass in pieces (the host runs rows up to the CPU's time when the CPU
     // looks): begin_pass(), run_rows() over consecutive ranges, end_pass().
-    void begin_pass() {
+    FAST224X_HOT void begin_pass() {
         dac_written = 0;
         if (!first_pass && has_reset) {
             cpc++;
@@ -440,7 +449,7 @@ private:
     }
 
     // move_input and the gain counter, on the rows that can change them.
-    void clock_input(uint8_t action) {
+    FAST224X_HOT void clock_input(uint8_t action) {
         bool shifting = (input_gain >> 2) & 1;
         if (action == IN_SHIFT) {
             if (shifting) {
@@ -464,7 +473,7 @@ private:
 
 public:
     // The DAC: a word normalized by up to three left shifts (shifting in ones).
-    void to_dac(uint16_t word, uint8_t channels) {
+    FAST224X_HOT void to_dac(uint16_t word, uint8_t channels) {
         uint16_t v = word;
         uint8_t g = 12;
         while (g < 15 && ((v >> 15) & 1) == ((v >> 14) & 1)) {

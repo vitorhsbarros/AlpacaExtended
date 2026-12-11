@@ -156,7 +156,7 @@ public:
     float output_gain = 1.0f;
 
     // 44.1 kHz stereo in (the send), the wet return out. Running only.
-    void process(const int16_t *in_l, const int16_t *in_r, int16_t *out_l, int16_t *out_r, unsigned frames) {
+    FAST224X_HOT FAST224X_SMALL void process(const int16_t *in_l, const int16_t *in_r, int16_t *out_l, int16_t *out_r, unsigned frames) {
         const float in_scale = input_gain / 32768.0f;
         const float out_scale = output_gain * 32767.0f;
         for (unsigned f = 0; f < frames; f++) {

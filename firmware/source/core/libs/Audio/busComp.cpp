@@ -7,6 +7,10 @@
 #if defined(__has_include)
 #if __has_include("config.h")
 #include "config.h"
+// Per-block loops: run from flash (cached), leaving ITCM to the 224X's per-pass code.
+#ifndef AUDIO_CORE_FLASH
+#define AUDIO_CORE_FLASH
+#endif
 #endif
 #endif
 #ifndef AUDIO_CORE_RAM
@@ -211,7 +215,7 @@ void BusCompEngine::applySettings()
 }
 
 // One channel through the Color stage (at 1x or 2x, called in time order).
-AUDIO_CORE_RAM float BusCompEngine::colorSample(int c, float u)
+AUDIO_CORE_FLASH float BusCompEngine::colorSample(int c, float u)
 {
     // Second harmonic, DC removed, then a rational soft clip whose knee comes closer with more
     // Color. Small signals keep unity gain.
@@ -233,7 +237,7 @@ AUDIO_CORE_RAM float BusCompEngine::colorSample(int c, float u)
     return u + colorNow * (s * colorInvDrv - u);
 }
 
-AUDIO_CORE_RAM void BusCompEngine::process(float* left, float* right, const float* keyL,
+AUDIO_CORE_FLASH void BusCompEngine::process(float* left, float* right, const float* keyL,
                                            const float* keyR, int n)
 {
     uint32_t v = version;

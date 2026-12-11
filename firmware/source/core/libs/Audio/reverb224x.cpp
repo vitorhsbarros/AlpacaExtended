@@ -17,6 +17,18 @@ static inline uint32_t cycleCount()
 {
     return *(volatile uint32_t*)0xE0001004u;
 }
+// The code that runs every pass (the 8080, the bus, the converter work):
+// ITCM. From the QSPI flash it ran about 5x slower than the compiled DSP.
+// (One section per function: inline header functions are COMDAT, and GCC
+// will not mix them with plain ones in a section.)
+#define R224X_STR2(x) #x
+#define R224X_STR(x) R224X_STR2(x)
+#define FAST224X_HOT __attribute__((section(".audio_ram_functions.224x." R224X_STR(__COUNTER__))))
+// The 8080's step() and interrupt() are inlined into Host::cpu_step()/cpu_interrupt(),
+// size-optimised there (2 KB instead of 8 KB of ITCM).
+#define CPU8080_HOT __attribute__((always_inline))
+#define CPU8080_HELPER FAST224X_HOT
+#define FAST224X_SMALL __attribute__((optimize("Os")))
 // The engine adds up its time by part (shown on the 224X page).
 #define FAST224X_CYCLES() cycleCount()
 #include "lex224x/mini-port/engine224x.hpp"
@@ -33,7 +45,7 @@ __NOINIT(EXTERNAL_RAM) uint16_t s_delayMemory[65536];
 
 // The DSP program compiled to Thumb-2: ITCM (executable, no cache). A
 // program too long for it runs on the interpreter instead (slower).
-constexpr size_t kCodeBytes = 6656;
+constexpr size_t kCodeBytes = 5760;   // factory programs need <= 5.1 KB (104-105 rows)
 __NOINIT(SRAM_ITC) uint16_t s_code[kCodeBytes / 2];
 
 // The machine (~6 KB, its DSP tables read every row): OCRAM, cached (DTCM is nearly full).
