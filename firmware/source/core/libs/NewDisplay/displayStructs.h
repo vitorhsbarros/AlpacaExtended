@@ -82,6 +82,8 @@ enum enDisplayBitmaps
     kBitmapCHIP,
     kBitmapMiniSWRM, // Snake Leg: SWRM synth engine
     kBitmapSWRM,
+    kBitmapMiniFM6, // Snake Leg: FM6 synth engine
+    kBitmapFM6,
 
 #endif
 

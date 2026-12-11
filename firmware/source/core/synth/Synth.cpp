@@ -154,20 +154,25 @@ std::vector<std::string_view> Synth::getPatchList(int part)
     newFileManager.createPatchesFolder();
 
     auto list = patchStore->listPatchesByType(*parts[part].instrumentTypeId);
-    if (list.empty() && parts[part].instrumentTypeId == polysynth::kSwarmSynth)
+    if (list.empty())
     {
-        // Snake Leg: write the SWRM factory presets the first time the list is opened.
-        installSwarmPresets();
-        list = patchStore->listPatchesByType(*parts[part].instrumentTypeId);
+        // Snake Leg: write an engine's factory presets the first time its list is opened.
+        const auto type = parts[part].instrumentTypeId;
+        if (type == polysynth::kSwarmSynth || type == polysynth::kFm6Synth)
+        {
+            installFactoryPresets(*type, type == polysynth::kSwarmSynth ? polysynth::swarmPresets()
+                                                                         : polysynth::fm6Presets());
+            list = patchStore->listPatchesByType(*type);
+        }
     }
     return list;
 }
 
-void Synth::installSwarmPresets()
+void Synth::installFactoryPresets(int typeId, std::span<const polysynth::EnginePreset> presets)
 {
-    for (const auto& preset : polysynth::swarmPresets())
+    for (const auto& preset : presets)
     {
-        std::unique_ptr<polysynth::Patch> patch = patchStore->createPatch(polysynth::kSwarmSynthTypeId);
+        std::unique_ptr<polysynth::Patch> patch = patchStore->createPatch(typeId);
         if (!patch)
         {
             return;

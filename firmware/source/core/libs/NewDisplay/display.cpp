@@ -77,6 +77,8 @@
 #include "images/chip_mini_nomark_80x28_L2.h"
 #include "images/swrm_med_108x40_L2.h"
 #include "images/swrm_mini_nomark_80x28_L2.h"
+#include "images/fm6_med_108x40_L2.h"
+#include "images/fm6_mini_nomark_80x28_L2.h"
 
 #endif
 
@@ -213,6 +215,8 @@ const strBitmap bitmaps[displayBitmapsCount] = {
     { chip_med_108x40_L2, 127700, 1080, 108, 40, L2, 27 },
     { swrm_mini_nomark_80x28_L2, 128800, 560, 80, 28, L2, 20 },
     { swrm_med_108x40_L2, 129400, 1080, 108, 40, L2, 27 },
+    { fm6_mini_nomark_80x28_L2, 130500, 560, 80, 28, L2, 20 },
+    { fm6_med_108x40_L2, 131100, 1080, 108, 40, L2, 27 },
 
 #endif
 };

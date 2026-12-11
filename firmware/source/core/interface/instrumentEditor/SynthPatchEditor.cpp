@@ -13,13 +13,14 @@
 
 #include "mtAudioEngine.h"
 
+#include <cctype>
 #include <cmath>
 
 const char* const OffOnNames[] = { "Off", "On" };
 static const int synthModelListImages[Synth::kSynthTypes.size()] = {
     enDisplayBitmaps::kBitmapACD,  enDisplayBitmaps::kBitmapFAT,  enDisplayBitmaps::kBitmapVAP,
     enDisplayBitmaps::kBitmapWTFM, enDisplayBitmaps::kBitmapPERC, enDisplayBitmaps::kBitmapDIRT, enDisplayBitmaps::kBitmapCHIP,
-    enDisplayBitmaps::kBitmapSWRM
+    enDisplayBitmaps::kBitmapSWRM, enDisplayBitmaps::kBitmapFM6
 };
 
 static cInstrumentEditor* IE = &instrumentEditor;
@@ -1223,8 +1224,26 @@ void cInstrumentEditor::showSynthPatchSection(bool refreshList)
                 else if (sectionName.find("Oscillator") != std::string::npos)
                 {
                     shortName = "Osc";
-                    number = 0;
+                    // Snake Leg: "Oscillator 1", "Oscillator 2" show their number.
+                    number = std::isdigit(static_cast<unsigned char>(sectionName.back()))
+                               ? sectionName.back() - '0'
+                               : 0;
                     sectionImgList[idx] = kBitmapOsc;
+                }
+                else if (sectionName.find("Operator") != std::string::npos)
+                {
+                    // Snake Leg: FM6 operators ("Operator 1".."Operator 6" -> "Op 1".."Op 6").
+                    shortName = "Op";
+                    number = std::isdigit(static_cast<unsigned char>(sectionName.back()))
+                               ? sectionName.back() - '0'
+                               : 0;
+                    sectionImgList[idx] = kBitmapOsc;
+                }
+                else if (sectionName.find("Algorithm") != std::string::npos)
+                {
+                    shortName = "Algo";
+                    number = 0;
+                    sectionImgList[idx] = kBitmapMod;
                 }
                 else if (sectionName.find("Shaper") != std::string::npos)
                 {

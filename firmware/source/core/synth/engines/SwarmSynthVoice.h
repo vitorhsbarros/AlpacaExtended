@@ -1,6 +1,7 @@
 #pragma once
 #include "PolySynth/sdk/InstrumentType.h"
 #include "PolySynth/config.h"
+#include "EnginePreset.h"
 #include <memory>
 #include <span>
 
@@ -14,17 +15,8 @@ static constexpr InstrumentTypeId kSwarmSynth = static_cast<InstrumentTypeId>(kS
 
 std::unique_ptr<InstrumentType> createSwarmSynth();
 
-struct SwarmPresetValue
-{
-    int paramId;
-    float value;
-};
-struct SwarmPreset
-{
-    const char* name;
-    const SwarmPresetValue* values;
-    int count;
-};
+using SwarmPresetValue = EnginePresetValue;
+using SwarmPreset = EnginePreset;
 // SWRM factory presets (values not listed keep their defaults).
 std::span<const SwarmPreset> swarmPresets();
 } // namespace polysynth

@@ -4,6 +4,7 @@
 #include "PolySynth/sdk/InstrumentTypeRegistry.h"
 #include "engines/ChiptuneSynthVoice.h"
 #include "engines/SwarmSynthVoice.h"
+#include "engines/Fm6SynthVoice.h"
 
 namespace polysynth
 {
@@ -36,6 +37,8 @@ void InstrumentTypeRegistry::registerInstrumentTypes(
                                createChiptuneSynth());
     // Snake Leg: SWRM swarm synth
     registry.addInstrumentType(kSwarmSynthTypeId, createSwarmSynth());
+    // Snake Leg: FM6 6-operator FM synth
+    registry.addInstrumentType(kFm6SynthTypeId, createFm6Synth());
 }
 
 } // namespace polysynth
