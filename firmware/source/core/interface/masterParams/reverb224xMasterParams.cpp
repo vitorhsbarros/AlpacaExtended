@@ -150,14 +150,7 @@ void cMasterParams::rvRefresh()
         if (rvWasBusy)
             snprintf(title, sizeof(title), "Master Reverb 224X 1/%d  loading", pages);
         else
-        {
-            unsigned c8080, dsp, conv;
-            reverb224x::cpuParts(c8080, dsp, conv);
-            const unsigned rest = rvShownLoad > c8080 + dsp + conv ? rvShownLoad - c8080 - dsp - conv : 0;
-            (void)pages;
-            snprintf(title, sizeof(title), "%u%% 8080:%u dsp:%u cv:%u io:%u", (unsigned)rvShownLoad, c8080, dsp,
-                     conv, rest);
-        }
+            snprintf(title, sizeof(title), "Master Reverb 224X 1/%d  CPU %u%%", pages, (unsigned)rvShownLoad);
     }
     else
     {
@@ -190,6 +183,15 @@ void cMasterParams::rvRefresh()
     eqLabelText2[6][0] = 0;
     snprintf(eqLabelText[7], sizeof(eqLabelText[7]), "Back");
     eqLabelText2[7][0] = 0;
+    if (rvPage == 0 && !rvWasBusy)
+    {
+        // Test builds: the reverb's CPU split under More and Back.
+        unsigned c8080, dsp, conv;
+        reverb224x::cpuParts(c8080, dsp, conv);
+        const unsigned rest = rvShownLoad > c8080 + dsp + conv ? rvShownLoad - c8080 - dsp - conv : 0;
+        snprintf(eqLabelText2[6], sizeof(eqLabelText2[6]), "8080 %u dsp %u", c8080, dsp);
+        snprintf(eqLabelText2[7], sizeof(eqLabelText2[7]), "cv %u io %u", conv, rest);
+    }
     masterMoreData.dotIndicator.count = (uint8_t)pages;
     masterMoreData.dotIndicator.current = rvPage;
     for (uint8_t i = 0; i < 8; i++)
