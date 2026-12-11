@@ -11,6 +11,14 @@
 // No exceptions in this build: the 8255/8251 models carry on past a state
 // they do not cover (the v8.1 firmware never makes one).
 #define SBC_FAULT(message) ((void)0)
+// The Cortex-M7 cycle counter (DWT_CYCCNT; TimeControl turns it on) and the core clock.
+extern "C" uint32_t SystemCoreClock;
+static inline uint32_t cycleCount()
+{
+    return *(volatile uint32_t*)0xE0001004u;
+}
+// The engine adds up its time by part (shown on the 224X page).
+#define FAST224X_CYCLES() cycleCount()
 #include "lex224x/mini-port/engine224x.hpp"
 
 namespace reverb224x
@@ -199,15 +207,10 @@ void statusText(char* out, size_t n)
 
 // The engine's share of the processor, measured with the cycle counter over
 // about half a second of blocks (only while it runs; asleep counts as 0).
-// The Cortex-M7 cycle counter (DWT_CYCCNT; TimeControl turns it on) and the core clock.
-extern "C" uint32_t SystemCoreClock;
-static inline uint32_t cycleCount()
-{
-    return *(volatile uint32_t*)0xE0001004u;
-}
-
 static uint32_t s_loadCycles = 0, s_loadFrames = 0;
 static uint8_t s_loadPercent = 0;
+static fast224x::Profile s_profileStart;
+static uint8_t s_partPercent[3] = {0, 0, 0};   // 8080, DSP code, converter/run overhead
 
 static void countLoad(uint32_t cycles, unsigned frames)
 {
@@ -218,6 +221,15 @@ static void countLoad(uint32_t cycles, unsigned frames)
         const float available = (float)s_loadFrames * ((float)SystemCoreClock / 44100.0f);
         const float pct = 100.0f * (float)s_loadCycles / available + 0.5f;
         s_loadPercent = (uint8_t)(pct > 99.0f ? 99.0f : pct);
+        const fast224x::Profile now = fast224x::profile();
+        const uint32_t parts[3] = {now.cpu - s_profileStart.cpu, now.code - s_profileStart.code,
+                                   (now.jit - s_profileStart.jit) - (now.code - s_profileStart.code)};
+        for (unsigned i = 0; i < 3; i++)
+        {
+            const float p = 100.0f * (float)parts[i] / available + 0.5f;
+            s_partPercent[i] = (uint8_t)(p > 99.0f ? 99.0f : p);
+        }
+        s_profileStart = now;
         s_loadCycles = 0;
         s_loadFrames = 0;
     }
@@ -226,6 +238,13 @@ static void countLoad(uint32_t cycles, unsigned frames)
 unsigned cpuPercent()
 {
     return active() ? s_loadPercent : 0;
+}
+
+void cpuParts(unsigned& cpu8080, unsigned& dsp, unsigned& converters)
+{
+    cpu8080 = s_partPercent[0];
+    dsp = s_partPercent[1];
+    converters = s_partPercent[2];
 }
 
 bool active()

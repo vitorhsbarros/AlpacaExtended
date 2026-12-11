@@ -49,6 +49,8 @@ Status status();
 void statusText(char* out, size_t n);
 // The engine's share of the processor while it runs, in percent (about every half second).
 unsigned cpuPercent();
+// Test builds: the parts of it (8080, compiled DSP code, converter work and calls); the rest is I/O and filters.
+void cpuParts(unsigned& cpu8080, unsigned& dsp, unsigned& converters);
 
 // The audio side (the reverb effect's update): true while the 224X runs the send.
 bool active();

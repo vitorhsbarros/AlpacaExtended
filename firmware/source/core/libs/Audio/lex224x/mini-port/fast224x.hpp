@@ -27,6 +27,25 @@
 
 namespace fast224x {
 
+// Optional time profile: define FAST224X_CYCLES() as a cycle counter read
+// (on the Mini, DWT_CYCCNT) to add up where the engine spends its time.
+struct Profile {
+    uint32_t cpu = 0;    // the 8080 (without the DSP rows it catches up)
+    uint32_t jit = 0;    // compiled DSP rows, with their converter work
+    uint32_t code = 0;   // of which inside the compiled code
+};
+inline Profile &profile() {
+    static Profile p;
+    return p;
+}
+#ifdef FAST224X_CYCLES
+#define FAST224X_START(v) const uint32_t v = FAST224X_CYCLES()
+#define FAST224X_ADD(field, v) (::fast224x::profile().field += FAST224X_CYCLES() - (v))
+#else
+#define FAST224X_START(v) ((void)0)
+#define FAST224X_ADD(field, v) ((void)0)
+#endif
+
 constexpr int32_t AccMax = 262143, AccMin = -262144;
 
 inline int32_t clamp_acc(int32_t v) {

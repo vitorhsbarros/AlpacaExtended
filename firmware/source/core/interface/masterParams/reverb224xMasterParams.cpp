@@ -123,7 +123,7 @@ void cMasterParams::rvRefresh()
     v.selected = rvParam;
     rvWasBusy = reverb224x::busy();
 
-    static char title[48];
+    static char title[64];
     if (rvPage == 0)
     {
         v.program = (uint8_t)programIndex();
@@ -150,7 +150,13 @@ void cMasterParams::rvRefresh()
         if (rvWasBusy)
             snprintf(title, sizeof(title), "Master Reverb 224X 1/%d  loading", pages);
         else
-            snprintf(title, sizeof(title), "Master Reverb 224X 1/%d  CPU %u%%", pages, (unsigned)rvShownLoad);
+        {
+            unsigned c8080, dsp, conv;
+            reverb224x::cpuParts(c8080, dsp, conv);
+            const unsigned rest = rvShownLoad > c8080 + dsp + conv ? rvShownLoad - c8080 - dsp - conv : 0;
+            snprintf(title, sizeof(title), "Reverb 224X 1/%d  CPU %u%%: 8080 %u dsp %u cv %u io %u", pages,
+                     (unsigned)rvShownLoad, c8080, dsp, conv, rest);
+        }
     }
     else
     {

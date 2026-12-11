@@ -138,6 +138,7 @@ public:
         if (stale) {
             compile();
         }
+        FAST224X_START(t_run);
         // The converter/XREG rows in [a, b), in order; split after a
         // callback row that has converter work (the interpreter does it).
         unsigned k = 0;
@@ -183,6 +184,7 @@ public:
             }
             a = end;
         }
+        FAST224X_ADD(jit, t_run);
     }
 
     size_t code_bytes() const {
@@ -228,7 +230,9 @@ private:
         }
         using Entry = void (*)(Jit *, uint32_t);
         Entry entry = reinterpret_cast<Entry>(reinterpret_cast<uintptr_t>(buffer + entry_offset) | 1);
+        FAST224X_START(t_code);
         entry(this, uint32_t(reinterpret_cast<uintptr_t>(buffer + row_offset[a])) | 1);
+        FAST224X_ADD(code, t_code);
         if (patched) {
             uint16_t *at = buffer + row_offset[b];
             at[0] = saved[0];

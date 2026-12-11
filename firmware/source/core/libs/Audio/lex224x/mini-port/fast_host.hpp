@@ -317,6 +317,15 @@ private:
     float outputs[4] = {};
 
     void cpu_until(uint64_t end, bool stop_on_start) {
+#ifdef FAST224X_CYCLES
+        const uint32_t jit_before = profile().jit;
+        FAST224X_START(t_cpu);
+        cpu_until_(end, stop_on_start);
+        FAST224X_ADD(cpu, t_cpu);
+        profile().cpu -= profile().jit - jit_before;
+    }
+    void cpu_until_(uint64_t end, bool stop_on_start) {
+#endif
         while (5 * cycles < end && !(stop_on_start && started)) {
             // The serial port changes only at its own events and when the
             // CPU touches it: look again at the next of those (every
