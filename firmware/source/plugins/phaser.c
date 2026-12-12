@@ -1,6 +1,6 @@
 // PTFX_NAME: Phaser
 // PTFX_AUTHOR: Snake Leg
-// PTFX_FLAGS: EFFECT, STEREO
+// PTFX_FLAGS: EFFECT, STEREO, MAKES_STEREO
 // PTFX_SCRATCH: 0
 
 // 2 to 12 stage phaser with an LFO (sine, triangle or random), free rate or

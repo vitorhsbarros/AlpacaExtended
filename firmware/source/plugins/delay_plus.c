@@ -1,6 +1,6 @@
 // PTFX_NAME: Delay+
 // PTFX_AUTHOR: Snake Leg
-// PTFX_FLAGS: EFFECT, STEREO
+// PTFX_FLAGS: EFFECT, STEREO, MAKES_STEREO
 // PTFX_SCRATCH: 529216
 
 // Stereo delay with Mix, Low cut / High cut in the repeats, tempo sync,

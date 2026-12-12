@@ -1,6 +1,6 @@
 // PTFX_NAME: Pitch Shift
 // PTFX_AUTHOR: Snake Leg
-// PTFX_FLAGS: EFFECT, STEREO
+// PTFX_FLAGS: EFFECT, STEREO, MAKES_STEREO
 // PTFX_SCRATCH: 65536
 
 // Pitch shift up to two octaves either way, plus an optional second voice at a

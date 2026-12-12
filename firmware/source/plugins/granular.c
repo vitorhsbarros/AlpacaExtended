@@ -1,6 +1,6 @@
 // PTFX_NAME: Granular Cloud
 // PTFX_AUTHOR: Snake Leg
-// PTFX_FLAGS: EFFECT, STEREO
+// PTFX_FLAGS: EFFECT, STEREO, MAKES_STEREO
 // PTFX_SCRATCH: 0
 
 // Turns the selection into a cloud of short grains: size, density, pitch

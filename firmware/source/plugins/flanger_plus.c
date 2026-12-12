@@ -1,6 +1,6 @@
 // PTFX_NAME: Flanger+
 // PTFX_AUTHOR: Snake Leg
-// PTFX_FLAGS: EFFECT, STEREO
+// PTFX_FLAGS: EFFECT, STEREO, MAKES_STEREO
 // PTFX_SCRATCH: 16384
 
 // Flanger with an LFO (sine, triangle or random), free rate or tempo sync,

@@ -1,6 +1,6 @@
 // PTFX_NAME: Reverse Swell
 // PTFX_AUTHOR: Snake Leg
-// PTFX_FLAGS: EFFECT, STEREO
+// PTFX_FLAGS: EFFECT, STEREO, MAKES_STEREO
 // PTFX_SCRATCH: 409600
 
 // Reverse reverb: the reverb tail of every hit is played backwards, so it

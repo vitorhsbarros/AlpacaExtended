@@ -1,6 +1,6 @@
 // PTFX_NAME: Chorus+
 // PTFX_AUTHOR: Snake Leg
-// PTFX_FLAGS: EFFECT, STEREO
+// PTFX_FLAGS: EFFECT, STEREO, MAKES_STEREO
 // PTFX_SCRATCH: 32768
 
 // Modulated chorus: 1-4 voices swept by an LFO (sine, triangle or random),
