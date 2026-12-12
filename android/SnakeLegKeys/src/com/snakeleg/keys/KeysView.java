@@ -39,12 +39,14 @@ public class KeysView extends View implements MidiOut.Listener {
     static final int[] KEYS_WHITE = {8, 11, 15, 22, 15};
     static final String[] CURVES = {"Soft", "Linear", "Hard"};
     static final String[] NAME_MODES = {"Off", "C only", "All"};
-    static final int[] MOD_CCS = {1, 7, 10, 71, 74};
+    static final int[] MOD_CCS = {1, 110, 111, 112, 113, 114, 115};
+    // Tracker CE: CC 1 = cutoff on sample instruments, CC 110-115 = synth macros 1-6 (selected instrument)
+    static final String[] MOD_NAMES = {"CC1 Cutoff", "Macro 1", "Macro 2", "Macro 3", "Macro 4", "Macro 5", "Macro 6"};
     static final String[] STRIPS = {"Off", "Bend", "Mod", "Bend+Mod"};
 
     // settings (saved)
     int baseOct = 3, channel = 0, velFixed = 100, velMode = 0, curve = 1, keysMode = 2, names = 1,
-            modCc = 0, strips = 3, scaleRoot = 0, scaleMode = 0;
+            modCc = 0, strips = 3, scaleRoot = 0, scaleMode = 0, scale2Root = 9, scale2Mode = 0, scaleEdit = 0;
     boolean hold = false;
 
     // state
@@ -105,6 +107,9 @@ public class KeysView extends View implements MidiOut.Listener {
         strips = prefs.getInt("strips", 3);
         scaleRoot = prefs.getInt("scaleRoot", 0);
         scaleMode = prefs.getInt("scaleMode", 0);
+        scale2Root = prefs.getInt("scale2Root", 9);
+        scale2Mode = prefs.getInt("scale2Mode", 0);
+        if (modCc >= MOD_CCS.length) modCc = 0;
     }
 
     void save() {
@@ -112,7 +117,8 @@ public class KeysView extends View implements MidiOut.Listener {
                 .putInt("baseOct", baseOct).putInt("channel", channel).putInt("velFixed", velFixed)
                 .putInt("velMode", velMode).putInt("curve", curve).putInt("keysMode", keysMode)
                 .putInt("names", names).putInt("modCc", modCc).putInt("strips", strips)
-                .putInt("scaleRoot", scaleRoot).putInt("scaleMode", scaleMode);
+                .putInt("scaleRoot", scaleRoot).putInt("scaleMode", scaleMode)
+                .putInt("scale2Root", scale2Root).putInt("scale2Mode", scale2Mode);
         if (midi.wanted() == null) e.remove("output"); else e.putString("output", midi.wanted());
         e.apply();
     }
@@ -171,10 +177,11 @@ public class KeysView extends View implements MidiOut.Listener {
 
     boolean sounding(int n) { return n >= 0 && n < 128 && (refCount[n] > 0 || latched[n]); }
 
-    boolean inScale(int pc) {
-        if (scaleMode == 0) return true;
-        int d = ((pc - scaleRoot) % 12 + 12) % 12;
-        for (int s : MODES[scaleMode]) if (s == d) return true;
+    boolean inScale(int pc) { return scaleMode == 0 || inMode(pc, scaleRoot, scaleMode); }
+    boolean inScale2(int pc) { return scale2Mode != 0 && inMode(pc, scale2Root, scale2Mode); }
+    static boolean inMode(int pc, int root, int mode) {
+        int d = ((pc - root) % 12 + 12) % 12;
+        for (int s : MODES[mode]) if (s == d) return true;
         return false;
     }
 
@@ -365,8 +372,16 @@ public class KeysView extends View implements MidiOut.Listener {
             popup = POP_NONE; save(); return;
         }
         if (popup == POP_SCALE) {
-            if (col == 5 && item >= 0 && item < 12) { scaleRoot = item; if (scaleMode == 0) scaleMode = 2; save(); return; }
-            if (col == 6 && item >= 0 && item < MODE_NAMES.length) { scaleMode = item; popup = POP_NONE; save(); return; }
+            if (col == 4 && item >= 0 && item < 2) { scaleEdit = item; return; }
+            if (col == 5 && item >= 0 && item < 12) {
+                if (scaleEdit == 0) { scaleRoot = item; if (scaleMode == 0) scaleMode = 2; }
+                else { scale2Root = item; if (scale2Mode == 0) scale2Mode = 2; }
+                save(); return;
+            }
+            if (col == 6 && item >= 0 && item < MODE_NAMES.length) {
+                if (scaleEdit == 0) scaleMode = item; else scale2Mode = item;
+                popup = POP_NONE; save(); return;
+            }
         }
         popup = POP_NONE;   // tap outside closes
     }
@@ -477,7 +492,8 @@ public class KeysView extends View implements MidiOut.Listener {
                 + "   Ch " + (channel + 1) + "   " + noteName(lowNote()) + "-" + noteName(highNote());
         titleBar(c, "Snake Leg Keys", status, conn != null ? ACT : RED);
         String velStr = velMode == 1 ? "Touch" : String.valueOf(velFixed);
-        String scaleStr = scaleMode == 0 ? "Off" : NAMES[scaleRoot] + " " + MODE_SHORT[scaleMode];
+        String s1 = scaleMode == 0 ? "Off" : NAMES[scaleRoot] + " " + MODE_SHORT[scaleMode];
+        String scaleStr = scale2Mode == 0 ? s1 : s1 + "/" + NAMES[scale2Root] + " " + MODE_SHORT[scale2Mode];
         int sel = popup == POP_VEL ? 2 : popup == POP_CHAN ? 3 : popup == POP_SCALE ? 5 : -1;
         buttons(c, new String[][]{
                 {"Oct -", baseOct > -1 ? "C" + (baseOct - 1) : ""},
@@ -518,6 +534,7 @@ public class KeysView extends View implements MidiOut.Listener {
             fill(c, kx + 1.5f * u, rw.y0, kx + kw - 1.5f * u, rw.y1, on ? RED : (inScale(pc) ? ACT : OUTSCALE), rx);
             if (sc && pc == scaleRoot && !on)
                 stroke(c, kx + kw / 2 - 7 * u, rw.y1 - 46 * u, kx + kw / 2 + 7 * u, rw.y1 - 32 * u, RED, 2 * u, 0);
+            if (!on) scale2Mark(c, pc, kx + kw / 2, rw.y1 - 66 * u, inScale(pc) ? G57 : ACT);
             if (names == 2 || (names == 1 && pc == 0))
                 text(c, NAMES[pc] + o, kx + kw / 2, rw.y1 - 16 * u, kw < 50 * u ? 11 : 13, on ? WHITE : 0xFF111111, Paint.Align.CENTER, true);
         }
@@ -531,6 +548,18 @@ public class KeysView extends View implements MidiOut.Listener {
             stroke(c, bx, rw.y0, bx + bwid, rw.y0 + bh, ins ? G57 : INACT, 1.5f * u, 2 * u);
             if (sc && bpc == scaleRoot && !on)
                 stroke(c, bx + bwid / 2 - 6 * u, rw.y0 + bh - 30 * u, bx + bwid / 2 + 6 * u, rw.y0 + bh - 18 * u, RED, 2 * u, 0);
+            if (!on) scale2Mark(c, bpc, bx + bwid / 2, rw.y0 + bh - 50 * u, ACT);
+        }
+    }
+
+    /** Scale 2: a dot on its notes, a red ring on its root. */
+    void scale2Mark(Canvas c, int pc, float cx, float cy, int col) {
+        if (!inScale2(pc)) return;
+        p.setStyle(Paint.Style.FILL); p.setColor(col);
+        c.drawCircle(cx, cy, 5 * u, p);
+        if (pc == scale2Root) {
+            p.setStyle(Paint.Style.STROKE); p.setColor(RED); p.setStrokeWidth(2 * u);
+            c.drawCircle(cx, cy, 9 * u, p);
         }
     }
 
@@ -559,8 +588,9 @@ public class KeysView extends View implements MidiOut.Listener {
             for (int i = 0; i < 16; i++) it[i] = "Ch " + (i + 1);
             listColumn(c, 3, it, channel, y0, ih, 14);
         } else if (popup == POP_SCALE) {
-            listColumn(c, 5, NAMES, scaleRoot, y0, ih, 14);
-            listColumn(c, 6, MODE_NAMES, scaleMode, y0, ih, 14);
+            listColumn(c, 4, new String[]{"Scale 1", scale2Mode == 0 ? "Scale 2 Off" : "Scale 2"}, scaleEdit, y0, ih, 14);
+            listColumn(c, 5, NAMES, scaleEdit == 0 ? scaleRoot : scale2Root, y0, ih, 14);
+            listColumn(c, 6, MODE_NAMES, scaleEdit == 0 ? scaleMode : scale2Mode, y0, ih, 14);
         }
     }
 
@@ -582,8 +612,7 @@ public class KeysView extends View implements MidiOut.Listener {
         titleBar(c, "Setup", conn != null ? midi.connectedType() + "  " + conn + "  connected" : "No MIDI device", conn != null ? ACT : RED);
         List<String> outs = outputItems();
         int oSel = outputSel(outs);
-        List<String> ccs = new ArrayList<>();
-        for (int cc : MOD_CCS) ccs.add("CC " + cc);
+        List<String> ccs = asList(MOD_NAMES);
         buttons(c, new String[][]{
                 {"Output", oSel == 0 && conn != null ? conn : outs.get(oSel)},
                 {"Keys", KEYS_NAMES[keysMode]}, {"Vel Mode", velMode == 1 ? "Touch Y" : "Fixed"},
@@ -599,6 +628,6 @@ public class KeysView extends View implements MidiOut.Listener {
         float ly = H - 100 * u;
         fill(c, 0, ly, W, ly + Math.max(1, u), G22, 0);
         text(c, "Plug the Tracker into the phone with a USB OTG adapter. It shows up here on its own.", 12 * u, ly + 26 * u, 14, DIM, Paint.Align.LEFT, false);
-        text(c, "Touch Y: higher on a key plays softer. Settings are saved on the phone. Snake Leg Keys 1.0", 12 * u, ly + 54 * u, 14, G57, Paint.Align.LEFT, false);
+        text(c, "Tracker: Config > MIDI > CC In = USB. Mod changes the selected instrument. Snake Leg Keys 1.1", 12 * u, ly + 54 * u, 14, G57, Paint.Align.LEFT, false);
     }
 }

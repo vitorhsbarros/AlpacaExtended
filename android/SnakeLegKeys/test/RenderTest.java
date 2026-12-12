@@ -71,6 +71,16 @@ public class RenderTest {
         shot(v, "3-scale-popup");
         tap(v, 6.5f * W / 8, v.popTop() + 6 * v.u + 3.5f * v.itemH());
         assertEquals(3, v.scaleMode);
+        // second scale: A minor pentatonic
+        tap(v, 5.5f * W / 8, px(60));
+        tap(v, 4.5f * W / 8, v.popTop() + 6 * v.u + 1.5f * v.itemH());
+        assertEquals(1, v.scaleEdit);
+        tap(v, 5.5f * W / 8, v.popTop() + 6 * v.u + 9.5f * v.itemH());
+        assertEquals(9, v.scale2Root); assertEquals(2, v.scale2Mode);
+        shot(v, "7-scale2-popup");
+        tap(v, 6.5f * W / 8, v.popTop() + 6 * v.u + 8.5f * v.itemH());
+        assertEquals(8, v.scale2Mode); assertEquals(KeysView.POP_NONE, v.popup);
+        assertTrue(v.inScale2(0)); assertFalse(v.inScale2(1)); assertFalse(v.inScale2(11));
         // hold: tap Hold, play a key, release -> still sounding
         tap(v, 4.5f * W / 8, px(60));
         assertTrue(v.hold);
