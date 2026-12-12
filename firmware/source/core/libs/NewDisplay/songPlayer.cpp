@@ -194,11 +194,16 @@ void cSongPlayer::update()
     }
 
     API_COLOR(colors[0]);
-    API_CMD_TEXT(560, posY + 30, font->handle, textStyle | OPT_CENTERY | OPT_CENTERX, "Pattern");
+    API_COLOR((controlData != nullptr && (controlData->isRepeatActive || controlData->isFxActive))
+                ? colors[2]
+                : colors[0]);
+    API_CMD_TEXT(545, posY + 30, font->handle, textStyle | OPT_CENTERY | OPT_CENTERX, "Pattern");
     if (controlData != nullptr && controlData->repeatCounts != nullptr)
     {
         API_COLOR(controlData->isRepeatActive ? colors[0] : colors[2]);
-        API_CMD_TEXT(655, posY + 30, font->handle, textStyle | OPT_CENTERY | OPT_CENTERX, "Repeat");
+        API_CMD_TEXT(632, posY + 30, font->handle, textStyle | OPT_CENTERY | OPT_CENTERX, "Rpt");
+        API_COLOR(controlData->isFxActive ? colors[0] : colors[2]);
+        API_CMD_TEXT(672, posY + 30, font->handle, textStyle | OPT_CENTERY | OPT_CENTERX, "FX");
     }
 
     showList();
@@ -281,10 +286,19 @@ void cSongPlayer::showList()
                 // Snake Leg: the frame holds only the selected column, the pattern (number
                 // and name) or the repeat cell, never both.
                 const bool hasRepeat = controlData->repeatCounts != nullptr;
-                const int16_t fx0 = controlData->isRepeatActive ? x_pos + 133 : x_pos;
-                const int16_t fx1 = controlData->isRepeatActive
-                                      ? x_pos + 200
-                                      : (hasRepeat ? x_pos + 131 : x_pos + w_bar);
+                // Columns: pattern | repeat | FX.
+                int16_t fx0 = x_pos;
+                int16_t fx1 = hasRepeat ? x_pos + 116 : x_pos + w_bar;
+                if (controlData->isRepeatActive)
+                {
+                    fx0 = x_pos + 118;
+                    fx1 = x_pos + 156;
+                }
+                else if (controlData->isFxActive)
+                {
+                    fx0 = x_pos + 158;
+                    fx1 = x_pos + 220;
+                }
                 const int16_t fx1c = fx1 > x_pos + w_bar ? x_pos + w_bar : fx1;
                 API_VERTEX2F(fx0, y_pos);
                 API_VERTEX2F(fx1c, y_pos);
@@ -461,10 +475,19 @@ void cSongPlayer::showList()
                 // Snake Leg: the frame holds only the selected column, the pattern (number
                 // and name) or the repeat cell, never both.
                 const bool hasRepeat = controlData->repeatCounts != nullptr;
-                const int16_t fx0 = controlData->isRepeatActive ? x_pos + 133 : x_pos;
-                const int16_t fx1 = controlData->isRepeatActive
-                                      ? x_pos + 200
-                                      : (hasRepeat ? x_pos + 131 : x_pos + w_bar);
+                // Columns: pattern | repeat | FX.
+                int16_t fx0 = x_pos;
+                int16_t fx1 = hasRepeat ? x_pos + 116 : x_pos + w_bar;
+                if (controlData->isRepeatActive)
+                {
+                    fx0 = x_pos + 118;
+                    fx1 = x_pos + 156;
+                }
+                else if (controlData->isFxActive)
+                {
+                    fx0 = x_pos + 158;
+                    fx1 = x_pos + 220;
+                }
                 const int16_t fx1c = fx1 > x_pos + w_bar ? x_pos + w_bar : fx1;
                 API_VERTEX2F(fx0, y_pos);
                 API_VERTEX2F(fx1c, y_pos);
@@ -639,14 +662,26 @@ void cSongPlayer::drawRepeat(int pos, int row, int x, int y, int h)
         count = 1;
     }
 
-    const int16_t cx = x + 160;
+    const int16_t cx = x + 133;
     const int16_t cy = y + row * h;
 
-    API_COLOR(colors[3]);
-    API_BEGIN(RECTS);
-    API_VERTEX2F(cx - 29, cy - h / 2 + 3);
-    API_VERTEX2F(cx + 26, cy + h / 2 - 3);
-    API_END();
+    // FX column: the slot's Performance FX scene, or a dimmed dash.
+    if (controlData->slotFx != nullptr)
+    {
+        char fxText[6];
+        const uint8_t scene = controlData->slotFx[pos];
+        if (scene)
+        {
+            snprintf(fxText, sizeof(fxText), "FX%d", scene);
+            API_COLOR(colors[0]);
+        }
+        else
+        {
+            strcpy(fxText, "-");
+            API_COLOR(colors[2]);
+        }
+        API_CMD_TEXT(x + 173, cy, font->handle, OPT_CENTERY | OPT_CENTERX, fxText);
+    }
 
     char text[8];
     if (count >= 0xFD) // Snake Leg: 1/2, 1/4, 1/8 of the pattern, played once

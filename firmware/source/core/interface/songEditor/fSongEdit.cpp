@@ -125,12 +125,12 @@ void cSongEditor::update()
         // Snake Leg: the playing slot shows its pass only while the song itself plays.
         songPlayerData.repeatPass =
           (seqState == Sequencer::SEQ_STATE_PLAY_SONG) ? &songRepeatPass : nullptr;
-        if (selectedPlace == 3 && !editMode)
+        if ((selectedPlace == 3 || selectedPlace == 4) && !editMode)
         {
             selectedPlace = 1;
             activateLabelsBorder();
         }
-        else if (selectedPlace == 3)
+        else if (selectedPlace == 3 || selectedPlace == 4)
         {
             refreshRepeatLabel();
         }
@@ -400,6 +400,11 @@ static void functIncPattern(uint8_t state)
         SE->changeSelectedRepeat(SE->buttons->isButtonPressed(interfaceButtonShift) ? 10 : 1);
         return;
     }
+    if (SE->selectedPlace == 4) // Snake Leg: buttons 6-7 step through the captured FX scenes
+    {
+        SE->changeSelectedFxScene(1);
+        return;
+    }
 
     if (SE->buttons->isButtonPressed(interfaceButtonShift))
     {
@@ -436,6 +441,11 @@ static void functDecPattern(uint8_t state)
     if (SE->selectedPlace == 3) // Snake Leg: buttons 6-7 change the repeat count
     {
         SE->changeSelectedRepeat(SE->buttons->isButtonPressed(interfaceButtonShift) ? -10 : -1);
+        return;
+    }
+    if (SE->selectedPlace == 4) // Snake Leg: buttons 6-7 step through the captured FX scenes
+    {
+        SE->changeSelectedFxScene(-1);
         return;
     }
 
@@ -515,12 +525,13 @@ static void functAddSlot()
         const bool empty = isShiftPressed && firstEmptyPatternFound;
         songRepeatInsert(SE->selectedSongPosition + 1,
                          empty ? 1 : songRepeatCode(SE->selectedSongPosition),
-                         empty ? 0 : songSlotMute[SE->selectedSongPosition]);
+                         empty ? 0 : songSlotMute[SE->selectedSongPosition],
+                         empty ? 0 : songSlotFx[SE->selectedSongPosition]);
     }
 
     SE->songLength++;
 
-    if (SE->selectedPlace != 3)
+    if (SE->selectedPlace != 3 && SE->selectedPlace != 4)
     {
         SE->selectedPlace = 1;
     }
@@ -566,7 +577,7 @@ static void functDeleteSlot()
 
     SE->songLength--;
 
-    if (SE->selectedPlace != 3)
+    if (SE->selectedPlace != 3 && SE->selectedPlace != 4)
     {
         SE->selectedPlace = 1;
     }
@@ -712,6 +723,7 @@ static void functEncoder(int16_t value)
             break;
         }
         case 3: SE->changeSelectedRepeat(value); break; // Snake Leg
+        case 4: SE->changeSelectedFxScene(value > 0 ? 1 : -1); break;
         case 2:
         {
             if (SE->buttons->isButtonPressed(interfaceButtonShift))
@@ -751,7 +763,8 @@ static void functUp()
     {
         case 0: SE->walkOnSongPlayer(playerUp); break;
         case 1:
-        case 3: SE->changeSongPositionSelection(-1); break;
+        case 3:
+        case 4: SE->changeSongPositionSelection(-1); break;
         case 2:
             if (SE->buttons->isButtonPressed(interfaceButtonShift))
             {
@@ -776,7 +789,8 @@ static void functDown()
     {
         case 0: SE->walkOnSongPlayer(playerDown); break;
         case 1:
-        case 3: SE->changeSongPositionSelection(1); break;
+        case 3:
+        case 4: SE->changeSongPositionSelection(1); break;
         case 2:
         {
             if (SE->buttons->isButtonPressed(interfaceButtonShift))
@@ -828,7 +842,11 @@ static void functLeft()
     }
     else if (SE->selectedPlace == 2)
     {
-        SE->selectedPlace = 3; // Snake Leg: Tempo -> Repeat -> list
+        SE->selectedPlace = 4; // Snake Leg: Tempo -> FX -> Repeat -> list
+    }
+    else if (SE->selectedPlace == 4)
+    {
+        SE->selectedPlace = 3;
     }
     else if (SE->selectedPlace == 3)
     {
@@ -871,9 +889,13 @@ static void functRight()
     }
     else if (SE->selectedPlace == 1)
     {
-        SE->selectedPlace = 3; // Snake Leg: list -> Repeat -> Tempo
+        SE->selectedPlace = 3; // Snake Leg: list -> Repeat -> FX -> Tempo
     }
     else if (SE->selectedPlace == 3)
+    {
+        SE->selectedPlace = 4;
+    }
+    else if (SE->selectedPlace == 4)
     {
         SE->selectedPlace = 2;
     }
@@ -1009,7 +1031,7 @@ void cSongEditor::refreshEditMode()
     }
     else
     {
-        if (selectedPlace == 0 || selectedPlace == 3)
+        if (selectedPlace == 0 || selectedPlace == 3 || selectedPlace == 4)
         {
             selectedPlace = 1;
         }
@@ -1073,6 +1095,7 @@ void cSongEditor::readSong()
     songPlayerData.repeatCounts = songRepeatCount; // Snake Leg
     songPlayerData.repeatPass = nullptr;
     songPlayerData.slotMutes = songSlotMute;
+    songPlayerData.slotFx = songSlotFx;
 
     display.setControlData(songPlayerControl, &songPlayerData);
 }
@@ -1090,6 +1113,13 @@ void cSongEditor::refreshPatternsList()
 
     patternNames = new char*[songLength];
 
+    // Snake Leg: names cut to 7 characters so they stay clear of the Repeat and FX columns.
+    if (shortPatternNames != nullptr)
+    {
+        delete[] shortPatternNames;
+    }
+    shortPatternNames = new char[songLength][8];
+
     for (int slot = 0; slot < songLength; slot++)
     {
         char* patternName =
@@ -1101,7 +1131,8 @@ void cSongEditor::refreshPatternsList()
         }
         else
         {
-            patternNames[slot] = patternName;
+            snprintf(shortPatternNames[slot], sizeof(shortPatternNames[slot]), "%s", patternName);
+            patternNames[slot] = shortPatternNames[slot];
         }
     }
 
@@ -1114,6 +1145,11 @@ void cSongEditor::cleanPatternsListResources()
     {
         delete[] patternNames;
         patternNames = nullptr;
+    }
+    if (shortPatternNames != nullptr)
+    {
+        delete[] shortPatternNames;
+        shortPatternNames = nullptr;
     }
 }
 
@@ -1194,7 +1230,16 @@ void cSongEditor::changeSelectedPlayListPattern(int value)
 // mode). When every selected cell is already muted it unmutes them, otherwise it mutes them all.
 static void functToggleSlotMute(uint8_t state)
 {
-    if (state != buttonPress || SE->isBusy || !SE->editMode || SE->selectedPlace != 0)
+    if (state != buttonPress || SE->isBusy || !SE->editMode)
+    {
+        return;
+    }
+    if (SE->selectedPlace == 4) // Snake Leg: capture the Performance setup into this slot
+    {
+        SE->captureSelectedFxScene();
+        return;
+    }
+    if (SE->selectedPlace != 0)
     {
         return;
     }
@@ -1234,6 +1279,74 @@ static void functToggleSlotMute(uint8_t state)
 
     SE->refreshSongPlayerControl();
     newFileManager.setProjectStructChanged();
+}
+
+// Snake Leg: steps the slot through Off and the scenes that hold FX (value 0 only refreshes).
+void cSongEditor::changeSelectedFxScene(int value)
+{
+    if (!editMode || selectedSongPosition >= songLength)
+    {
+        return;
+    }
+
+    int scene = songSlotFx[selectedSongPosition];
+    if (value != 0)
+    {
+        const int dir = value > 0 ? 1 : -1;
+        for (int tries = 0; tries <= kSongFxScenes; tries++)
+        {
+            scene += dir;
+            if (scene < 0 || scene > kSongFxScenes)
+            {
+                scene = songSlotFx[selectedSongPosition]; // clamped, no wrap
+                break;
+            }
+            if (scene == 0)
+            {
+                break;
+            }
+            bool hasFx = false;
+            for (uint8_t i = 0; i < kSongFxPerScene; i++)
+                hasFx = hasFx || songFxScene[scene - 1].fx[i] != 0;
+            if (hasFx)
+            {
+                break;
+            }
+        }
+        songSlotFx[selectedSongPosition] = (uint8_t)scene;
+        newFileManager.setProjectStructChanged();
+    }
+
+    fxLabelNote[0] = 0;
+    refreshRepeatLabel();
+    display.refreshControl(songPlayerControl);
+    display.synchronizeRefresh();
+
+    if (sequencer.isSongMode() && selectedSongPosition == mtProject.song.playlistPos)
+    {
+        songFxApplySlot(selectedSongPosition);
+    }
+}
+
+void cSongEditor::captureSelectedFxScene()
+{
+    if (selectedSongPosition >= songLength)
+    {
+        return;
+    }
+
+    const int scene = songFxCaptureToSlot(selectedSongPosition);
+    snprintf(fxLabelNote, sizeof(fxLabelNote), "%s", scene == 0 ? "None" : (scene < 0 ? "Full" : ""));
+
+    refreshRepeatLabel();
+    display.refreshControl(songPlayerControl);
+    display.synchronizeRefresh();
+    newFileManager.setProjectStructChanged();
+
+    if (sequencer.isSongMode() && selectedSongPosition == mtProject.song.playlistPos)
+    {
+        songFxApplySlot(selectedSongPosition);
+    }
 }
 
 // Snake Leg: how many times the selected slot plays (x1..x99).
@@ -1661,7 +1774,7 @@ static void functCopy()
         SE->isSomethingCopied = 1;
         memcpy(&SE->copyCurrentData, &SE->songPlayerData.selection, sizeof(song_selection_t));
     }
-    else if (SE->selectedPlace == 1 || SE->selectedPlace == 3)
+    else if (SE->selectedPlace == 1 || SE->selectedPlace == 3 || SE->selectedPlace == 4)
     {
         SE->isSomethingCopied = 1;
         SE->selectSongPosition(SE->selectedSongPosition);
@@ -1695,7 +1808,7 @@ static void functPaste()
             }
         }
     }
-    else if (SE->selectedPlace == 1 || SE->selectedPlace == 3)
+    else if (SE->selectedPlace == 1 || SE->selectedPlace == 3 || SE->selectedPlace == 4)
     {
         SE->selectSongPosition(SE->selectedSongPosition);
 
@@ -1758,7 +1871,8 @@ static void functInsert()
         {
             case 0: SE->walkOnSongPlayer(playerHome); break;
             case 1:
-            case 3: SE->changeSongPositionSelection(-300); break;
+            case 3:
+            case 4: SE->changeSongPositionSelection(-300); break;
         }
     }
 }
@@ -1785,6 +1899,14 @@ static void functDelete()
     else if (SE->selectedPlace == 2)
     {
         SE->setDefaultGlobalTempo();
+    }
+    else if (SE->selectedPlace == 4) // Snake Leg: Delete takes the FX scene off the slot
+    {
+        if (SE->editMode)
+        {
+            songSlotFx[SE->selectedSongPosition] = 0;
+            SE->changeSelectedFxScene(0);
+        }
     }
     else if (SE->selectedPlace == 3) // Snake Leg: Delete sets the slot back to x1
     {

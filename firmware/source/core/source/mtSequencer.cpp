@@ -1459,6 +1459,7 @@ void Sequencer::playSongFromPosition(uint8_t fromPos)
         newFileManager.setSongPos(fromPos);
     }
 
+    songFxApplySlot(fromPos); // Snake Leg
     player.songMode = 1;
     play();
 }
@@ -1488,6 +1489,7 @@ void Sequencer::continueSong(uint8_t songPos)
     newFileManager.setSongPos(songPos);
     player.songMode = 1;
     ENABLE_GLOBAL_INTERRUPTS();
+    songFxApplySlot(songPos); // Snake Leg
 }
 
 AUDIO_CORE_RAM void Sequencer::stopAllMidiOpenNotes(void)
@@ -1558,6 +1560,7 @@ void Sequencer::stop(void)
     songTimer.stop();
     stopAllOpenNotes();
     cancelFxes();
+    songFxApplySlot(-1); // Snake Leg: a slot's Performance FX end with playback
 
     player.isPlay = 0;
     player.isStop = 1;
@@ -1913,6 +1916,9 @@ void Sequencer::switchRowStep(uint8_t row) // przełączamy stepy w zależności
             reset_actual_pos();
             switchRamPatternsNow();
             patternSwitched = true;
+
+            // Snake Leg: the new slot's Performance FX, before its first step plays.
+            songFxApplySlot(mtProject.song.playlistPos);
 
             if (player.performanceMode)
             {
@@ -3383,6 +3389,10 @@ void Sequencer::switchRamPatternsNow()
     {
         mtProject.song.playlistPos = (uint8_t)newSlotMaybe;
         songRepeatPass = 0; // Snake Leg: a new slot starts on its first pass
+        if (player.songMode)
+        {
+            songFxApplySlot(newSlotMaybe);
+        }
     }
 }
 

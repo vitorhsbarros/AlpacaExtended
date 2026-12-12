@@ -80,6 +80,14 @@ class cSongEditor : public ModuleBase
     void refreshRepeatLabel();
     char repeatLabelText[8];
 
+    // Snake Leg: FX column (selectedPlace 4, after Repeat)
+    void changeSelectedFxScene(int value);
+    void captureSelectedFxScene();
+    char fxLabelNote[8] = { 0 }; // "None" / "Full" after a capture, until the next move
+
+    // Pattern names cut to fit the list next to the Repeat and FX columns
+    char (*shortPatternNames)[8] = nullptr;
+
     void readSong();
 
     void changeGlobalTempo(float value);
