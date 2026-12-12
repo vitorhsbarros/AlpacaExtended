@@ -366,6 +366,12 @@ AUDIO_CORE_FLASH void Sequencer::play_microStep(int row)
                 player.sequencialSwitch_loaded = true;
             }
         }
+        else if (player.songMode && isSongSlotCutStep(playerRow.actual_pos, patternRow.length))
+        {
+            // Snake Leg: a 1/2, 1/4 or 1/8 slot ends here, like a Pattern Break on this step.
+            player.breakPattern = 1;
+            loadNextPattern(newFileManager.getNextSongPattern());
+        }
         else if (((playerRow.actual_pos == patternRow.length)) && player.songMode)
         {
             loadNextPattern(newFileManager.getNextSongPattern());
@@ -1930,6 +1936,22 @@ void Sequencer::switchRowStep(uint8_t row) // przełączamy stepy w zależności
             PM->refreshTrackPattern = 1;
         }
     }
+}
+
+// Snake Leg: last step of a slot that plays only 1/2, 1/4 or 1/8 of its pattern.
+AUDIO_CORE_RAM bool Sequencer::isSongSlotCutStep(int16_t pos, int16_t lastStep)
+{
+    const uint8_t div = songRepeatDivider(mtProject.song.playlistPos);
+    if (div <= 1)
+    {
+        return false;
+    }
+    int16_t cut = (lastStep + 1) / div - 1;
+    if (cut < 0)
+    {
+        cut = 0;
+    }
+    return cut < lastStep && pos == cut;
 }
 
 // Snake Leg: the song slot now playing mutes this track (Song page, centre button).

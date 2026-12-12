@@ -649,6 +649,14 @@ void cSongPlayer::drawRepeat(int pos, int row, int x, int y, int h)
     API_END();
 
     char text[8];
+    if (count >= 0xFD) // Snake Leg: 1/2, 1/4, 1/8 of the pattern, played once
+    {
+        snprintf(text, sizeof(text), "1/%d", count == 0xFD ? 2 : (count == 0xFE ? 4 : 8));
+        API_COLOR(colors[0]);
+        API_CMD_TEXT(cx, cy, font->handle, OPT_CENTERY | OPT_CENTERX, text);
+        return;
+    }
+
     const bool playing = controlData->progress.isPlaying &&
                          controlData->progress.currentSongPosition == pos &&
                          controlData->repeatPass != nullptr && count > 1;
@@ -836,6 +844,27 @@ void cSongPlayer::fillBlocks()
     }
 
     API_END();
+
+    // Snake Leg: a slot that plays only 1/2, 1/4 or 1/8 of its pattern shows only that top part.
+    if (controlData->repeatCounts != nullptr)
+    {
+        API_COLOR(colors[3]);
+        API_BEGIN(RECTS);
+        for (int pattern = 0; pattern < maxPatternsVisible; pattern++)
+        {
+            const uint8_t code = controlData->repeatCounts[textListPos + pattern];
+            if (code < 0xFD)
+            {
+                continue;
+            }
+            const int div = code == 0xFD ? 2 : (code == 0xFE ? 4 : 8);
+            const uint16_t localY = posY + pattern * (BLOCK_HEIGHT + BLOCK_SPACING) + 64;
+            API_VERTEX2F(posX + BLOCKS_MARGIN - 1, localY + BLOCK_HEIGHT / div + 1);
+            API_VERTEX2F(posX + BLOCKS_MARGIN + (blockWidth + BLOCK_SPACING) * allTracksCount,
+                         localY + BLOCK_HEIGHT + 1);
+        }
+        API_END();
+    }
 
     // Snake Leg: a slash across the cells this slot mutes.
     if (controlData->slotMutes != nullptr)

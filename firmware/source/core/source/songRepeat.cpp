@@ -19,7 +19,32 @@ constexpr size_t kFileSize = kHeader + SONG_MAX + SONG_MAX * sizeof(uint16_t);
 
 uint8_t clampCount(int v)
 {
+    if (v >= kSongRepeatHalf && v <= kSongRepeatEighth)
+        return (uint8_t)v;
     return v < 1 ? 1 : (v > kSongRepeatMax ? kSongRepeatMax : (uint8_t)v);
+}
+
+// Edit order: 0 = 1/8, 1 = 1/4, 2 = 1/2, 3 = x1 .. 101 = x99.
+int codeToIndex(uint8_t c)
+{
+    if (c == kSongRepeatEighth)
+        return 0;
+    if (c == kSongRepeatQuarter)
+        return 1;
+    if (c == kSongRepeatHalf)
+        return 2;
+    return (c ? c : 1) + 2;
+}
+
+uint8_t indexToCode(int i)
+{
+    if (i <= 0)
+        return kSongRepeatEighth;
+    if (i == 1)
+        return kSongRepeatQuarter;
+    if (i == 2)
+        return kSongRepeatHalf;
+    return clampCount(i - 2);
 }
 } // namespace
 
@@ -27,6 +52,12 @@ void songRepeatSet(uint8_t slot, int value)
 {
     if (slot < SONG_MAX)
         songRepeatCount[slot] = clampCount(value);
+}
+
+void songRepeatStep(uint8_t slot, int delta)
+{
+    if (slot < SONG_MAX)
+        songRepeatCount[slot] = indexToCode(codeToIndex(songRepeatCount[slot]) + delta);
 }
 
 void songRepeatInsert(uint8_t slot, uint8_t value, uint16_t mutes)

@@ -351,12 +351,18 @@ void cSongEditor::setRepeatLabelText()
 {
     if (selectedPlace == 3)
     {
-        uint8_t count = 1;
-        if (selectedSongPosition < SONG_MAX)
+        const uint8_t code = songRepeatCode(selectedSongPosition);
+        if (songRepeatIsFraction(code))
         {
-            count = songRepeatTimes(selectedSongPosition);
+            snprintf(repeatLabelText,
+                     sizeof(repeatLabelText),
+                     "1/%d",
+                     songRepeatDivider(selectedSongPosition));
         }
-        snprintf(repeatLabelText, sizeof(repeatLabelText), "x%d", count);
+        else
+        {
+            snprintf(repeatLabelText, sizeof(repeatLabelText), "x%d", code);
+        }
         display.setControlText(label[5], "Repeat");
         display.setControlText2(label[5], repeatLabelText);
     }
