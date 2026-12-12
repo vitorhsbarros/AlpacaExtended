@@ -6,8 +6,8 @@ Connect the phone to the Tracker with a USB OTG adapter. The phone is the USB ho
 - Multitouch keys (1, 1.5, 2 or 3 octaves, or 2 rows), glissando, Octave - / +
 - Velocity: fixed, or Touch Y (higher on a key plays softer) with a Soft/Linear/Hard curve
 - MIDI channel 1-16, Hold (latch in the app), Panic (All Notes Off on every channel)
-- Pitch bend strip (springs back) and Mod strip (CC 1/7/10/71/74)
-- Scale highlight: 12 roots x Major, Minor, Dorian, Phrygian, Lydian, Mixolydian, pentatonics, Blues
+- Pitch bend strip (springs back; stock Tracker CE ignores incoming bend) and Mod strip: CC 1 (sample cutoff) or CC 110-115 (synth Macros 1-6)
+- One or two scales (Scale 2 shown as dots, its root as a red ring): 12 roots x Major, Minor, Dorian, Phrygian, Lydian, Mixolydian, pentatonics, Blues
 - Setup page: output device (Auto picks the Tracker), keys, velocity, note names, Mod CC, strips. Settings are saved.
 
 No permissions, no network. minSdk 23 (Android 6), plain Java, no libraries. The app draws itself on one View (`KeysView`).
