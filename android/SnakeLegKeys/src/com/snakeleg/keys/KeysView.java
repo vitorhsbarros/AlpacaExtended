@@ -56,7 +56,9 @@ public class KeysView extends View implements MidiOut.Listener {
     final int[] refCount = new int[128];
     final boolean[] latched = new boolean[128];
     int soundingCh = 0;
-    int bendVal = 0, modVal = 0;
+    int bendVal = 0;
+    final int[] modVals = new int[MOD_CCS.length];   // each Mod CC keeps its own position
+    float modGrabY, modGrabVal;
 
     final MidiOut midi;
     final SharedPreferences prefs;
@@ -110,6 +112,7 @@ public class KeysView extends View implements MidiOut.Listener {
         scale2Root = prefs.getInt("scale2Root", 9);
         scale2Mode = prefs.getInt("scale2Mode", 0);
         if (modCc >= MOD_CCS.length) modCc = 0;
+        for (int i = 0; i < modVals.length; i++) modVals[i] = prefs.getInt("modVal" + i, 0);
     }
 
     void save() {
@@ -119,6 +122,7 @@ public class KeysView extends View implements MidiOut.Listener {
                 .putInt("names", names).putInt("modCc", modCc).putInt("strips", strips)
                 .putInt("scaleRoot", scaleRoot).putInt("scaleMode", scaleMode)
                 .putInt("scale2Root", scale2Root).putInt("scale2Mode", scale2Mode);
+        for (int i = 0; i < modVals.length; i++) e.putInt("modVal" + i, modVals[i]);
         if (midi.wanted() == null) e.remove("output"); else e.putString("output", midi.wanted());
         e.apply();
     }
@@ -293,7 +297,10 @@ public class KeysView extends View implements MidiOut.Listener {
         }
         if (page == PAGE_SETUP) { t.type = T_NONE; setupTap(x, y); return; }
         if (bendR.contains(x, y) || (!bendR.isEmpty() && inStrip(bendR, x, y))) { t.type = T_BEND; strip(t, y); return; }
-        if (!modR.isEmpty() && inStrip(modR, x, y)) { t.type = T_MOD; strip(t, y); return; }
+        if (!modR.isEmpty() && inStrip(modR, x, y)) {
+            // grab the slider where it is: dragging moves it from its current position, no jump
+            t.type = T_MOD; modGrabY = y; modGrabVal = modVals[modCc]; return;
+        }
         int n = hitKey(x, y, depth);
         if (n >= 0) { t.type = T_KEY; t.note = n; press(n, velocityFor(depth[0])); return; }
         t.type = T_NONE;
@@ -307,8 +314,8 @@ public class KeysView extends View implements MidiOut.Listener {
             int v = Math.round(Math.max(-1f, Math.min(1f, (mid - y) / half)) * 8191);
             if (v != bendVal) { bendVal = v; midi.bend(soundingCh, v); }
         } else {
-            int v = Math.round(Math.max(0f, Math.min(1f, (modR.bottom - y) / modR.height())) * 127);
-            if (v != modVal) { modVal = v; midi.cc(soundingCh, MOD_CCS[modCc], v); }
+            int v = Math.round(Math.max(0f, Math.min(127f, modGrabVal + (modGrabY - y) / modR.height() * 127f)));
+            if (v != modVals[modCc]) { modVals[modCc] = v; midi.cc(soundingCh, MOD_CCS[modCc], v); }
         }
     }
 
@@ -332,6 +339,7 @@ public class KeysView extends View implements MidiOut.Listener {
         touches.remove(id);
         if (t.type == T_KEY) release(t.note);
         else if (t.type == T_BEND) { bendVal = 0; midi.bend(soundingCh, 0); }
+        else if (t.type == T_MOD) save();
         else if (t.type == T_BTN) {
             flashBtn = -1;
             if (x >= 0 && (int) Math.min(7, x / bw) == t.btn && y <= 110 * u) button(t.btn);
@@ -517,6 +525,7 @@ public class KeysView extends View implements MidiOut.Listener {
         }
         if (!modR.isEmpty()) {
             fill(c, modR.left, modR.top, modR.right, modR.bottom, WELL, 0);
+            int modVal = modVals[modCc];
             float h = modR.height() * modVal / 127f;
             if (modVal > 0) fill(c, modR.left + 4 * u, modR.bottom - h, modR.right - 4 * u, modR.bottom, ACT, 0);
             text(c, "Mod", modR.centerX(), modR.bottom + 12 * u, 12, DIM, Paint.Align.CENTER, false);
@@ -628,6 +637,6 @@ public class KeysView extends View implements MidiOut.Listener {
         float ly = H - 100 * u;
         fill(c, 0, ly, W, ly + Math.max(1, u), G22, 0);
         text(c, "Plug the Tracker into the phone with a USB OTG adapter. It shows up here on its own.", 12 * u, ly + 26 * u, 14, DIM, Paint.Align.LEFT, false);
-        text(c, "Tracker: Config > MIDI > CC In = USB. Mod changes the selected instrument. Snake Leg Keys 1.1", 12 * u, ly + 54 * u, 14, G57, Paint.Align.LEFT, false);
+        text(c, "Tracker: Config > MIDI > CC In = USB. Mod changes the selected instrument. Snake Leg Keys 1.2", 12 * u, ly + 54 * u, 14, G57, Paint.Align.LEFT, false);
     }
 }

@@ -107,6 +107,19 @@ public class RenderTest {
         shot(v, "6-two-rows-bend");
         touch(v, MotionEvent.ACTION_UP, v.bendR.centerX(), v.bendR.top + 40);
         assertEquals(0, v.bendVal);
+        // Mod: each CC keeps its own position, drag is relative (no jump on touch)
+        v.modCc = 1;
+        touch(v, MotionEvent.ACTION_DOWN, v.modR.centerX(), v.modR.bottom - 10);
+        assertEquals(0, v.modVals[1]);
+        touch(v, MotionEvent.ACTION_MOVE, v.modR.centerX(), v.modR.bottom - 10 - v.modR.height() / 2);
+        touch(v, MotionEvent.ACTION_UP, v.modR.centerX(), v.modR.bottom - 10 - v.modR.height() / 2);
+        assertEquals(64, v.modVals[1], 1);
+        v.modCc = 2; assertEquals(0, v.modVals[2]);
+        v.modCc = 1; assertEquals(64, v.modVals[1], 1);
+        touch(v, MotionEvent.ACTION_DOWN, v.modR.centerX(), v.modR.bottom - 5);
+        touch(v, MotionEvent.ACTION_UP, v.modR.centerX(), v.modR.bottom - 5);
+        assertEquals(64, v.modVals[1], 1);
+        shot(v, "9-mod-kept");
         // 16:9 phone layout
         v.measure(View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY));
         v.layout(0, 0, 1920, 1080);
