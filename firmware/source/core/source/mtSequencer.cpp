@@ -330,7 +330,8 @@ AUDIO_CORE_FLASH void Sequencer::play_microStep(int row)
         int instrument = playerRow.stepSent.instrument;
         if ((playerRow.noteLength != -1 && playerRow.noteTimer >= playerRow.noteLength) ||
             (isTrackEngineMuted(row) &&
-             (isMidiInstrument(instrument) || isSynthInstrument(instrument))))
+             (isMidiInstrument(instrument) || isSynthInstrument(instrument))) ||
+            isSongSlotMuted(row))
         {
             sendNoteOff(row, &playerRow.stepSent);
             playerRow.noteOpen = 0;
@@ -388,7 +389,7 @@ AUDIO_CORE_FLASH void Sequencer::play_microStep(int row)
 
     if (!playerRow.isActive)
         return;
-    if (isTrackEngineMuted(row))
+    if (isTrackEngineMuted(row) || isSongSlotMuted(row))
         return;
 
     // ************************************
@@ -1929,6 +1930,12 @@ void Sequencer::switchRowStep(uint8_t row) // przełączamy stepy w zależności
             PM->refreshTrackPattern = 1;
         }
     }
+}
+
+// Snake Leg: the song slot now playing mutes this track (Song page, centre button).
+AUDIO_CORE_RAM bool Sequencer::isSongSlotMuted(uint8_t row)
+{
+    return player.songMode && player.isPlay && songSlotTrackMuted(mtProject.song.playlistPos, row);
 }
 
 AUDIO_CORE_FLASH void Sequencer::applyRowCustomFx(uint8_t tr, uint8_t stepInCustomOrder)

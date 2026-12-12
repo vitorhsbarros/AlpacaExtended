@@ -33,6 +33,7 @@ static void functRight();
 static void functLeft();
 
 static void functShift(uint8_t state);
+static void functToggleSlotMute(uint8_t state); // Snake Leg
 static void functInsert();
 
 static void functPlayAction();
@@ -212,6 +213,7 @@ void cSongEditor::setDefaultScreenFunct()
     ip->setButtonObj(interfaceButtonDown, buttonPress, functDown);
 
     ip->setButtonObj(interfaceButtonInsert, buttonPress, functInsert);
+    ip->setButtonObj(interfaceButtonMiniMiddle, functToggleSlotMute);
 
     ip->setButtonObj(interfaceButtonShift, functShift);
 
@@ -509,10 +511,12 @@ static void functAddSlot()
         : mtProject.song.playlist[SE->selectedSongPosition];
 
     // Snake Leg: the new slot copies the selected slot's repeat count (an empty one plays once).
-    songRepeatInsert(SE->selectedSongPosition + 1,
-                     (isShiftPressed && firstEmptyPatternFound)
-                       ? 1
-                       : songRepeatTimes(SE->selectedSongPosition));
+    {
+        const bool empty = isShiftPressed && firstEmptyPatternFound;
+        songRepeatInsert(SE->selectedSongPosition + 1,
+                         empty ? 1 : songRepeatTimes(SE->selectedSongPosition),
+                         empty ? 0 : songSlotMute[SE->selectedSongPosition]);
+    }
 
     SE->songLength++;
 
@@ -1068,6 +1072,7 @@ void cSongEditor::readSong()
     songPlayerData.isEditMode = &editMode;
     songPlayerData.repeatCounts = songRepeatCount; // Snake Leg
     songPlayerData.repeatPass = nullptr;
+    songPlayerData.slotMutes = songSlotMute;
 
     display.setControlData(songPlayerControl, &songPlayerData);
 }
@@ -1183,6 +1188,52 @@ void cSongEditor::changeSelectedPlayListPattern(int value)
 
         newFileManager.setProjectStructChanged();
     }
+}
+
+// Snake Leg: the centre button mutes / unmutes the selected grid cells for their slots only (rec
+// mode). When every selected cell is already muted it unmutes them, otherwise it mutes them all.
+static void functToggleSlotMute(uint8_t state)
+{
+    if (state != buttonPress || SE->isBusy || !SE->editMode || SE->selectedPlace != 0)
+    {
+        return;
+    }
+
+    const song_selection_t& sel = SE->songPlayerData.selection;
+    const int allTracksCount =
+      SE->songPlayerData.normalTracksCount + SE->songPlayerData.midiTracksCount;
+    int firstSlot = sel.startSongPosition;
+    int lastSlot = firstSlot + (sel.patternSelectionLength ? sel.patternSelectionLength : 1) - 1;
+    int firstTrack = sel.startTrack;
+    int lastTrack = firstTrack + (sel.trackSelectionLength ? sel.trackSelectionLength : 1) - 1;
+    if (lastSlot > SE->songLength - 1)
+        lastSlot = SE->songLength - 1;
+    if (lastTrack > allTracksCount - 1)
+        lastTrack = allTracksCount - 1;
+    if (firstSlot > lastSlot || firstTrack > lastTrack)
+    {
+        return;
+    }
+
+    uint16_t mask = 0;
+    for (int t = firstTrack; t <= lastTrack; t++)
+        mask |= (uint16_t)(1u << t);
+
+    bool allMuted = true;
+    for (int s = firstSlot; s <= lastSlot; s++)
+        if ((songSlotMute[s] & mask) != mask)
+            allMuted = false;
+
+    for (int s = firstSlot; s <= lastSlot; s++)
+    {
+        if (allMuted)
+            songSlotMute[s] &= (uint16_t)~mask;
+        else
+            songSlotMute[s] |= mask;
+    }
+
+    SE->refreshSongPlayerControl();
+    newFileManager.setProjectStructChanged();
 }
 
 // Snake Leg: how many times the selected slot plays (x1..x99).

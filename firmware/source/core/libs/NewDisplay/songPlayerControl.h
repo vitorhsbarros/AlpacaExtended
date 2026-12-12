@@ -75,6 +75,7 @@ typedef struct
     uint8_t* repeatCounts;
     volatile uint8_t* repeatPass;
     uint8_t isRepeatActive;
+    uint16_t* slotMutes; // Snake Leg: per-slot track mutes, bit n = track n
 
 } player_data_t;
 
