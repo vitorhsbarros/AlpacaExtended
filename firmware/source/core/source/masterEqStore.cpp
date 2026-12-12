@@ -120,6 +120,11 @@ size_t masterEqPack(uint8_t* out, size_t cap)
     w.put(st.filter);
     w.put(st.character);
     w.put(s.spectrum);
+    // Snake Leg Master Delay page 2 (added later; older files end before this)
+    w.put(s.delayExt.lowCutHz);
+    w.put(s.delayExt.satMode);
+    w.put(s.delayExt.drive);
+    w.put(s.delayExt.wow);
 
     if (!w.ok)
         return 0;
@@ -244,6 +249,18 @@ bool masterEqUnpack(const uint8_t* in, size_t len)
     r.get(s.spectrum);
     if (s.spectrum > 2)
         s.spectrum = 0;
+    r.get(s.delayExt.lowCutHz);
+    r.get(s.delayExt.satMode);
+    r.get(s.delayExt.drive);
+    r.get(s.delayExt.wow);
+    if (s.delayExt.lowCutHz < 20 || s.delayExt.lowCutHz > 2000)
+        s.delayExt.lowCutHz = 20;
+    if (s.delayExt.satMode > 2)
+        s.delayExt.satMode = 0;
+    if (s.delayExt.drive > 100)
+        s.delayExt.drive = 40;
+    if (s.delayExt.wow > 100)
+        s.delayExt.wow = 25;
 
     masterEqSettings = s;
     return true;

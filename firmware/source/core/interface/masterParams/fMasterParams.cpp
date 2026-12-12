@@ -510,8 +510,15 @@ static void functEncoder(int16_t value)
 
     if (MP->isDelayScreen)
     {
-        switch (MP->selectedPlaceDelay)
+        switch (MP->delayParamId())
         {
+            case kDelayParamMix: MP->changeDelayMix(value); break;
+            case kDelayParamLowCut: MP->changeDelayLowCut(value); break;
+            case kDelayParamSat:
+                MP->changeDelaySaturation(interfaceGlobals.invertValForList ? -value : value);
+                break;
+            case kDelayParamDrive: MP->changeDelayDrive(value); break;
+            case kDelayParamWow: MP->changeDelayWow(value); break;
             case 0:
                 MP->changeDelayPingPongEnable(interfaceGlobals.invertValForList ? -value : value);
                 break;
@@ -581,15 +588,8 @@ static void functLeft()
 
     if (MP->isDelayScreen)
     {
-        if (MP->selectedPlaceDelay > 0)
-            MP->selectedPlaceDelay--;
-
-        if ((MP->selectedPlaceDelay == 2) && !(mtProject.values.delayParams & 0b01000000))
-            MP->selectedPlaceDelay = 1;
-        else if ((MP->selectedPlaceDelay == 3) && (mtProject.values.delayParams & 0b01000000))
-            MP->selectedPlaceDelay = 2;
-
-        MP->refreshDelayFrame();
+        // Snake Leg: soft buttons select on the delay pages; arrows do not walk
+        return;
     }
     else if (MP->isReverbScreen)
     {
@@ -643,15 +643,8 @@ static void functRight()
 
     if (MP->isDelayScreen)
     {
-        if (MP->selectedPlaceDelay < MP->frameData.placesCount - 1)
-            MP->selectedPlaceDelay++;
-
-        if ((MP->selectedPlaceDelay == 2) && !(mtProject.values.delayParams & 0b01000000))
-            MP->selectedPlaceDelay = 3;
-        else if ((MP->selectedPlaceDelay == 3) && (mtProject.values.delayParams & 0b01000000))
-            MP->selectedPlaceDelay = 4;
-
-        MP->refreshDelayFrame();
+        // Snake Leg: soft buttons select on the delay pages; arrows do not walk
+        return;
     }
     else if (MP->isReverbScreen)
     {
@@ -745,8 +738,13 @@ static void functUp()
 
     if (MP->isDelayScreen)
     {
-        switch (MP->selectedPlaceDelay)
+        switch (MP->delayParamId())
         {
+            case kDelayParamMix: MP->changeDelayMix(1); break;
+            case kDelayParamLowCut: MP->changeDelayLowCut(1); break;
+            case kDelayParamSat: MP->changeDelaySaturation(-1); break;
+            case kDelayParamDrive: MP->changeDelayDrive(1); break;
+            case kDelayParamWow: MP->changeDelayWow(1); break;
             case 0: MP->changeDelayPingPongEnable(-1); break;
             case 1: MP->changeDelaySyncEnable(-1); break;
             case 2: MP->changeDelayRate(-1); break;
@@ -849,8 +847,13 @@ static void functDown()
 
     if (MP->isDelayScreen)
     {
-        switch (MP->selectedPlaceDelay)
+        switch (MP->delayParamId())
         {
+            case kDelayParamMix: MP->changeDelayMix(-1); break;
+            case kDelayParamLowCut: MP->changeDelayLowCut(-1); break;
+            case kDelayParamSat: MP->changeDelaySaturation(1); break;
+            case kDelayParamDrive: MP->changeDelayDrive(-1); break;
+            case kDelayParamWow: MP->changeDelayWow(-1); break;
             case 0: MP->changeDelayPingPongEnable(1); break;
             case 1: MP->changeDelaySyncEnable(1); break;
             case 2: MP->changeDelayRate(1); break;
@@ -954,8 +957,13 @@ static void functDelete()
 
     if (MP->isDelayScreen)
     {
-        switch (MP->selectedPlaceDelay)
+        switch (MP->delayParamId())
         {
+            case kDelayParamMix: MP->setDefaultDelayMix(); break;
+            case kDelayParamLowCut: MP->setDefaultDelayLowCut(); break;
+            case kDelayParamSat: MP->setDefaultDelaySaturation(); break;
+            case kDelayParamDrive: MP->setDefaultDelayDrive(); break;
+            case kDelayParamWow: MP->setDefaultDelayWow(); break;
             case 0: MP->setDefaultDelayPingPongEnable(); break;
             case 1: MP->setDefaultDelaySyncEnable(); break;
             case 2: MP->setDefaultDelayRate(); break;
@@ -1253,6 +1261,9 @@ void cMasterParams::switchToDelayScreen()
     ip->setButtonObj(interfaceButton5, buttonPress, functSelectDelayFilter);
     ip->setButtonObj(interfaceButton6, buttonPress, functDelayLineIn);
     ip->setButtonObj(interfaceButton7, buttonPress, functDelayCancel);
+    // Snake Leg: buttons 1-6 select the values of the current page, 7 = More, 8 = Back
+    if (selectedPlaceDelay > 5)
+        selectedPlaceDelay = 0;
 
     keyboardManager.deactivateKeyboard();
 
@@ -1337,81 +1348,45 @@ static void functSwitchToDelayWindow()
 
 static void functSelectDelayPingpongEnable()
 {
-    if (MP->selectedPlaceDelay == 0) // zmienianie pozycji listy przyciskiem pod ekranem
-    {
-        MP->changeDelayPingPongEnable(1, true);
-    }
-
-    MP->selectedPlaceDelay = 0;
-    MP->refreshDelayFrame();
+    MP->delayButton(0);
 }
 
 static void functSelectDelaySyncEnable()
 {
-    if (MP->selectedPlaceDelay == 1) // zmienianie pozycji listy przyciskiem pod ekranem
-    {
-        MP->changeDelaySyncEnable(1, true);
-    }
-
-    MP->selectedPlaceDelay = 1;
-    MP->refreshDelayFrame();
+    MP->delayButton(1);
 }
 
 static void functSelectDelaySyncRate()
 {
-    if (!(mtProject.values.delayParams & 0b01000000))
-    {
-        return;
-    }
-
-    if (MP->selectedPlaceDelay == 2) // zmienianie pozycji listy przyciskiem pod ekranem
-    {
-        MP->changeDelayRate(1, true);
-    }
-
-    MP->selectedPlaceDelay = 2;
-    MP->refreshDelayFrame();
+    MP->delayButton(2);
 }
 
 static void functSelectDelayTime()
 {
-    if (mtProject.values.delayParams & 0b01000000)
-    {
-        return;
-    }
-    MP->selectedPlaceDelay = 3;
-    MP->refreshDelayFrame();
+    MP->delayButton(3);
 }
 
 static void functSelectDelayFeedback()
 {
-    MP->selectedPlaceDelay = 4;
-    MP->refreshDelayFrame();
+    MP->delayButton(4);
 }
 
 static void functSelectDelayFilter()
 {
-    MP->selectedPlaceDelay = 5;
-    MP->refreshDelayFrame();
+    MP->delayButton(5);
 }
 
+// button 7: More (the other page, its first value selected)
 static void functDelayLineIn()
 {
-    if (MP->buttons->isButtonPressed(interfaceButtonShift))
-    {
-        mtProject.values.lineInDelaySendMute = !mtProject.values.lineInDelaySendMute;
-        engine.refreshLineInStreamDelaySend();
-        MP->showLineInDelaySend();
-    }
-    else
-    {
-        MP->selectedPlaceDelay = 6;
-        MP->refreshDelayFrame();
-    }
+    MP->delayPage = MP->delayPage ? 0 : 1;
+    MP->selectedPlaceDelay = 0;
+    MP->showDelayScreen();
 }
 
 static void functDelayCancel()
 {
+    MP->delayPage = 0;
     MP->switchToMaster();
 }
 

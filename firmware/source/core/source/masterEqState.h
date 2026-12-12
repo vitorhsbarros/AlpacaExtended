@@ -7,6 +7,15 @@
 #include "masterEqDsp.h"
 #include "masterStereo.h"
 
+// Snake Leg: the extra Master Delay controls (page 2). Mix is Tracker CE's own delayVolume.
+struct DelayExtSettings
+{
+    uint16_t lowCutHz = 20; // 20 = off
+    uint8_t satMode = 0;    // 0 off, 1 analog, 2 tape
+    uint8_t drive = 40;     // %
+    uint8_t wow = 25;       // %, Tape only
+};
+
 struct strMasterEqSettings
 {
     masterEq::BandSettings band[masterEq::kBands];
@@ -16,6 +25,7 @@ struct strMasterEqSettings
     masterEq::BusCompSettings busComp; // after the EQ and Drive, off by default
     masterEq::StereoSettings stereo;   // Stereo & Filter, last before the limiter; neutral
     uint8_t spectrum = 0;              // EQ analyzer: 0 off, 1 pre, 2 post
+    DelayExtSettings delayExt;         // Master Delay page 2
 };
 
 extern strMasterEqSettings masterEqSettings;
@@ -33,5 +43,6 @@ void masterEqApplyBusComp();
 void masterEqApplyStereo();
 void masterEqApplySpectrum(); // the analyzer tap (only fed while the EQ screen shows it)
 void masterEqApplyAll();
+void masterEqApplyDelayExt();
 
 #endif /* SOURCE_MASTEREQSTATE_H_ */

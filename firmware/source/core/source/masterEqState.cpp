@@ -44,6 +44,7 @@ void masterEqResetAll()
     masterEqSettings.busComp = masterEq::BusCompSettings();
     masterEqSettings.stereo = masterEq::StereoSettings();
     masterEqSettings.spectrum = 0;
+    masterEqSettings.delayExt = DelayExtSettings();
     masterEqApplyAll();
 }
 
@@ -83,6 +84,21 @@ void masterEqApplySpectrum()
     masterEqMarkChanged();
 }
 
+static void applyDelayExt()
+{
+    const DelayExtSettings& d = masterEqSettings.delayExt;
+    AudioEffectShortDelay* delay = engine.getMixerAndFx()->getDelay();
+    delay->setLowCutFrequency(d.lowCutHz);
+    delay->setSaturation(d.satMode, d.drive / 100.0f);
+    delay->setWow(d.wow / 100.0f);
+}
+
+void masterEqApplyDelayExt()
+{
+    applyDelayExt();
+    masterEqMarkChanged();
+}
+
 void masterEqApplyAll()
 {
     masterEq::Processor& p = engine.getMasterEq();
@@ -93,4 +109,5 @@ void masterEqApplyAll()
     p.setDrive(masterEqSettings.drive);
     applyBusComp();
     engine.getStereo().set(masterEqSettings.stereo);
+    applyDelayExt();
 }

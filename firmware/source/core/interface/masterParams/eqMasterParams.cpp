@@ -276,6 +276,9 @@ void cMasterParams::eqShowScreen()
 
 void cMasterParams::eqHideScreen()
 {
+    if (delayMoreOn)
+        masterMoreLabel(false); // leaving the Master Delay pages
+    delayMoreOn = false;
     eqSpectrumTap(false);
     stereoHide();
     compHide();

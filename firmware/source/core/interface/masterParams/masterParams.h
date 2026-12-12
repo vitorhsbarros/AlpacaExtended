@@ -21,6 +21,17 @@ const char* masterClipName(uint8_t type); // gMasterParams.cpp
 #undef MAX_SELECT_NODES
 #define MAX_SELECT_NODES 7
 
+// Snake Leg Master Delay: ids for the values added to the stock delay page (stock ids 0-6:
+// PingPong, Sync, Rate, Time, Feedback, Filter (High cut), Line in)
+enum : uint8_t
+{
+    kDelayParamMix = 7,
+    kDelayParamLowCut,
+    kDelayParamSat,
+    kDelayParamDrive,
+    kDelayParamWow
+};
+
 class cMasterParams : public ModuleBase
 {
 
@@ -203,6 +214,27 @@ class cMasterParams : public ModuleBase
     };
 
     uint8_t selectedPlaceDelay;
+    // Snake Leg Master Delay pages: 0 = PingPong..Mix, 1 = Low cut..Line in
+    uint8_t delayPage = 0;
+    bool delayMoreOn = false; // label 7 shows the More style
+    uint8_t delayParamId() const; // stock place ids 0-6 plus kDelayParam* below
+    void showDelayLowCut();
+    void showDelaySaturation();
+    void showDelayDrive();
+    void showDelayWow();
+    void showDelayMix();
+    void changeDelayLowCut(int16_t val);
+    void changeDelaySaturation(int16_t val);
+    void changeDelayDrive(int16_t val);
+    void changeDelayWow(int16_t val);
+    void changeDelayMix(int16_t val);
+    void setDefaultDelayLowCut();
+    void setDefaultDelaySaturation();
+    void setDefaultDelayDrive();
+    void setDefaultDelayWow();
+    void setDefaultDelayMix();
+    void delayButton(uint8_t column);
+    char delayExtVal[6][12];
     uint8_t selectedPlaceReverb;
     uint8_t selectedPlaceLimiter;
     uint8_t selectedPlaceEqualizer;
