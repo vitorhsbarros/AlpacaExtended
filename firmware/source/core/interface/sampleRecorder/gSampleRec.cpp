@@ -290,6 +290,13 @@ void cSampleRecorder::showDefaultScreen()
         {
             hideRadio();
 
+#ifdef TRACKER_MINI
+            if (isMasterMix() && (selectedPlace == RADIO_COL1 || selectedPlace == RADIO_COL2))
+            {
+                // Master Mix Start / Length stay selectable (showMasterRecLists checks them).
+            }
+            else
+#endif
             if (selectedPlace == RADIO_COL1 || selectedPlace == RADIO_COL2 ||
                 selectedPlace == RADIO_COL3)
             {
