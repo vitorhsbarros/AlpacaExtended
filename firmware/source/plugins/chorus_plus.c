@@ -11,7 +11,7 @@
 const PluginParam PLUGIN_PARAMS[10] = {
     PTFX_PARAM_LIST("Mode", 0, "Chorus|Ensemble|Vibrato"),
     PTFX_PARAM_FLOAT("Rate", 0.05f, 10.0f, 0.6f, 0.05f, "Hz"),
-    PTFX_PARAM_LIST("Sync", 0, SF_SYNC_LIST),
+    PTFX_PARAM_LIST("Sync", 0, "Off|8 bars|4 bars|2 bars|1 bar|1/2|1/4|1/8|1/16"),
     PTFX_PARAM_INT("Depth", 0.0f, 100.0f, 50.0f, 1.0f, "%"),
     PTFX_PARAM_INT("Voices", 1.0f, 4.0f, 2.0f, 1.0f, ""),
     PTFX_PARAM_FLOAT("Delay", 3.0f, 40.0f, 12.0f, 0.5f, "ms"),

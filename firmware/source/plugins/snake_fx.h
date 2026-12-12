@@ -200,8 +200,9 @@ static inline const int16_t* sf_source(const PtfxHostApi* h, uint8_t ch, uint32_
 }
 
 // ---- LFO shared by the modulation effects ----
-// Sync list used by Chorus+, Flanger+ and Phaser: index 0 = free (Rate in Hz)
-#define SF_SYNC_LIST "Off|8 bars|4 bars|2 bars|1 bar|1/2|1/4|1/8|1/16"
+// Sync list used by Chorus+, Flanger+ and Phaser (index 0 = free, Rate in Hz):
+// "Off|8 bars|4 bars|2 bars|1 bar|1/2|1/4|1/8|1/16". Write it out as a string literal in
+// PLUGIN_PARAMS: ptfx_builder.py reads the source text and skips a parameter given by a macro.
 static inline float sf_sync_hz(int idx, float freeHz, const PtfxHostApi* h)
 {
     static const float beats[9] = { 0.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f };

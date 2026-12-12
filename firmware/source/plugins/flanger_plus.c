@@ -9,7 +9,7 @@
 
 const PluginParam PLUGIN_PARAMS[9] = {
     PTFX_PARAM_FLOAT("Rate", 0.02f, 10.0f, 0.25f, 0.02f, "Hz"),
-    PTFX_PARAM_LIST("Sync", 0, SF_SYNC_LIST),
+    PTFX_PARAM_LIST("Sync", 0, "Off|8 bars|4 bars|2 bars|1 bar|1/2|1/4|1/8|1/16"),
     PTFX_PARAM_INT("Depth", 0.0f, 100.0f, 70.0f, 1.0f, "%"),
     PTFX_PARAM_FLOAT("Manual", 0.1f, 10.0f, 1.5f, 0.1f, "ms"),
     PTFX_PARAM_INT("Fdbk", -95.0f, 95.0f, 60.0f, 1.0f, "%"),

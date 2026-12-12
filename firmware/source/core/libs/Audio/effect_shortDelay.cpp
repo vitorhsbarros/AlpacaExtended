@@ -144,7 +144,10 @@ AUDIO_CORE_FLASH void AudioEffectShortDelay::setSaturation(uint8_t mode, float d
 
     // 0 .. +24 dB into the clipper, back down after it: small signals pass at
     // unity, peaks get rounded off and the repeats thicken as they circulate.
-    float gain = 1.0f + drive * 15.0f;
+    // Drive in dB (0..+24 dB) so every step changes the colour by the same amount; the first
+    // quarter fades the saturated signal in (0 % = clean, no jump when switching it on).
+    float gain = powf(10.0f, drive * 24.0f / 20.0f);
+    float blend = drive < 0.25f ? drive * 4.0f : 1.0f;
     float bias = (mode == kSaturationTape) ? 0.25f * drive : 0.0f;
     // Tape: each pass loses some top end (14 kHz at no drive, 6 kHz at full)
     float tapeCut = 14000.0f - 8000.0f * drive;
@@ -155,6 +158,7 @@ AUDIO_CORE_FLASH void AudioEffectShortDelay::setSaturation(uint8_t mode, float d
     satInvGain = 1.0f / gain;
     satBias = bias;
     satBiasOut = softClip(bias);
+    satBlend = blend;
     tapeLpCoeff = 1.0f - expf(-2.0f * (float)M_PI * tapeCut / 44100.0f);
     AudioInterrupts();
 }
@@ -174,7 +178,8 @@ inline float AudioEffectShortDelay::saturate(float x) const
 {
     // x in int16 units
     float u = x * (1.0f / 32768.0f) * satGain + satBias;
-    return (softClip(u) - satBiasOut) * satInvGain * 32768.0f;
+    float y = (softClip(u) - satBiasOut) * satInvGain * 32768.0f;
+    return x + (y - x) * satBlend;
 }
 
 AUDIO_CORE_FLASH void AudioEffectShortDelay::resetFilters()

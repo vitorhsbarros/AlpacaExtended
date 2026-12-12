@@ -142,8 +142,11 @@ int32_t plugin_process_block(const int16_t** in, int16_t** out, uint32_t samples
     float yy = h->cosf(Qc) / (1.0f + h->sinf(Qc));
     float lpA0 = (1.0f - yy) * 0.5f, lpB1 = -yy;
     float tapeK = sf_lp_coeff(14000.0f - 8000.0f * drive, h);
-    float gain = 1.0f + drive * 15.0f;
+    // Drive in dB (0..+24) so each step changes the colour by the same amount, and the first
+    // quarter fades the saturated signal in, so 0 % is clean and there is no jump at Off -> on.
+    float gain = h->powf(10.0f, drive * 24.0f / 20.0f);
     float inv = 1.0f / gain;
+    float blend = drive < 0.25f ? drive * 4.0f : 1.0f;
     float bias = (mode == 2) ? 0.25f * drive : 0.0f;
     float biasOut = sf_softclip(bias);
 
@@ -209,8 +212,10 @@ int32_t plugin_process_block(const int16_t** in, int16_t** out, uint32_t samples
         }
         if (mode != 0)
         {
-            wL = (sf_adaa_clip(&s_adaa[0], wL * (1.0f / 32768.0f) * gain + bias, h) - biasOut) * inv * 32768.0f;
-            wR = (sf_adaa_clip(&s_adaa[1], wR * (1.0f / 32768.0f) * gain + bias, h) - biasOut) * inv * 32768.0f;
+            float sL = (sf_adaa_clip(&s_adaa[0], wL * (1.0f / 32768.0f) * gain + bias, h) - biasOut) * inv * 32768.0f;
+            float sR = (sf_adaa_clip(&s_adaa[1], wR * (1.0f / 32768.0f) * gain + bias, h) - biasOut) * inv * 32768.0f;
+            wL += (sL - wL) * blend;
+            wR += (sR - wR) * blend;
         }
         s_mem->line[0][s_head] = sf_to16(wL);
         s_mem->line[1][s_head] = sf_to16(wR);

@@ -95,6 +95,7 @@ class AudioEffectShortDelay : public AudioStream
     float satInvGain = 1.0f;
     float satBias = 0.0f;
     float satBiasOut = 0.0f;
+    float satBlend = 1.0f; // saturated share, fades in over the first quarter of Drive
     float tapeLpCoeff = 1.0f; // extra high loss per pass in Tape mode
 
     // wow (Tape mode)
