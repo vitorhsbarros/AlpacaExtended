@@ -994,6 +994,7 @@ class Sequencer
 
     uint8_t isTrackEngineMuted(uint8_t track);
     bool isSongSlotMuted(uint8_t row); // Snake Leg
+    bool isSongSlotCutStep(int16_t pos, int16_t lastStep); // Snake Leg
 
     void stopAllOpenNotes(void);
     void stopOpenNoteOnTrack(int track, bool leaveStepOpen = false);

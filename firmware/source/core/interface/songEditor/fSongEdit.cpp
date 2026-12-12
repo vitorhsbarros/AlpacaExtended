@@ -514,7 +514,7 @@ static void functAddSlot()
     {
         const bool empty = isShiftPressed && firstEmptyPatternFound;
         songRepeatInsert(SE->selectedSongPosition + 1,
-                         empty ? 1 : songRepeatTimes(SE->selectedSongPosition),
+                         empty ? 1 : songRepeatCode(SE->selectedSongPosition),
                          empty ? 0 : songSlotMute[SE->selectedSongPosition]);
     }
 
@@ -1244,8 +1244,7 @@ void cSongEditor::changeSelectedRepeat(int value)
         return;
     }
 
-    const int count = songRepeatTimes(selectedSongPosition) + value;
-    songRepeatSet(selectedSongPosition, count);
+    songRepeatStep(selectedSongPosition, value); // 1/8, 1/4, 1/2, x1 .. x99
 
     refreshRepeatLabel();
     display.refreshControl(songPlayerControl);
@@ -1789,7 +1788,11 @@ static void functDelete()
     }
     else if (SE->selectedPlace == 3) // Snake Leg: Delete sets the slot back to x1
     {
-        SE->changeSelectedRepeat(-kSongRepeatMax);
+        if (SE->editMode)
+        {
+            songRepeatSet(SE->selectedSongPosition, 1);
+            SE->changeSelectedRepeat(0);
+        }
     }
 }
 
