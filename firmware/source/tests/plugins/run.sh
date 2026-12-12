@@ -27,3 +27,9 @@ render granular.c gran_default
 render granular.c gran_wide 200 40 0 12 1 50 600 100
 render reverse_swell.c swell_default
 render reverse_swell.c swell_long 4 90 30 90 100 90 60
+render chorus_plus.c chorus_default
+render chorus_plus.c chorus_ensemble_sync 1 - 6 60 3
+render flanger_plus.c flanger_default
+render flanger_plus.c flanger_neg_sync - 5 80 1 -80
+render phaser.c phaser_default
+render phaser.c phaser_12_sync 4 - 6 90 500 70

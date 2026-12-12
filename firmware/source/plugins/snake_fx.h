@@ -199,4 +199,60 @@ static inline const int16_t* sf_source(const PtfxHostApi* h, uint8_t ch, uint32_
     return 0;
 }
 
+// ---- LFO shared by the modulation effects ----
+// Sync list used by Chorus+, Flanger+ and Phaser: index 0 = free (Rate in Hz)
+#define SF_SYNC_LIST "Off|8 bars|4 bars|2 bars|1 bar|1/2|1/4|1/8|1/16"
+static inline float sf_sync_hz(int idx, float freeHz, const PtfxHostApi* h)
+{
+    static const float beats[9] = { 0.0f, 32.0f, 16.0f, 8.0f, 4.0f, 2.0f, 1.0f, 0.5f, 0.25f };
+    if (idx <= 0 || idx > 8)
+        return freeHz;
+    return sf_tempo(h) / 60.0f / beats[idx];
+}
+
+// shape 0 sine, 1 triangle, 2 smooth random; phase 0..1, returns -1..1
+typedef struct
+{
+    float rndA, rndB;
+    uint32_t seed;
+    float lastPh;
+} SfLfoRnd;
+
+static inline float sf_lfo(int shape, float ph, SfLfoRnd* r, const PtfxHostApi* h)
+{
+    if (shape == 1)
+        return ph < 0.5f ? 4.0f * ph - 1.0f : 3.0f - 4.0f * ph;
+    if (shape == 2 && r)
+    {
+        if (ph < r->lastPh)
+        {
+            r->rndA = r->rndB;
+            r->rndB = sf_rand(&r->seed);
+        }
+        r->lastPh = ph;
+        float t = ph * ph * (3.0f - 2.0f * ph);
+        return r->rndA + (r->rndB - r->rndA) * t;
+    }
+    return h->sinf(SF_TWO_PI * ph);
+}
+
+static inline float sf_wrap01(float x)
+{
+    while (x >= 1.0f)
+        x -= 1.0f;
+    while (x < 0.0f)
+        x += 1.0f;
+    return x;
+}
+
+// fractional read from a power-of-two float ring, d samples behind head
+static inline float sf_ring_read(const float* buf, uint32_t mask, uint32_t head, float d)
+{
+    uint32_t w = (uint32_t)d;
+    float fr = d - (float)w;
+    float a = buf[(head - w) & mask];
+    float b = buf[(head - w - 1) & mask];
+    return a + (b - a) * fr;
+}
+
 #endif
