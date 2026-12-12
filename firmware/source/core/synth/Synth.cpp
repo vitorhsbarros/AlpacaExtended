@@ -3,6 +3,7 @@
 #include "Synth.h"
 #include "FileSystemAdapter.h"
 #include "MidiAdapter.h"
+#include "SynthActivity.h"
 #include "config.h"
 
 #include "fileTransfer.h"
@@ -152,7 +153,44 @@ std::vector<std::string_view> Synth::getPatchList(int part)
 {
     newFileManager.createPatchesFolder();
 
-    return patchStore->listPatchesByType(*parts[part].instrumentTypeId);
+    auto list = patchStore->listPatchesByType(*parts[part].instrumentTypeId);
+    if (list.empty())
+    {
+        // Snake Leg: write an engine's factory presets the first time its list is opened.
+        const auto type = parts[part].instrumentTypeId;
+        std::span<const polysynth::EnginePreset> presets;
+        if (type == polysynth::kSwarmSynth) presets = polysynth::swarmPresets();
+        else if (type == polysynth::kFm6Synth) presets = polysynth::fm6Presets();
+        else if (type == polysynth::kScanSynth) presets = polysynth::scanPresets();
+        else if (type == polysynth::kPd8Synth) presets = polysynth::pd8Presets();
+        if (!presets.empty())
+        {
+            installFactoryPresets(*type, presets);
+            list = patchStore->listPatchesByType(*type);
+        }
+    }
+    return list;
+}
+
+void Synth::installFactoryPresets(int typeId, std::span<const polysynth::EnginePreset> presets)
+{
+    for (const auto& preset : presets)
+    {
+        std::unique_ptr<polysynth::Patch> patch = patchStore->createPatch(typeId);
+        if (!patch)
+        {
+            return;
+        }
+        patch->startBatchUpdate();
+        for (int i = 0; i < preset.count; ++i)
+        {
+            patch->setParamValue(preset.values[i].paramId,
+                                 preset.values[i].value,
+                                 polysynth::Patch::ParamChangeSource::kPatchAssign);
+        }
+        patch->finishBatchUpdate();
+        patchStore->savePatch(preset.name, *patch);
+    }
 }
 
 bool Synth::loadPatch(int part, const char* name)
@@ -251,8 +289,15 @@ void Synth::saveDirtyWorkspacePatches()
     }
 }
 
+void Synth::setPatchDirty(int part)
+{
+    parts[part].patchDirty = true;
+    synthActivity.poke(part); // a patch edit: keep rendering while it settles
+}
+
 void Synth::setVoiceCount(int part, int voiceCount)
 {
+    synthActivity.poke(part);
     if (parts[part].instrument->getVoiceCount() != voiceCount)
     {
         DISABLE_AUDIO_INTERRUPTS();
@@ -306,6 +351,7 @@ void Synth::setPatch(int part, std::shared_ptr<polysynth::Patch> patch, std::str
 {
     parts[part].patch = std::move(patch);
     parts[part].patchName = std::move(name);
+    synthActivity.poke(part);
 
     //    updateCCDefaults(part);
 }
@@ -408,6 +454,7 @@ void Synth::updateToSettings(strMtValues& settings, bool resetAllVoices)
         setVoiceCount(part, partSettings.voiceCount);
         parts[part].patchName = settings.synthPart[part].patchName;
     }
+    synthActivity.pokeAll();
 }
 
 #endif

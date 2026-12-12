@@ -37,8 +37,10 @@ const uint8_t PRODUCT_VER_3 = FW_VER_PATCH;
 const uint8_t PRODUCT_BETA = FW_VER_BETA;
 
 //=====================================================================
-const char firmwareVersionLabelFormat[] = "%d.%d.%d " FW_EDITION_NAME;
-const char firmwareVersionLabelFormatBeta[] = "%d.%d.%d " FW_EDITION_NAME " beta %d";
+// Snake Leg: the firmware's own name in the version label (start screen, Config).
+#define FW_DISPLAY_NAME "Snake Leg"
+const char firmwareVersionLabelFormat[] = "%d.%d.%d " FW_DISPLAY_NAME;
+const char firmwareVersionLabelFormatBeta[] = "%d.%d.%d " FW_DISPLAY_NAME " beta %d";
 
 const uint8_t PROJECT_FILE_VERSION = 17;   // wersja struktury pliku projektu
 const uint8_t INSTRUMENT_FILE_VERSION = 9; // wersja struktury pliku instrumentu
@@ -72,7 +74,8 @@ const uint32_t NDLR_RECORDING_MEMORY_SIZE = 128 * 1024;
 #else
 const uint32_t NDLR_RECORDING_MEMORY_SIZE = 0;
 #endif
-const uint32_t SAMPLE_MEMORY_SIZE = ((60 * 1024 - 64) * 1024) - NDLR_RECORDING_MEMORY_SIZE;
+// Snake Leg: 32 KB less than stock, for the master pages' screen data (__BSS(EXTERNAL_RAM)).
+const uint32_t SAMPLE_MEMORY_SIZE = ((60 * 1024 - 96) * 1024) - NDLR_RECORDING_MEMORY_SIZE;
 #endif
 
 const uint32_t DELAY_MEMORY_SIZE = (3 * 512 * 1024);               // 1,5 MB

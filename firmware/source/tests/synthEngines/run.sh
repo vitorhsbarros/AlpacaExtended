@@ -1,0 +1,16 @@
+#!/bin/sh
+# Host check for the SWRM and FM6 engines: renders every factory preset to a WAV file and prints the
+# per-voice render cost on this machine. Needs a Tracker CE v1.0.0 checkout (for the PolySynth
+# SDK headers). Usage: run.sh /path/to/tracker-ce [output dir]
+set -e
+HERE=$(cd "$(dirname "$0")" && pwd)
+TCE=${1:?path to tracker-ce v1.0.0}
+OUT=${2:-/tmp/engine_wav}
+CORE="$HERE/../../core"
+STUB=/tmp/swarmSynthStub
+mkdir -p "$STUB" "$OUT"
+printf '#pragma once\n#define FEATURE_SYNTH 1\n#define WAVE 1\n#define PRODUCT WAVE\n' > "$STUB/config.h"
+g++ -std=c++20 -O2 -I"$STUB" -I"$CORE/synth/engines" -I"$TCE/synth/include" -I"$TCE/util/include" \
+    -I"$TCE/util/3rdparty" -I"$TCE/util/3rdparty/fmt/include" -DFMT_HEADER_ONLY -include "$STUB/config.h" \
+    "$HERE/render_presets.cpp" "$CORE/synth/engines/SwarmSynthVoice.cpp" "$CORE/synth/engines/Fm6SynthVoice.cpp" "$CORE/synth/engines/EngineChorus.cpp" "$CORE/synth/engines/ScanSynthVoice.cpp" "$CORE/synth/engines/Pd8SynthVoice.cpp" -o /tmp/engines_render
+/tmp/engines_render "$OUT"

@@ -1,3 +1,5 @@
+#include "songRepeat.h"
+#include "masterEqStore.h"
 #include "fileManagerDefs.h"
 #include "mtStructs.h"
 
@@ -35,6 +37,8 @@ void cFileManager::saveProjectFileToWorkspace()
 
         if (saveStatus == fileTransferEnd)
         {
+            masterEqSaveFile(cMasterEqFileNameInWorkspace); // Alpaca
+            songRepeatSaveFile(cSongRepeatFileNameInWorkspace); // Snake Leg
             clearProjectChangedFlag();
             return;
         }
@@ -246,6 +250,7 @@ void cFileManager::getDefaultProject(struct strMtProject* source)
 void cFileManager::getDefaultSong(struct strSong* source)
 {
     source->playlistPos = 0;
+    songRepeatReset(); // Snake Leg: every slot plays once
 
     memset(source->playlist, 0, SONG_MAX);
 

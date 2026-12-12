@@ -28,7 +28,7 @@
 #ifndef TRACKER_MINI
 #include "images/poly_logo_160x172_L8.h"
 #else
-#include "images/alpaca_logo_172x172_L8.h"
+#include "images/snake_leg_logo_151x186_L8.h"
 #endif
 #include "CompressionRLE.h"
 #include "images/arrowIcons.h"
@@ -75,6 +75,14 @@
 #include "images/synth_shaper_18x18_L4.h"
 #include "images/chip_med_108x40_L2.h"
 #include "images/chip_mini_nomark_80x28_L2.h"
+#include "images/swrm_med_108x40_L2.h"
+#include "images/swrm_mini_nomark_80x28_L2.h"
+#include "images/fm6_med_108x40_L2.h"
+#include "images/fm6_mini_nomark_80x28_L2.h"
+#include "images/scan_med_108x40_L2.h"
+#include "images/scan_mini_nomark_80x28_L2.h"
+#include "images/pd8_med_108x40_L2.h"
+#include "images/pd8_mini_nomark_80x28_L2.h"
 
 #endif
 
@@ -151,13 +159,13 @@ const strBitmap bitmaps[displayBitmapsCount] = {
     },
 #else
     {
-      alpaca_logo_172x172_l8,
+      snake_leg_logo_151x186_l8,
       80000,
-      29584,
-      172,
-      172,
+      28086,
+      151,
+      186,
       L8,
-      172,
+      151,
     },
 #endif
 
@@ -209,6 +217,14 @@ const strBitmap bitmaps[displayBitmapsCount] = {
     { synth_shaper_18x18_L4, 126900, 162, 18, 18, L4, 9 },
     { chip_mini_nomark_80x28_L2, 127100, 560, 80, 28, L2, 20 },
     { chip_med_108x40_L2, 127700, 1080, 108, 40, L2, 27 },
+    { swrm_mini_nomark_80x28_L2, 128800, 560, 80, 28, L2, 20 },
+    { swrm_med_108x40_L2, 129400, 1080, 108, 40, L2, 27 },
+    { fm6_mini_nomark_80x28_L2, 130500, 560, 80, 28, L2, 20 },
+    { fm6_med_108x40_L2, 131100, 1080, 108, 40, L2, 27 },
+    { scan_mini_nomark_80x28_L2, 132200, 560, 80, 28, L2, 20 },
+    { scan_med_108x40_L2, 132800, 1080, 108, 40, L2, 27 },
+    { pd8_mini_nomark_80x28_L2, 133900, 560, 80, 28, L2, 20 },
+    { pd8_med_108x40_L2, 134500, 1080, 108, 40, L2, 27 },
 
 #endif
 };

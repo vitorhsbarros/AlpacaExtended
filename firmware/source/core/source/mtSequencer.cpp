@@ -1,3 +1,4 @@
+#include "songRepeat.h"
 #include <algorithm>
 #include <numeric>
 
@@ -329,7 +330,8 @@ AUDIO_CORE_FLASH void Sequencer::play_microStep(int row)
         int instrument = playerRow.stepSent.instrument;
         if ((playerRow.noteLength != -1 && playerRow.noteTimer >= playerRow.noteLength) ||
             (isTrackEngineMuted(row) &&
-             (isMidiInstrument(instrument) || isSynthInstrument(instrument))))
+             (isMidiInstrument(instrument) || isSynthInstrument(instrument))) ||
+            isSongSlotMuted(row))
         {
             sendNoteOff(row, &playerRow.stepSent);
             playerRow.noteOpen = 0;
@@ -364,6 +366,12 @@ AUDIO_CORE_FLASH void Sequencer::play_microStep(int row)
                 player.sequencialSwitch_loaded = true;
             }
         }
+        else if (player.songMode && isSongSlotCutStep(playerRow.actual_pos, patternRow.length))
+        {
+            // Snake Leg: a 1/2, 1/4 or 1/8 slot ends here, like a Pattern Break on this step.
+            player.breakPattern = 1;
+            loadNextPattern(newFileManager.getNextSongPattern());
+        }
         else if (((playerRow.actual_pos == patternRow.length)) && player.songMode)
         {
             loadNextPattern(newFileManager.getNextSongPattern());
@@ -387,7 +395,7 @@ AUDIO_CORE_FLASH void Sequencer::play_microStep(int row)
 
     if (!playerRow.isActive)
         return;
-    if (isTrackEngineMuted(row))
+    if (isTrackEngineMuted(row) || isSongSlotMuted(row))
         return;
 
     // ************************************
@@ -1451,6 +1459,7 @@ void Sequencer::playSongFromPosition(uint8_t fromPos)
         newFileManager.setSongPos(fromPos);
     }
 
+    songFxApplySlot(fromPos); // Snake Leg
     player.songMode = 1;
     play();
 }
@@ -1480,6 +1489,7 @@ void Sequencer::continueSong(uint8_t songPos)
     newFileManager.setSongPos(songPos);
     player.songMode = 1;
     ENABLE_GLOBAL_INTERRUPTS();
+    songFxApplySlot(songPos); // Snake Leg
 }
 
 AUDIO_CORE_RAM void Sequencer::stopAllMidiOpenNotes(void)
@@ -1550,6 +1560,7 @@ void Sequencer::stop(void)
     songTimer.stop();
     stopAllOpenNotes();
     cancelFxes();
+    songFxApplySlot(-1); // Snake Leg: a slot's Performance FX end with playback
 
     player.isPlay = 0;
     player.isStop = 1;
@@ -1906,6 +1917,9 @@ void Sequencer::switchRowStep(uint8_t row) // przełączamy stepy w zależności
             switchRamPatternsNow();
             patternSwitched = true;
 
+            // Snake Leg: the new slot's Performance FX, before its first step plays.
+            songFxApplySlot(mtProject.song.playlistPos);
+
             if (player.performanceMode)
             {
                 for (uint8_t a = 0; a < kPerformanceTracks; a++)
@@ -1928,6 +1942,28 @@ void Sequencer::switchRowStep(uint8_t row) // przełączamy stepy w zależności
             PM->refreshTrackPattern = 1;
         }
     }
+}
+
+// Snake Leg: last step of a slot that plays only 1/2, 1/4 or 1/8 of its pattern.
+AUDIO_CORE_RAM bool Sequencer::isSongSlotCutStep(int16_t pos, int16_t lastStep)
+{
+    const uint8_t div = songRepeatDivider(mtProject.song.playlistPos);
+    if (div <= 1)
+    {
+        return false;
+    }
+    int16_t cut = (lastStep + 1) / div - 1;
+    if (cut < 0)
+    {
+        cut = 0;
+    }
+    return cut < lastStep && pos == cut;
+}
+
+// Snake Leg: the song slot now playing mutes this track (Song page, centre button).
+AUDIO_CORE_RAM bool Sequencer::isSongSlotMuted(uint8_t row)
+{
+    return player.songMode && player.isPlay && songSlotTrackMuted(mtProject.song.playlistPos, row);
 }
 
 AUDIO_CORE_FLASH void Sequencer::applyRowCustomFx(uint8_t tr, uint8_t stepInCustomOrder)
@@ -3352,6 +3388,11 @@ void Sequencer::switchRamPatternsNow()
     if (newSlotMaybe != -1 && current_song_pos != newSlotMaybe)
     {
         mtProject.song.playlistPos = (uint8_t)newSlotMaybe;
+        songRepeatPass = 0; // Snake Leg: a new slot starts on its first pass
+        if (player.songMode)
+        {
+            songFxApplySlot(newSlotMaybe);
+        }
     }
 }
 

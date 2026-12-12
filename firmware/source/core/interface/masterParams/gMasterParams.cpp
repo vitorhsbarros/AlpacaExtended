@@ -6,6 +6,7 @@
 #include "util_math.h"
 #include <cmath>
 #include <masterParams/masterParams.h>
+#include "masterEqState.h"
 
 static const uint16_t framesPlaces[8][4] = {
     { 0 + 1, 31, 800 / 8 - 3, 391 },
@@ -18,11 +19,12 @@ static const uint16_t framesPlaces[8][4] = {
     { (800 / 8) * 7 + 1, 31, 800 / 8 - 3, 391 },
 };
 
+static const char* const delaySatListTexts[3] = { "Off", "Analog", "Tape" };
 const char* const saturationListTexts[5] = { "Hard Clip",
                                              "Soft Clip",
                                              "Saturate",
                                              "Overdrive",
-                                             "Drive+"
+                                             "Overdrive 2"
 
 };
 
@@ -232,22 +234,43 @@ void cMasterParams::initDisplayControls()
     propLimiterSidechain.colors = nullptr;
     limiterSidechainList = display.createControl<cList>(&propLimiterSidechain);
 
-    saturationListData.linesCount = 5;
+    // Snake Leg: this list is the Master Delay page 2 Saturate list (column 2). The stock master
+    // Saturation list is not shown any more (Master button 6 opens Drive).
+    saturationListData.linesCount = 3;
     saturationListData.start = 0;
-    saturationListData.length = 5;
-    saturationListData.data = (char**)saturationListTexts;
+    saturationListData.length = 3;
+    saturationListData.data = (char**)delaySatListTexts;
 
     strControlProperties saturationListProperties;
     saturationListProperties.style =
       controlStyleBackground |
       (display.getTheme().bottomScreenShadow > 0 ? controlStyleBottomShadow : 0);
-    saturationListProperties.x = (800 / 8) * (5) + 2;
+    saturationListProperties.x = (800 / 8) * (2) + 2;
     saturationListProperties.y = 29;
     saturationListProperties.w = 800 / 8 - 3;
     saturationListProperties.h = 394;
     saturationListProperties.data = &saturationListData;
     saturationListProperties.colors = nullptr;
     saturationList = display.createControl<cList>(&saturationListProperties);
+
+    // Alpaca: one control for the master EQ, Drive and Bus Comp pages, created with the rest of
+    // the module's controls. The display destroys every module control on a module switch, so a
+    // handle kept from an earlier visit would point at some other control.
+    strControlProperties pagesProp;
+    pagesProp.colors = nullptr;
+    pagesProp.text = nullptr;
+    pagesProp.data = &masterEqView;
+    pagesProp.style = 0; // hidden until a page is opened
+    pagesProp.value = 0;
+    pagesProp.x = 0;
+    pagesProp.y = 30;
+    pagesProp.w = 800;
+    pagesProp.h = 394;
+    masterEqControl = display.createControl<cMasterPagesControl>(&pagesProp);
+    masterDriveControl = masterEqControl;
+    masterBusCompControl = masterEqControl;
+    eqDriveView = false;
+    eqCompView = false;
 }
 
 void cMasterParams::showMasterScreen()
@@ -257,7 +280,7 @@ void cMasterParams::showMasterScreen()
     display.setControlHide(delaySyncEnableList);
     display.setControlHide(delaySyncRateList);
     display.setControlHide(limiterSidechainList);
-    display.setControlShow(saturationList);
+    display.setControlHide(saturationList); // Alpaca: button 6 is the master Drive now
 
     display.refreshControl(saturationList);
 
@@ -278,10 +301,9 @@ void cMasterParams::showMasterScreen()
     display.setControlText2(label[3], "");
     display.setControlText(label[4], "EQ");
     display.setControlText2(label[4], " ");
-    display.setControlText(label[5], "Saturation");
-    display.setControlText2(label[5], " ");
+    masterDriveLabel();
     display.setControlText(label[6], "Bass Boost");
-    display.setControlText(label[7], "Space");
+    display.setControlText(label[7], "Stereo");
     display.setControlText2(label[7], " ");
 
     resizeToDefaultMaster();
@@ -450,53 +472,53 @@ void cMasterParams::showReverbScreen()
 
 void cMasterParams::showDelayScreen()
 {
-    display.setControlShow(delayPingpongEnableList);
-    display.setControlShow(delaySyncEnableList);
-    display.setControlShow(delaySyncRateList);
+    // Snake Leg: two pages. Page 1 PingPong, Sync, Rate, Time, Feedback, Mix; page 2 Low cut,
+    // High cut, Saturate, Drive, Wow, Line in. Button 7 = More (page dots), 8 = Back.
+    const bool page2 = delayPage != 0;
     display.setControlHide(limiterSidechainList);
-    display.setControlHide(saturationList);
-
+    if (page2)
+    {
+        display.setControlHide(delayPingpongEnableList);
+        display.setControlHide(delaySyncEnableList);
+        display.setControlHide(delaySyncRateList);
+        display.setControlShow(saturationList);
+    }
+    else
+    {
+        display.setControlShow(delayPingpongEnableList);
+        display.setControlShow(delaySyncEnableList);
+        display.setControlShow(delaySyncRateList);
+        display.setControlHide(saturationList);
+    }
     display.refreshControl(delayPingpongEnableList);
     display.refreshControl(delaySyncEnableList);
     display.refreshControl(delaySyncRateList);
+    display.refreshControl(saturationList);
 
     for (uint8_t i = 0; i < 8; i++)
     {
         barData[i].value = display.getTheme().white;
+        display.setControlColors(barControl[i], levelBarColors[i]);
     }
 
     titleBar->show();
-    titleBar->setTitle("Master Delay");
+    titleBar->setTitle(page2 ? "Master Delay 2/2" : "Master Delay 1/2");
 
-    display.setControlText(label[0], "PingPong");
-    display.setControlText(label[1], "Sync");
-    display.setControlText(label[2], "Rate");
-    display.setControlText(label[3], "Time");
-    display.setControlText(label[4], "Feedback");
-    display.setControlText(label[5], "Filter");
-    display.setControlText(label[6], "Line in");
+    static const char* const names1[6] = { "PingPong", "Sync", "Rate", "Time", "Feedback", "Mix" };
+    static const char* const names2[6] = { "Low cut", "High cut", "Saturate",
+                                           "Drive",   "Wow",      "Line in" };
+    for (uint8_t i = 0; i < 6; i++)
+    {
+        display.setControlText(label[i], page2 ? names2[i] : names1[i]);
+        display.setControlColors(label[i], display.getTheme().activeLabelsColors);
+    }
+    display.setControlText(label[6], "More");
+    display.setControlText2(label[6], " ");
     display.setControlText(label[7], "Back");
     display.setControlText2(label[7], " ");
 
     resizeToDefaultMaster();
     resizeBarControl(displayMode::masterValues);
-
-    if (mtProject.values.delayParams & 0b01000000)
-    {
-        display.setControlColors(label[2], display.getTheme().activeLabelsColors);
-        display.setControlColors(delaySyncRateList, display.getTheme().activeListColors);
-        display.setControlColors(label[3], display.getTheme().inactiveLabelsColors);
-        barData[3].value = display.getTheme().white;
-        display.setControlColors(barControl[3], levelBarColors[3]);
-    }
-    else
-    {
-        display.setControlColors(label[3], display.getTheme().activeLabelsColors);
-        barData[3].value = display.getTheme().white;
-        display.setControlColors(barControl[3], levelBarColors[3]);
-        display.setControlColors(label[2], display.getTheme().inactiveLabelsColors);
-        display.setControlColors(delaySyncRateList, display.getTheme().inactiveListColors);
-    }
 
     for (uint8_t i = 0; i < 8; i++)
     {
@@ -504,41 +526,47 @@ void cMasterParams::showDelayScreen()
         display.setControlStyle2(label[i],
                                  controlStyleCenterX | controlStyleCenterY | controlStyleFont2);
         display.setControlShow(label[i]);
-        display.refreshControl(label[i]);
 
-        if ((i == 3) || (i == 4) || (i == 5) || (i == 6))
-        {
+        bool bar = page2 ? (i == 0 || i == 1 || i == 3 || i == 4 || i == 5)
+                         : (i == 3 || i == 4 || i == 5);
+        if (bar)
             display.setControlShow(barControl[i]);
-        }
         else
-        {
             display.setControlHide(barControl[i]);
-        }
         display.refreshControl(barControl[i]);
     }
+    masterMoreData.dotIndicator.current = page2 ? 1 : 0;
+    masterMoreLabel(true);
+    delayMoreOn = true;
+    for (uint8_t i = 0; i < 8; i++)
+        display.refreshControl(label[i]);
 
     display.refreshControl(bgLabel);
-
     display.setControlValue(bgLabel, 255); // 0b11111111
 
-    showDelayFeedback();
-    showDelayTime();
-    showDelayPingPongEnable();
-    showDelaySyncEnable();
-    showDelayRate();
-    showDelayFilterFrequency();
-    showLineInDelaySend();
+    if (page2)
+    {
+        showDelayLowCut();
+        showDelayFilterFrequency();
+        showDelaySaturation();
+        showDelayDrive();
+        showDelayWow();
+        showLineInDelaySend();
+    }
+    else
+    {
+        showDelayPingPongEnable();
+        showDelaySyncEnable();
+        showDelayRate();
+        showDelayTime();
+        showDelayFeedback();
+        showDelayMix();
+    }
 
-    frameData.placesCount = 7;
+    frameData.placesCount = 6;
     frameData.startPlace = selectedPlaceDelay;
-    frameData.places[0] = &framesPlaces[0][0];
-    frameData.places[1] = &framesPlaces[1][0];
-    frameData.places[2] = &framesPlaces[2][0];
-    frameData.places[3] = &framesPlaces[3][0];
-    frameData.places[4] = &framesPlaces[4][0];
-    frameData.places[5] = &framesPlaces[5][0];
-    frameData.places[6] = &framesPlaces[6][0];
-    frameData.places[7] = &framesPlaces[7][0];
+    for (uint8_t i = 0; i < 8; i++)
+        frameData.places[i] = &framesPlaces[i][0];
 
     refreshDelayFrame();
 
@@ -551,9 +579,9 @@ void cMasterParams::showDelayScreen()
         display.refreshControl(trackNameLabel[i]);
     }
 
-    // empty space covers
-    display.setControlPosition(blankSpaceCover[0], (800 / 8) * 7 + 2, -1);
-    display.setControlSize(blankSpaceCover[0], (800 / 8) * 1 - 3, -1);
+    // empty space covers over the More and Back columns
+    display.setControlPosition(blankSpaceCover[0], (800 / 8) * 6 + 2, -1);
+    display.setControlSize(blankSpaceCover[0], (800 / 8) * 2 - 3, -1);
     display.setControlShow(blankSpaceCover[0]);
     display.refreshControl(blankSpaceCover[0]);
 
@@ -1188,10 +1216,26 @@ void cMasterParams::showVolume()
 
 void cMasterParams::showSaturationType()
 {
-    display.setControlValue(saturationList, mtProject.values.saturationType);
-    display.refreshControl(saturationList);
+    // Alpaca: button 6 shows and opens the master Drive instead of Tracker CE's Saturation.
+    masterDriveLabel();
+}
 
-    display.setControlText2(label[5], saturationListTexts[mtProject.values.saturationType]);
+const char* masterClipName(uint8_t type)
+{
+    return type < (uint8_t)SaturationType::kSaturationTypeEnd ? saturationListTexts[type] : saturationListTexts[0];
+}
+
+// Line 1: the master Drive (opened with button 6). Line 2: Tracker CE's mix-bus clip type,
+// set on the Drive's page 2.
+void cMasterParams::masterDriveLabel()
+{
+    const masterEq::DriveSettings& d = masterEqSettings.drive;
+    const char* drive = !d.enabled ? "Drive off" : (d.wholeMix ? "Drive mix" : "Drive EQ");
+    uint8_t clip = mtProject.values.saturationType;
+    if (clip >= (uint8_t)SaturationType::kSaturationTypeEnd)
+        clip = 0;
+    display.setControlText(label[5], drive);
+    display.setControlText2(label[5], saturationListTexts[clip]);
     display.refreshControl(label[5]);
 }
 
@@ -1208,14 +1252,14 @@ void cMasterParams::showBassBoost()
 
 void cMasterParams::showStereoBoost()
 {
-    uint8_t barValue = (uint8_t)map<int>(mtProject.values.stereoBoost, 0, 8, 0, 100);
-
-    sprintf(stereoBoostVal, "%d", mtProject.values.stereoBoost);
-
+    // Alpaca: button 8 opens the Stereo & Filter page; the bar shows its Width.
+    const float w = masterEqSettings.stereo.width;
+    uint8_t barValue = (uint8_t)(w * 50.0f + 0.5f);
+    snprintf(stereoBoostVal, sizeof(stereoBoostVal), "%d %%", (int)(w * 100.0f + 0.5f));
     display.setControlValue(barControl[7], barValue);
-    display.refreshControl(barControl[7]);
-
+    display.setControlText(label[7], "Stereo");
     display.setControlText2(label[7], stereoBoostVal);
+    display.refreshControl(barControl[7]);
     display.refreshControl(label[7]);
 }
 
@@ -1223,6 +1267,8 @@ void cMasterParams::showStereoBoost()
 
 void cMasterParams::showDelayPingPongEnable()
 {
+    if (delayPage != 0)
+        return; // page 1 value
     bool enable = (mtProject.values.delayParams & (0b10000000));
 
     if (enable)
@@ -1244,6 +1290,8 @@ void cMasterParams::showDelayPingPongEnable()
 }
 void cMasterParams::showDelaySyncEnable()
 {
+    if (delayPage != 0)
+        return; // page 1 value
     bool enable = (mtProject.values.delayParams & (0b01000000));
 
     if (enable)
@@ -1289,6 +1337,8 @@ void cMasterParams::showDelaySyncEnable()
 }
 void cMasterParams::showDelayRate()
 {
+    if (delayPage != 0)
+        return; // page 1 value
     uint8_t rateIdx = (mtProject.values.delayParams & (0b00111111));
 
     display.setControlValue(delaySyncRateList, rateIdx);
@@ -1299,6 +1349,8 @@ void cMasterParams::showDelayRate()
 }
 void cMasterParams::showDelayFeedback()
 {
+    if (delayPage != 0)
+        return; // page 1 value
     sprintf(delayFeedbackVal, "%d", mtProject.values.delayFeedback);
 
     uint8_t displayFeedbackTime = (uint8_t)map<int>(
@@ -1313,6 +1365,8 @@ void cMasterParams::showDelayFeedback()
 
 void cMasterParams::showDelayTime()
 {
+    if (delayPage != 0)
+        return; // page 1 value
     sprintf(delayTimeVal, "%d ms", mtProject.values.delayTime);
 
     uint8_t displayDelayTime = 0;
@@ -1339,11 +1393,13 @@ void cMasterParams::showDelayFilterFrequency()
     int displayedValue = map<int>(
       mtProject.values.delayFilterFrequency, DELAY_FILTER_FREQ_MIN, DELAY_FILTER_FREQ_MAX, 0, 100);
 
-    display.setControlValue(barControl[5], displayedValue);
-    display.refreshControl(barControl[5]);
+    if (delayPage == 0)
+        return; // High cut lives on page 2, column 2
+    display.setControlValue(barControl[1], displayedValue);
+    display.refreshControl(barControl[1]);
 
-    display.setControlText2(label[5], delayFilterFreqVal);
-    display.refreshControl(label[5]);
+    display.setControlText2(label[1], delayFilterFreqVal);
+    display.refreshControl(label[1]);
 }
 
 // mixer
@@ -1857,7 +1913,9 @@ void cMasterParams::showSynthGain(int synthIdx)
 
 void cMasterParams::showLineInDelaySend()
 {
-    const uint8_t pos = 6;
+    if (delayPage == 0)
+        return; // Line in lives on page 2, column 6
+    const uint8_t pos = 5;
     float valDb = calcLevelDecybelValue(mtProject.values.lineInDelaySend);
 
     if (buttons->isButtonPressed(interfaceButtonShift))
@@ -2023,6 +2081,7 @@ void cMasterParams::refreshOtherMixerVolume()
 
 void cMasterParams::hideControlUnderMenu()
 {
+    eqHideScreen();
     if (displayType == displayMode::mixerDelayReverb)
     {
         for (int idx = 0; idx < screenPositionCount; idx++)

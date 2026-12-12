@@ -71,6 +71,7 @@ static void functLimiterCancel();
 // equalizer
 static void functSelectEqualizerBand(uint8_t n, uint8_t state);
 static void functEqualizerCancel();
+static void functEqualizerBypass();
 
 static void functEncoder(int16_t value);
 static void functSwitchModule(uint8_t button);
@@ -140,6 +141,7 @@ static elapsedMillis refreshTimer;
 
 void cMasterParams::update()
 {
+    eqTick(); // Alpaca: live master EQ redraw for dynamic bands
 
     if (displayType == displayMode::mixer && !keyboardManager.getState())
     {
@@ -250,8 +252,11 @@ void cMasterParams::update()
 }
 
 // parametr options - przycisk modulu z ktorego nastapilo wejscie do mastera
+void masterPagesClearRam();
+
 void cMasterParams::start(uint32_t options)
 {
+    masterPagesClearRam(); // once: SDRAM screen data for the master pages
     moduleRefresh = 1;
 
     //	displayType = display_t::masterValues;
@@ -505,8 +510,15 @@ static void functEncoder(int16_t value)
 
     if (MP->isDelayScreen)
     {
-        switch (MP->selectedPlaceDelay)
+        switch (MP->delayParamId())
         {
+            case kDelayParamMix: MP->changeDelayMix(value); break;
+            case kDelayParamLowCut: MP->changeDelayLowCut(value); break;
+            case kDelayParamSat:
+                MP->changeDelaySaturation(interfaceGlobals.invertValForList ? -value : value);
+                break;
+            case kDelayParamDrive: MP->changeDelayDrive(value); break;
+            case kDelayParamWow: MP->changeDelayWow(value); break;
             case 0:
                 MP->changeDelayPingPongEnable(interfaceGlobals.invertValForList ? -value : value);
                 break;
@@ -548,7 +560,7 @@ static void functEncoder(int16_t value)
     }
     else if (MP->isEqualizerScreen)
     {
-        MP->changeEqualizerBandAdjust(MP->selectedPlaceEqualizer, value);
+        MP->eqChangeValue(value);
     }
     else
     {
@@ -576,15 +588,8 @@ static void functLeft()
 
     if (MP->isDelayScreen)
     {
-        if (MP->selectedPlaceDelay > 0)
-            MP->selectedPlaceDelay--;
-
-        if ((MP->selectedPlaceDelay == 2) && !(mtProject.values.delayParams & 0b01000000))
-            MP->selectedPlaceDelay = 1;
-        else if ((MP->selectedPlaceDelay == 3) && (mtProject.values.delayParams & 0b01000000))
-            MP->selectedPlaceDelay = 2;
-
-        MP->refreshDelayFrame();
+        // Snake Leg: soft buttons select on the delay pages; arrows do not walk
+        return;
     }
     else if (MP->isReverbScreen)
     {
@@ -602,9 +607,7 @@ static void functLeft()
     }
     else if (MP->isEqualizerScreen)
     {
-        if (MP->selectedPlaceEqualizer > 0)
-            MP->selectedPlaceEqualizer--;
-        MP->refreshEqualizerFrame();
+        MP->eqStepParam(-1); // Alpaca: left/right walk the values of the page
     }
     else
     {
@@ -640,15 +643,8 @@ static void functRight()
 
     if (MP->isDelayScreen)
     {
-        if (MP->selectedPlaceDelay < MP->frameData.placesCount - 1)
-            MP->selectedPlaceDelay++;
-
-        if ((MP->selectedPlaceDelay == 2) && !(mtProject.values.delayParams & 0b01000000))
-            MP->selectedPlaceDelay = 3;
-        else if ((MP->selectedPlaceDelay == 3) && (mtProject.values.delayParams & 0b01000000))
-            MP->selectedPlaceDelay = 4;
-
-        MP->refreshDelayFrame();
+        // Snake Leg: soft buttons select on the delay pages; arrows do not walk
+        return;
     }
     else if (MP->isReverbScreen)
     {
@@ -666,9 +662,7 @@ static void functRight()
     }
     else if (MP->isEqualizerScreen)
     {
-        if (MP->selectedPlaceEqualizer < MP->frameData.placesCount - 1)
-            MP->selectedPlaceEqualizer++;
-        MP->refreshEqualizerFrame();
+        MP->eqStepParam(1);
     }
     else
     {
@@ -744,8 +738,13 @@ static void functUp()
 
     if (MP->isDelayScreen)
     {
-        switch (MP->selectedPlaceDelay)
+        switch (MP->delayParamId())
         {
+            case kDelayParamMix: MP->changeDelayMix(1); break;
+            case kDelayParamLowCut: MP->changeDelayLowCut(1); break;
+            case kDelayParamSat: MP->changeDelaySaturation(-1); break;
+            case kDelayParamDrive: MP->changeDelayDrive(1); break;
+            case kDelayParamWow: MP->changeDelayWow(1); break;
             case 0: MP->changeDelayPingPongEnable(-1); break;
             case 1: MP->changeDelaySyncEnable(-1); break;
             case 2: MP->changeDelayRate(-1); break;
@@ -781,7 +780,7 @@ static void functUp()
     }
     else if (MP->isEqualizerScreen)
     {
-        MP->changeEqualizerBandAdjust(MP->selectedPlaceEqualizer, 1);
+        MP->eqArrowValue(1); // Alpaca: up/down change the value, as on the stock pages
     }
     else
     {
@@ -848,8 +847,13 @@ static void functDown()
 
     if (MP->isDelayScreen)
     {
-        switch (MP->selectedPlaceDelay)
+        switch (MP->delayParamId())
         {
+            case kDelayParamMix: MP->changeDelayMix(-1); break;
+            case kDelayParamLowCut: MP->changeDelayLowCut(-1); break;
+            case kDelayParamSat: MP->changeDelaySaturation(1); break;
+            case kDelayParamDrive: MP->changeDelayDrive(-1); break;
+            case kDelayParamWow: MP->changeDelayWow(-1); break;
             case 0: MP->changeDelayPingPongEnable(1); break;
             case 1: MP->changeDelaySyncEnable(1); break;
             case 2: MP->changeDelayRate(1); break;
@@ -885,7 +889,7 @@ static void functDown()
     }
     else if (MP->isEqualizerScreen)
     {
-        MP->changeEqualizerBandAdjust(MP->selectedPlaceEqualizer, -1);
+        MP->eqArrowValue(-1);
     }
     else
     {
@@ -953,8 +957,13 @@ static void functDelete()
 
     if (MP->isDelayScreen)
     {
-        switch (MP->selectedPlaceDelay)
+        switch (MP->delayParamId())
         {
+            case kDelayParamMix: MP->setDefaultDelayMix(); break;
+            case kDelayParamLowCut: MP->setDefaultDelayLowCut(); break;
+            case kDelayParamSat: MP->setDefaultDelaySaturation(); break;
+            case kDelayParamDrive: MP->setDefaultDelayDrive(); break;
+            case kDelayParamWow: MP->setDefaultDelayWow(); break;
             case 0: MP->setDefaultDelayPingPongEnable(); break;
             case 1: MP->setDefaultDelaySyncEnable(); break;
             case 2: MP->setDefaultDelayRate(); break;
@@ -990,7 +999,7 @@ static void functDelete()
     }
     else if (MP->isEqualizerScreen)
     {
-        MP->setDefaultEqualizerBandAdjust(MP->selectedPlaceEqualizer);
+        MP->eqResetValue();
     }
     else
     {
@@ -1051,38 +1060,22 @@ static void functSelectVolume(uint8_t state)
 
 static void functSwitchToLimiterScreen()
 {
-    MP->switchToLimiterScreen();
+    MP->switchToBusCompScreen(); // Alpaca: the Bus Comp pages; page 2 opens the limiter page
 }
 
 static void functSwitchToEqualizerScreen()
 {
+    MP->busCompOpen = false;
     MP->switchToEqualizerScreen();
 }
 
 static void functSelectSaturation()
 {
-    if (MP->selectedPlace == 5)
-    {
-        if ((int)mtProject.values.saturationType < (int)SaturationType::kSaturationTypeEnd - 1)
-        {
-            mtProject.values.saturationType++;
-        }
-        else
-        {
-            mtProject.values.saturationType = (uint8_t)SaturationType::kSaturationMin;
-        }
-
-        engine.setSaturationType((SaturationType)mtProject.values.saturationType);
-
-        newFileManager.setProjectStructChanged();
-
-        MP->showSaturationType();
-    }
-    else
-    {
-        MP->selectedPlace = 5;
-        MP->activateLabelsBorder();
-    }
+    // Alpaca: button 6 opens the master Drive pages (inside the EQ screen). Tracker CE's mix-bus
+    // clip type (its old Saturation) is on the Drive's page 2.
+    MP->busCompOpen = false;
+    MP->switchToEqualizerScreen();
+    MP->driveShow();
 }
 
 static void functSelectBassBoost()
@@ -1093,8 +1086,8 @@ static void functSelectBassBoost()
 
 static void functSelectStereoBoost()
 {
-    MP->selectedPlace = 7;
-    MP->activateLabelsBorder();
+    // Alpaca: button 8 opens the Master Stereo & Filter page (Tracker CE's Space is on it).
+    MP->switchToStereoScreen();
 }
 
 static void functSwitchModule(uint8_t button)
@@ -1169,6 +1162,7 @@ void cMasterParams::returnToScreen()
 }
 void cMasterParams::switchToMaster()
 {
+    eqHideScreen();
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonShift);
 
@@ -1193,6 +1187,7 @@ void cMasterParams::switchToMaster()
 }
 void cMasterParams::switchToMixer()
 {
+    eqHideScreen();
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
 
     ip->setButtonObj(interfaceButton0, functSoloMuteTrack);
@@ -1223,6 +1218,7 @@ void cMasterParams::switchToMixer()
 
 void cMasterParams::switchToMixerDelayReverb()
 {
+    eqHideScreen();
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonRec);
 
@@ -1253,6 +1249,7 @@ void cMasterParams::switchToMixerDelayReverb()
 
 void cMasterParams::switchToDelayScreen()
 {
+    eqHideScreen();
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonShift);
 
@@ -1264,6 +1261,9 @@ void cMasterParams::switchToDelayScreen()
     ip->setButtonObj(interfaceButton5, buttonPress, functSelectDelayFilter);
     ip->setButtonObj(interfaceButton6, buttonPress, functDelayLineIn);
     ip->setButtonObj(interfaceButton7, buttonPress, functDelayCancel);
+    // Snake Leg: buttons 1-6 select the values of the current page, 7 = More, 8 = Back
+    if (selectedPlaceDelay > 5)
+        selectedPlaceDelay = 0;
 
     keyboardManager.deactivateKeyboard();
 
@@ -1275,6 +1275,7 @@ void cMasterParams::switchToDelayScreen()
 
 void cMasterParams::switchToReverbScreen()
 {
+    eqHideScreen();
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonShift);
 
@@ -1295,6 +1296,7 @@ void cMasterParams::switchToReverbScreen()
 
 void cMasterParams::switchToLimiterScreen()
 {
+    eqHideScreen();
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
     ip->clearButton(interfaceButtonShift);
 
@@ -1322,12 +1324,17 @@ void cMasterParams::switchToEqualizerScreen()
     ip->setButtonObj(interfaceButton2, functSelectEqualizerBand);
     ip->setButtonObj(interfaceButton3, functSelectEqualizerBand);
     ip->setButtonObj(interfaceButton4, functSelectEqualizerBand);
+    ip->setButtonObj(interfaceButton5, functSelectEqualizerBand);
+    ip->setButtonObj(interfaceButton6, buttonPress, functEqualizerBypass);
 
     ip->setButtonObj(interfaceButton7, buttonPress, functEqualizerCancel);
 
     keyboardManager.deactivateKeyboard();
 
-    showEqualizerScreen();
+    // Alpaca: parametric master EQ screen (eqMasterParams.cpp), or the Bus Comp page on it
+    eqShowScreen();
+    if (busCompOpen)
+        compShow();
 
     displayType = displayMode::masterValues;
     isEqualizerScreen = true;
@@ -1341,81 +1348,45 @@ static void functSwitchToDelayWindow()
 
 static void functSelectDelayPingpongEnable()
 {
-    if (MP->selectedPlaceDelay == 0) // zmienianie pozycji listy przyciskiem pod ekranem
-    {
-        MP->changeDelayPingPongEnable(1, true);
-    }
-
-    MP->selectedPlaceDelay = 0;
-    MP->refreshDelayFrame();
+    MP->delayButton(0);
 }
 
 static void functSelectDelaySyncEnable()
 {
-    if (MP->selectedPlaceDelay == 1) // zmienianie pozycji listy przyciskiem pod ekranem
-    {
-        MP->changeDelaySyncEnable(1, true);
-    }
-
-    MP->selectedPlaceDelay = 1;
-    MP->refreshDelayFrame();
+    MP->delayButton(1);
 }
 
 static void functSelectDelaySyncRate()
 {
-    if (!(mtProject.values.delayParams & 0b01000000))
-    {
-        return;
-    }
-
-    if (MP->selectedPlaceDelay == 2) // zmienianie pozycji listy przyciskiem pod ekranem
-    {
-        MP->changeDelayRate(1, true);
-    }
-
-    MP->selectedPlaceDelay = 2;
-    MP->refreshDelayFrame();
+    MP->delayButton(2);
 }
 
 static void functSelectDelayTime()
 {
-    if (mtProject.values.delayParams & 0b01000000)
-    {
-        return;
-    }
-    MP->selectedPlaceDelay = 3;
-    MP->refreshDelayFrame();
+    MP->delayButton(3);
 }
 
 static void functSelectDelayFeedback()
 {
-    MP->selectedPlaceDelay = 4;
-    MP->refreshDelayFrame();
+    MP->delayButton(4);
 }
 
 static void functSelectDelayFilter()
 {
-    MP->selectedPlaceDelay = 5;
-    MP->refreshDelayFrame();
+    MP->delayButton(5);
 }
 
+// button 7: More (the other page, its first value selected)
 static void functDelayLineIn()
 {
-    if (MP->buttons->isButtonPressed(interfaceButtonShift))
-    {
-        mtProject.values.lineInDelaySendMute = !mtProject.values.lineInDelaySendMute;
-        engine.refreshLineInStreamDelaySend();
-        MP->showLineInDelaySend();
-    }
-    else
-    {
-        MP->selectedPlaceDelay = 6;
-        MP->refreshDelayFrame();
-    }
+    MP->delayPage = MP->delayPage ? 0 : 1;
+    MP->selectedPlaceDelay = 0;
+    MP->showDelayScreen();
 }
 
 static void functDelayCancel()
 {
+    MP->delayPage = 0;
     MP->switchToMaster();
 }
 
@@ -1516,14 +1487,19 @@ static void functSelectEqualizerBand(uint8_t n, uint8_t state)
 {
     if (state == buttonPress)
     {
-        MP->selectedPlaceEqualizer = n;
-        MP->refreshEqualizerFrame();
+        MP->eqBandButton(n);
     }
+}
+
+static void functEqualizerBypass()
+{
+    MP->eqButton7(); // Alpaca: EQ Bypass (Shift: analyzer), Comp More
 }
 
 static void functEqualizerCancel()
 {
-    MP->switchToMaster();
+    if (!MP->eqBackButton()) // Alpaca: Drive page goes back to the EQ first
+        MP->switchToMaster();
 }
 
 void cMasterParams::calcTrackLevel(uint8_t n)
@@ -2258,6 +2234,10 @@ void changeLimiterSidechain(int16_t value)
 
 void changeSaturationType(int16_t value)
 {
+    // Alpaca: the Master screen's Saturation is replaced by the master Drive (button 6). The
+    // mixer's clip type stays as the project saved it, so old projects sound the same.
+    (void)value;
+    return;
     mtProject.values.saturationType = clamp<int>((int)mtProject.values.saturationType + (int)value,
                                                  (int)SaturationType::kSaturationMin,
                                                  (int)SaturationType::kSaturationTypeEnd - 1);
@@ -2321,6 +2301,7 @@ void setDefaultMasterVolume()
 
 void setDefaultSaturationType()
 {
+    return; // Alpaca: see changeSaturationType
     mtProject.values.saturationType = SaturationType::kSoftClip;
 
     engine.setSaturationType((SaturationType)mtProject.values.saturationType);
