@@ -993,6 +993,7 @@ class Sequencer
     void loadNextPattern(uint8_t patternNumber);
 
     uint8_t isTrackEngineMuted(uint8_t track);
+    bool isSongSlotMuted(uint8_t row); // Snake Leg
 
     void stopAllOpenNotes(void);
     void stopOpenNoteOnTrack(int track, bool leaveStepOpen = false);

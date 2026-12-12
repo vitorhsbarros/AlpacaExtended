@@ -804,6 +804,9 @@ void cSongPlayer::fillBlocks()
         {
             uint16_t localX = posX + BLOCKS_MARGIN + track * (blockWidth + BLOCK_SPACING);
 
+            const bool slotMuted = controlData->slotMutes != nullptr &&
+                                   (controlData->slotMutes[textListPos + pattern] >> track) & 1;
+
             if (!(data & (1 << track)))
             {
                 API_COLOR(colors[8]);
@@ -812,9 +815,10 @@ void cSongPlayer::fillBlocks()
             }
             else
             {
-                if (track < controlData->normalTracksCount
-                      ? controlData->normalTracksMute[track]
-                      : controlData->midiTracksMute[track - controlData->normalTracksCount])
+                if (slotMuted ||
+                    (track < controlData->normalTracksCount
+                       ? controlData->normalTracksMute[track]
+                       : controlData->midiTracksMute[track - controlData->normalTracksCount]))
                 {
                     API_COLOR(colors[7]);
                 }
@@ -832,6 +836,34 @@ void cSongPlayer::fillBlocks()
     }
 
     API_END();
+
+    // Snake Leg: a slash across the cells this slot mutes.
+    if (controlData->slotMutes != nullptr)
+    {
+        API_COLOR(colors[3]);
+        API_LINE_WIDTH(24);
+        API_BEGIN(LINES);
+        for (int pattern = 0; pattern < maxPatternsVisible; pattern++)
+        {
+            const uint16_t mutes = controlData->slotMutes[textListPos + pattern];
+            if (mutes == 0)
+            {
+                continue;
+            }
+            const uint16_t localY = posY + pattern * (BLOCK_HEIGHT + BLOCK_SPACING) + 64;
+            for (int track = 0; track < allTracksCount; track++)
+            {
+                if ((mutes >> track) & 1)
+                {
+                    const uint16_t localX = posX + BLOCKS_MARGIN + track * (blockWidth + BLOCK_SPACING);
+                    API_VERTEX2F(localX + 5, localY + BLOCK_HEIGHT - 5);
+                    API_VERTEX2F(localX + blockWidth - 5, localY + 5);
+                }
+            }
+        }
+        API_END();
+        API_LINE_WIDTH(kRedFrameWidth);
+    }
 
     drawSelection();
 }

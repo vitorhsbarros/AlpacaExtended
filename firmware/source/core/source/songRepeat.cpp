@@ -7,14 +7,15 @@
 #include <string.h>
 
 __BSS(SRAM_OC) uint8_t songRepeatCount[SONG_MAX];
+__BSS(SRAM_OC) uint16_t songSlotMute[SONG_MAX];
 volatile uint8_t songRepeatPass = 0;
 
 namespace
 {
 constexpr uint32_t kMagic = 0x50525341; // "ASRP"
-constexpr uint16_t kVersion = 1;
-constexpr size_t kHeader = 8; // magic, version, slot count
-constexpr size_t kFileSize = kHeader + SONG_MAX;
+constexpr uint16_t kVersion = 2; // 2: per-slot track mutes after the counts
+constexpr size_t kHeader = 8;    // magic, version, slot count
+constexpr size_t kFileSize = kHeader + SONG_MAX + SONG_MAX * sizeof(uint16_t);
 
 uint8_t clampCount(int v)
 {
@@ -28,12 +29,14 @@ void songRepeatSet(uint8_t slot, int value)
         songRepeatCount[slot] = clampCount(value);
 }
 
-void songRepeatInsert(uint8_t slot, uint8_t value)
+void songRepeatInsert(uint8_t slot, uint8_t value, uint16_t mutes)
 {
     if (slot >= SONG_MAX)
         return;
     memmove(&songRepeatCount[slot + 1], &songRepeatCount[slot], SONG_MAX - 1 - slot);
+    memmove(&songSlotMute[slot + 1], &songSlotMute[slot], (SONG_MAX - 1 - slot) * sizeof(uint16_t));
     songRepeatCount[slot] = clampCount(value);
+    songSlotMute[slot] = mutes;
 }
 
 void songRepeatRemove(uint8_t slot)
@@ -41,12 +44,15 @@ void songRepeatRemove(uint8_t slot)
     if (slot >= SONG_MAX)
         return;
     memmove(&songRepeatCount[slot], &songRepeatCount[slot + 1], SONG_MAX - 1 - slot);
+    memmove(&songSlotMute[slot], &songSlotMute[slot + 1], (SONG_MAX - 1 - slot) * sizeof(uint16_t));
     songRepeatCount[SONG_MAX - 1] = 1;
+    songSlotMute[SONG_MAX - 1] = 0;
 }
 
 void songRepeatReset()
 {
     memset(songRepeatCount, 1, sizeof(songRepeatCount));
+    memset(songSlotMute, 0, sizeof(songSlotMute));
     songRepeatPass = 0;
 }
 
@@ -58,6 +64,7 @@ bool songRepeatSaveFile(const char* path)
     memcpy(buf + 4, &kVersion, 2);
     memcpy(buf + 6, &slots, 2);
     memcpy(buf + kHeader, songRepeatCount, SONG_MAX);
+    memcpy(buf + kHeader + SONG_MAX, songSlotMute, sizeof(songSlotMute));
 
     uint8_t status;
     do
@@ -89,6 +96,8 @@ void songRepeatLoadFile(const char* path)
         slots = SONG_MAX;
     for (uint16_t i = 0; i < slots; i++)
         songRepeatCount[i] = clampCount(buf[kHeader + i]);
+    if (version >= 2 && slots == SONG_MAX) // version 1 files have no mutes: none muted
+        memcpy(songSlotMute, buf + kHeader + SONG_MAX, sizeof(songSlotMute));
 }
 
 bool songRepeatCopyFile(const char* src, const char* dest)
