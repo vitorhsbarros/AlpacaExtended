@@ -299,7 +299,12 @@ void cSampleRecorder::start(uint32_t options)
     }
 #endif
 
+#ifdef TRACKER_MINI
+    // Master Mix records what is playing, so the song may keep running.
+    if (sequencer.isPlay() && !isMasterMix())
+#else
     if (sequencer.isPlay())
+#endif
     {
         if (mtMenuPopup.isPopupVisible())
         {
@@ -332,8 +337,11 @@ void cSampleRecorder::start(uint32_t options)
     }
 
 #ifdef TRACKER_MINI
-    if (!ndlrVisit)
-#endif
+    // Recording an input silences the engine (stock). Master Mix records the
+    // engine itself, so it must stay live.
+    if (!ndlrVisit && !isMasterMix())
+        muteEngineForInput();
+#else
     {
         engine.blockAllNoteOn();
         sequencer.setSynthMute(Sequencer::MuteState::kMuted);
@@ -345,6 +353,7 @@ void cSampleRecorder::start(uint32_t options)
         engine.disableLineInImpact();
         engine.setLimiterSidechain(0); // force limiter sidechain to not to be line in R/L
     }
+#endif
 
     processPoints();
     listMonitor();
@@ -450,12 +459,17 @@ void cSampleRecorder::stop()
     }
     else
     {
+#ifdef TRACKER_MINI
+        // With a live engine (Master Mix, NDLR) the music keeps playing on exit.
+        if (engineMuted && sequencer.getSeqState() != Sequencer::SEQ_STATE_STOP)
+#else
         if (sequencer.getSeqState() != Sequencer::SEQ_STATE_STOP)
+#endif
         {
             sequencer.stop();
         }
 #ifdef TRACKER_MINI
-        if (ndlrVisit)
+        if (!engineMuted)
         {
             engine.enableLineInImpact();
         }
@@ -470,6 +484,9 @@ void cSampleRecorder::stop()
             engine.unblockAllNoteOn();
         }
     }
+#ifdef TRACKER_MINI
+    engineMuted = false;
+#endif
 
 #ifdef TRACKER_MINI
     if (ndlrVisit)
@@ -2766,9 +2783,53 @@ void cSampleRecorder::changeSourceSelection(int16_t value, bool rollListOver)
     newFileManager.setProjectStructChanged();
 }
 
+#ifdef TRACKER_MINI
+void cSampleRecorder::muteEngineForInput()
+{
+    if (engineMuted)
+        return;
+    engineMuted = true;
+    if (sequencer.getSeqState() != Sequencer::SEQ_STATE_STOP)
+        sequencer.stop();
+
+    engine.blockAllNoteOn();
+    sequencer.setSynthMute(Sequencer::MuteState::kMuted);
+
+    engine.blockDelayRefresh();
+    engine.clearDelay();
+    engine.clearReverb();
+    engine.disconnectMixerImpact();
+    engine.disableLineInImpact();
+    engine.setLimiterSidechain(0); // force limiter sidechain to not to be line in R/L
+}
+
+void cSampleRecorder::unmuteEngineAfterInput()
+{
+    if (!engineMuted)
+        return;
+    engineMuted = false;
+
+    engine.clearDelay();
+    engine.clearReverb();
+    engine.unblockDelayRefresh();
+    engine.connectMixerImpact();
+    engine.unblockAllNoteOn();
+    sequencer.setSynthMute(Sequencer::MuteState::kUnmuted);
+    engine.resetLimiter();
+}
+#endif
+
 void cSampleRecorder::activateAudioInputSource(uint8_t source)
 {
 #ifdef TRACKER_MINI
+    if (moduleRefresh)
+    {
+        if (source == sourceTypeMasterMix)
+            unmuteEngineAfterInput();
+        else if (!ndlrVisit)
+            muteEngineForInput();
+    }
+
     if (source == sourceTypeMasterMix)
     {
         hideRadio();

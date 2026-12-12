@@ -429,6 +429,9 @@ class cSampleRecorder : public ModuleBase
 #ifdef TRACKER_MINI
     bool isMasterMix() const { return recorderConfig.source == sourceTypeMasterMix; }
     bool ndlrVisit = false;
+    bool engineMuted = false; // engine silenced for recording an input (stock behaviour)
+    void muteEngineForInput();
+    void unmuteEngineAfterInput();
     uint8_t sourceBeforeNdlr = 0;
 #endif
 
