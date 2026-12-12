@@ -10,6 +10,9 @@
 #include "mtSequencer.h"
 #include "mtStructs.h"
 #include "sampleRecorder/sampleRecorder.h"
+#ifdef TRACKER_MINI
+#include "Recorder.h"
+#endif
 
 #include "configEditor/configEditor.h"
 #include "core/songTimer.h"
@@ -243,6 +246,15 @@ AUDIO_CORE_RAM void Sequencer::tick_uStep(void)
         if (timerTicks % 12 == 1)
         {
             inc_uStepGlobal();
+#ifdef TRACKER_MINI
+            // Snake Leg: step 1 of a pattern is about to play; the Master Mix recorder starts or
+            // counts patterns here, before this block is rendered.
+            if (player.track[0].uStep == 1 && player.track[0].actual_pos_absolute == 0 &&
+                !player.selectionMode && player.isPlay)
+            {
+                recorder.onPatternStart();
+            }
+#endif
             for (int trackIdx = 0; trackIdx < kAllTracks; trackIdx++)
             {
                 play_microStep(trackIdx);

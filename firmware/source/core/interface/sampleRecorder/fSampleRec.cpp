@@ -74,6 +74,11 @@ static void functActionSource();
 static void functActionGain();
 static void functActionMonitor();
 static void functActionRecord();
+#ifdef TRACKER_MINI
+static void functActionRecordMasterMix();
+static void functActionMasterRecStart();
+static void functActionMasterRecLength();
+#endif
 static void functActionRadioFreq();
 static void functActionRadioLeft();
 static void functActionRadioRight();
@@ -126,6 +131,22 @@ void cSampleRecorder::update()
 
         return;
     }
+
+#ifdef TRACKER_MINI
+    if (recordInProgressFlag && isMasterMix())
+    {
+        if (recorder.takeLengthReached())
+        {
+            functActionStopRec();
+            if (sequencer.getSeqState() != Sequencer::SEQ_STATE_STOP)
+                sequencer.stop();
+        }
+        else
+        {
+            refreshMasterRecStatus();
+        }
+    }
+#endif
 
     if (fullMemoryDuringRecordFlag)
     {
@@ -572,8 +593,14 @@ void cSampleRecorder::setConfigScreenFunct()
     ip->clearButtonsRange(interfaceButton0, interfaceButton7);
 
     ip->setButtonObj(interfaceButton0, buttonPress, functSelectButton0);
+#ifdef TRACKER_MINI
+    // No radio on the Mini: buttons 6 and 7 are Master Mix Start and Length.
+    ip->setButtonObj(interfaceButton0 + RADIO_COL1, buttonPress, functActionMasterRecStart);
+    ip->setButtonObj(interfaceButton0 + RADIO_COL2, buttonPress, functActionMasterRecLength);
+#else
     ip->setButtonObj(interfaceButton0 + RADIO_COL1, buttonPress, functActionRadioFreq);
     ip->setButtonObj(interfaceButton0 + RADIO_COL2, buttonPress, functActionRadioLeft);
+#endif
     ip->setButtonObj(interfaceButton0 + RADIO_COL3, buttonPress, functActionRadioRight);
     // ip->setButtonObj(interfaceButton4, buttonPress, functActionButton4);
     ip->setButtonObj(interfaceButton0 + GAIN_COL, buttonPress, functActionGain);
@@ -1444,6 +1471,11 @@ static void functActionButton7()
             }
             else
             {
+#ifdef TRACKER_MINI
+                if (SR->isMasterMix())
+                    functActionRecordMasterMix();
+                else
+#endif
                 functActionRecord();
             }
             break;
@@ -2083,8 +2115,17 @@ static void functEncoder(int16_t value)
                 SR->changeSourceSelection(interfaceGlobals.invertValForList ? -value : value);
                 break;
             }
+#ifdef TRACKER_MINI
+            case SR->RADIO_COL1:
+                SR->changeMasterRecStart(interfaceGlobals.invertValForList ? -value : value);
+                break;
+            case SR->RADIO_COL2:
+                SR->changeMasterRecLength(interfaceGlobals.invertValForList ? -value : value);
+                break;
+#else
             case SR->RADIO_COL1: SR->changeRadioFreqBar(value); break;
             case SR->RADIO_COL2: break;
+#endif
             case SR->RADIO_COL3: break;
             case SR->GAIN_COL: SR->changeGainBar(value); break;
             case SR->MONITOR_COL:
@@ -2301,8 +2342,13 @@ static void functUp()
         switch (SR->selectedPlace)
         {
             case 0: SR->changeSourceSelection(-1); break;
+#ifdef TRACKER_MINI
+            case SR->RADIO_COL1: SR->changeMasterRecStart(-1); break;
+            case SR->RADIO_COL2: SR->changeMasterRecLength(-1); break;
+#else
             case SR->RADIO_COL1: SR->changeRadioFreqBar(1); break;
             case SR->RADIO_COL2: break;
+#endif
             case SR->RADIO_COL3: break;
             case SR->GAIN_COL: SR->changeGainBar(1); break;
             case SR->MONITOR_COL: SR->changeMonitorSelection(-1); break;
@@ -2343,8 +2389,13 @@ static void functDown()
         switch (SR->selectedPlace)
         {
             case 0: SR->changeSourceSelection(1); break;
+#ifdef TRACKER_MINI
+            case SR->RADIO_COL1: SR->changeMasterRecStart(1); break;
+            case SR->RADIO_COL2: SR->changeMasterRecLength(1); break;
+#else
             case SR->RADIO_COL1: SR->changeRadioFreqBar(-1); break;
             case SR->RADIO_COL2: break;
+#endif
             case SR->RADIO_COL3: break;
             case SR->GAIN_COL: SR->changeGainBar(-1); break;
             case SR->MONITOR_COL: SR->changeMonitorSelection(1); break;
@@ -2784,6 +2835,72 @@ void cSampleRecorder::changeSourceSelection(int16_t value, bool rollListOver)
 }
 
 #ifdef TRACKER_MINI
+static constexpr uint8_t kMasterRecLengths[cSampleRecorder::masterRecLengthCount] = {
+    0, 1, 2, 3, 4, 6, 8, 12, 16, 24, 32};
+
+uint16_t cSampleRecorder::masterRecLengthPatterns() const
+{
+    return kMasterRecLengths[masterRecLength < masterRecLengthCount ? masterRecLength : 0];
+}
+
+void cSampleRecorder::changeMasterRecStart(int16_t value)
+{
+    if (!isMasterMix())
+        return;
+    masterRecStart = (uint8_t)clamp<int>((int)masterRecStart + value, 0, masterRecStartCount - 1);
+    showMasterRecLists();
+}
+
+void cSampleRecorder::changeMasterRecLength(int16_t value)
+{
+    if (!isMasterMix() || masterRecStart == masterRecFree)
+        return;
+    masterRecLength =
+      (uint8_t)clamp<int>((int)masterRecLength + value, 0, masterRecLengthCount - 1);
+    showMasterRecLists();
+}
+
+static void functActionMasterRecStart()
+{
+    if (!SR->isMasterMix() || SR->currentScreen != cSampleRecorder::screenTypeConfig)
+        return;
+    SR->selectedPlace = SR->RADIO_COL1;
+    SR->activateLabelsBorder();
+}
+
+static void functActionMasterRecLength()
+{
+    if (!SR->isMasterMix() || SR->currentScreen != cSampleRecorder::screenTypeConfig ||
+        SR->masterRecStart == cSampleRecorder::masterRecFree)
+        return;
+    SR->selectedPlace = SR->RADIO_COL2;
+    SR->activateLabelsBorder();
+}
+
+// Pattern / Song: recording starts on step 1 of a pattern. From stop, Record starts playback, so
+// the take begins with it; while playing, it waits for the next pattern start.
+static void functActionRecordMasterMix()
+{
+    if (SR->masterRecStart == cSampleRecorder::masterRecFree)
+    {
+        functActionRecord();
+        return;
+    }
+
+    recorder.armOnPatternStart(SR->masterRecLengthPatterns());
+    SR->masterRecShownStatus = 0xFFFFFFFF;
+    functActionRecord();
+
+    if (sequencer.getSeqState() == Sequencer::SEQ_STATE_STOP)
+    {
+        if (SR->masterRecStart == cSampleRecorder::masterRecSong)
+            sequencer.playSong();
+        else
+            sequencer.playPattern();
+    }
+    SR->refreshMasterRecStatus();
+}
+
 void cSampleRecorder::muteEngineForInput()
 {
     if (engineMuted)

@@ -31,6 +31,9 @@ const char* const ptrSourcesNamesLabels[4] = {
     "Master Mix",
 
 };
+const char* const masterRecStartNames[3] = {"Free", "Pattern", "Song"};
+const char* const masterRecLengthNames[11] = {
+    "Open", "1", "2", "3", "4", "6", "8", "12", "16", "24", "32"};
 #else
 const uint8_t sourceCount = 2;
 const char* const ptrSourcesNamesLabels[5] = {
@@ -135,6 +138,12 @@ class cSampleRecorder : public ModuleBase
     void showFreqValue();
     void showRadio();
     void hideRadio();
+#ifdef TRACKER_MINI
+    void showMasterRecLists();
+    void changeMasterRecStart(int16_t value);
+    void changeMasterRecLength(int16_t value);
+    void refreshMasterRecStatus();
+#endif
 
     void setDefaultScreenFunct();
     void setStopSeqFunctions();
@@ -311,6 +320,10 @@ class cSampleRecorder : public ModuleBase
     hControl blankSpaceCover = -1;
     hControl monitorListSpaceCover = -1;
     hControl radioSpaceCover = -1;
+#ifdef TRACKER_MINI
+    hControl masterRecStartControl = -1;
+    hControl masterRecLengthControl = -1;
+#endif
 
     //*********************************************
     uint8_t dontTurnOffRadio;
@@ -366,6 +379,24 @@ class cSampleRecorder : public ModuleBase
     // listy
     strList sourceList;
     strList monitorList;
+#ifdef TRACKER_MINI
+    // Snake Leg: Master Mix recording start (Free / Pattern / Song) and length in patterns.
+    enum MasterRecStart : uint8_t
+    {
+        masterRecFree,
+        masterRecPattern,
+        masterRecSong,
+        masterRecStartCount
+    };
+    static constexpr uint8_t masterRecLengthCount = 11;
+    uint8_t masterRecStart = masterRecPattern;
+    uint8_t masterRecLength = 0; // index, 0 = Open
+    uint16_t masterRecLengthPatterns() const;
+    strList masterRecStartList;
+    strList masterRecLengthList;
+    uint32_t masterRecShownStatus = 0xFFFFFFFF;
+    char masterRecStatusText[24];
+#endif
 
     char* sourceNames[sourceCount];
     char* monitorNames[monitorCount];

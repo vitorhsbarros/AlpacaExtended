@@ -73,10 +73,26 @@ void Recorder::record()
 #endif
 
     AudioNoInterrupts();
+#ifdef TRACKER_MINI
+    gatePattern = 0;
+    gateLengthReached = false;
+    gateState = kGateOff;
+    if (gateRequested && config.source == Config::Source::kMasterMix)
+    {
+        // Queues start on the next pattern start (onPatternStart).
+        gateState = kGateArmed;
+        for (int sourceChannel = 0; sourceChannel < config.sourceChannels; sourceChannel++)
+            recordingQueue[sourceChannel]->clear();
+    }
+    else
+#endif
     for (int sourceChannel = 0; sourceChannel < config.sourceChannels; sourceChannel++)
     {
         recordingQueue[sourceChannel]->begin();
     }
+#ifdef TRACKER_MINI
+    gateRequested = false;
+#endif
 
 #ifdef TRACKER_MINI
     if (config.source != Config::Source::kMasterMix)
@@ -225,6 +241,40 @@ void Recorder::stop()
     AudioInterrupts();
 }
 
+#ifdef TRACKER_MINI
+void Recorder::armOnPatternStart(uint16_t patternsToRecord)
+{
+    gateRequested = true;
+    gateTarget = patternsToRecord;
+}
+
+void Recorder::onPatternStart()
+{
+    if (gateState == kGateArmed)
+    {
+        for (int sourceChannel = 0; sourceChannel < config.sourceChannels; sourceChannel++)
+            recordingQueue[sourceChannel]->begin();
+        gatePattern = 1;
+        gateState = kGateRecording;
+    }
+    else if (gateState == kGateRecording)
+    {
+        if (gateTarget > 0 && gatePattern >= gateTarget)
+        {
+            // The block about to be rendered belongs to the next pattern: stop before it.
+            for (int sourceChannel = 0; sourceChannel < config.sourceChannels; sourceChannel++)
+                recordingQueue[sourceChannel]->end();
+            gateState = kGateDone;
+            gateLengthReached = true;
+        }
+        else
+        {
+            gatePattern = gatePattern + 1;
+        }
+    }
+}
+#endif
+
 void Recorder::crop(uint16_t startPoint, uint16_t endPoint)
 {
     uint32_t startPointShift =
@@ -283,6 +333,9 @@ uint32_t Recorder::getSize()
 void Recorder::finishRecording()
 {
     isActive = false;
+#ifdef TRACKER_MINI
+    gateState = kGateOff;
+#endif
 #ifdef TRACKER_MINI
     if (config.source == Config::Source::kMasterMix)
         return;
