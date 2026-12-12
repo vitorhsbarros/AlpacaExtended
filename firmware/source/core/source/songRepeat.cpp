@@ -8,14 +8,17 @@
 
 __BSS(SRAM_OC) uint8_t songRepeatCount[SONG_MAX];
 __BSS(SRAM_OC) uint16_t songSlotMute[SONG_MAX];
+__BSS(SRAM_OC) uint8_t songSlotFx[SONG_MAX];
+__BSS(SRAM_OC) SongFxScene songFxScene[kSongFxScenes];
 volatile uint8_t songRepeatPass = 0;
 
 namespace
 {
 constexpr uint32_t kMagic = 0x50525341; // "ASRP"
-constexpr uint16_t kVersion = 2; // 2: per-slot track mutes after the counts
+constexpr uint16_t kVersion = 3; // 2: per-slot track mutes; 3: Performance FX scenes
 constexpr size_t kHeader = 8;    // magic, version, slot count
-constexpr size_t kFileSize = kHeader + SONG_MAX + SONG_MAX * sizeof(uint16_t);
+constexpr size_t kV2Size = kHeader + SONG_MAX + SONG_MAX * sizeof(uint16_t);
+constexpr size_t kFileSize = kV2Size + SONG_MAX + sizeof(songFxScene);
 
 uint8_t clampCount(int v)
 {
@@ -60,14 +63,16 @@ void songRepeatStep(uint8_t slot, int delta)
         songRepeatCount[slot] = indexToCode(codeToIndex(songRepeatCount[slot]) + delta);
 }
 
-void songRepeatInsert(uint8_t slot, uint8_t value, uint16_t mutes)
+void songRepeatInsert(uint8_t slot, uint8_t value, uint16_t mutes, uint8_t fxScene)
 {
     if (slot >= SONG_MAX)
         return;
     memmove(&songRepeatCount[slot + 1], &songRepeatCount[slot], SONG_MAX - 1 - slot);
     memmove(&songSlotMute[slot + 1], &songSlotMute[slot], (SONG_MAX - 1 - slot) * sizeof(uint16_t));
+    memmove(&songSlotFx[slot + 1], &songSlotFx[slot], SONG_MAX - 1 - slot);
     songRepeatCount[slot] = clampCount(value);
     songSlotMute[slot] = mutes;
+    songSlotFx[slot] = fxScene;
 }
 
 void songRepeatRemove(uint8_t slot)
@@ -78,12 +83,16 @@ void songRepeatRemove(uint8_t slot)
     memmove(&songSlotMute[slot], &songSlotMute[slot + 1], (SONG_MAX - 1 - slot) * sizeof(uint16_t));
     songRepeatCount[SONG_MAX - 1] = 1;
     songSlotMute[SONG_MAX - 1] = 0;
+    memmove(&songSlotFx[slot], &songSlotFx[slot + 1], SONG_MAX - 1 - slot);
+    songSlotFx[SONG_MAX - 1] = 0;
 }
 
 void songRepeatReset()
 {
     memset(songRepeatCount, 1, sizeof(songRepeatCount));
     memset(songSlotMute, 0, sizeof(songSlotMute));
+    memset(songSlotFx, 0, sizeof(songSlotFx));
+    memset(songFxScene, 0, sizeof(songFxScene));
     songRepeatPass = 0;
 }
 
@@ -96,6 +105,8 @@ bool songRepeatSaveFile(const char* path)
     memcpy(buf + 6, &slots, 2);
     memcpy(buf + kHeader, songRepeatCount, SONG_MAX);
     memcpy(buf + kHeader + SONG_MAX, songSlotMute, sizeof(songSlotMute));
+    memcpy(buf + kV2Size, songSlotFx, SONG_MAX);
+    memcpy(buf + kV2Size + SONG_MAX, songFxScene, sizeof(songFxScene));
 
     uint8_t status;
     do
@@ -129,6 +140,14 @@ void songRepeatLoadFile(const char* path)
         songRepeatCount[i] = clampCount(buf[kHeader + i]);
     if (version >= 2 && slots == SONG_MAX) // version 1 files have no mutes: none muted
         memcpy(songSlotMute, buf + kHeader + SONG_MAX, sizeof(songSlotMute));
+    if (version >= 3 && slots == SONG_MAX)
+    {
+        memcpy(songSlotFx, buf + kV2Size, SONG_MAX);
+        memcpy(songFxScene, buf + kV2Size + SONG_MAX, sizeof(songFxScene));
+        for (uint16_t i = 0; i < SONG_MAX; i++)
+            if (songSlotFx[i] > kSongFxScenes)
+                songSlotFx[i] = 0;
+    }
 }
 
 bool songRepeatCopyFile(const char* src, const char* dest)

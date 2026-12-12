@@ -25,6 +25,27 @@ inline bool songSlotTrackMuted(uint8_t slot, uint8_t track)
     return slot < SONG_MAX && track < 16 && (songSlotMute[slot] >> track) & 1;
 }
 
+// Snake Leg: Performance FX scenes per slot. A slot points at one of kSongFxScenes captured
+// scenes (0 = none). While the song plays, the sequencer switches the scene's FX on the slot's
+// first step and clears them when a slot without that scene starts.
+constexpr uint8_t kSongFxScenes = 16;
+constexpr uint8_t kSongFxPerScene = 12;
+struct SongFxScene
+{
+    uint16_t tracks;                // affected tracks, bit n = track n
+    uint8_t fx[kSongFxPerScene];    // Performance FX id, 0 = unused entry
+    int16_t value[kSongFxPerScene]; // value as on the Performance screen
+};
+extern uint8_t songSlotFx[SONG_MAX];
+extern SongFxScene songFxScene[kSongFxScenes];
+
+// In performanceFx.cpp. Apply: -1 clears; does nothing while the Performance screen is open.
+void songFxApplySlot(int slot);
+void songFxForget();
+// Captures the current Performance setup into a scene for this slot. Returns the scene (1..16),
+// 0 when nothing is switched on, -1 when all 16 scenes are in use.
+int songFxCaptureToSlot(uint8_t slot);
+
 // Pass of the slot now playing, from 0. Reset whenever the song position is set.
 extern volatile uint8_t songRepeatPass;
 
@@ -63,7 +84,7 @@ inline uint8_t songRepeatDivider(uint8_t slot)
 void songRepeatStep(uint8_t slot, int delta);
 void songRepeatSet(uint8_t slot, int value); // clamped to 1..kSongRepeatMax
 // Shifts the slots from `slot` down by one; the new slot gets `value` and `mutes`.
-void songRepeatInsert(uint8_t slot, uint8_t value, uint16_t mutes = 0);
+void songRepeatInsert(uint8_t slot, uint8_t value, uint16_t mutes = 0, uint8_t fxScene = 0);
 void songRepeatRemove(uint8_t slot);                // shifts the slots after `slot` up by one
 void songRepeatReset();
 

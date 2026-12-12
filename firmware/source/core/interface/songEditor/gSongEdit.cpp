@@ -366,6 +366,25 @@ void cSongEditor::setRepeatLabelText()
         display.setControlText(label[5], "Repeat");
         display.setControlText2(label[5], repeatLabelText);
     }
+    else if (selectedPlace == 4) // Snake Leg: Performance FX scene of the slot
+    {
+        const uint8_t scene =
+          selectedSongPosition < SONG_MAX ? songSlotFx[selectedSongPosition] : 0;
+        if (fxLabelNote[0])
+        {
+            snprintf(repeatLabelText, sizeof(repeatLabelText), "%s", fxLabelNote);
+        }
+        else if (scene)
+        {
+            snprintf(repeatLabelText, sizeof(repeatLabelText), "FX%d", scene);
+        }
+        else
+        {
+            snprintf(repeatLabelText, sizeof(repeatLabelText), "Off");
+        }
+        display.setControlText(label[5], "Perf FX");
+        display.setControlText2(label[5], repeatLabelText);
+    }
     else
     {
         display.setControlText(label[5], "Pattern");
@@ -382,9 +401,11 @@ void cSongEditor::refreshRepeatLabel()
 void cSongEditor::activateLabelsBorder()
 {
     songPlayerData.isRepeatActive = (selectedPlace == 3);
+    songPlayerData.isFxActive = (selectedPlace == 4);
+    fxLabelNote[0] = 0;
     refreshRepeatLabel();
 
-    if (selectedPlace == 3) // Snake Leg: Repeat column, framed by the list itself
+    if (selectedPlace == 3 || selectedPlace == 4) // Snake Leg: Repeat / FX column, framed by the list
     {
         songPlayerData.isListActive = 1;
         songPlayerData.selection.isActive = 0;

@@ -76,6 +76,8 @@ typedef struct
     volatile uint8_t* repeatPass;
     uint8_t isRepeatActive;
     uint16_t* slotMutes; // Snake Leg: per-slot track mutes, bit n = track n
+    uint8_t* slotFx;     // Snake Leg: per-slot Performance FX scene, 0 = none
+    uint8_t isFxActive;
 
 } player_data_t;
 
