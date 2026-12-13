@@ -1227,6 +1227,117 @@ constexpr SwarmPresetValue kCrossGrowl[] = {
     SV(kFEnvDecay, 0.4), SV(kFEnvSustain, 0.2), SV(kLfo1Filter, 0.3), SV(kLfo1Rate, 3.0),
     SV(kAmpSustain, 1.0), SV(kAmpRelease, 0.15),
 };
+
+// ---- second batch ----
+constexpr SwarmPresetValue kSuperChords[] = {
+    SV(kOsc1Ctrl1, 0.6), SV(kOsc1Ctrl2, 0.8), SV(kCutoff, 4500), SV(kReso, 0.1), SV(kFltEnvDepth, 0.2), SV(kFEnvDecay, 0.5),
+    SV(kAmpAttack, 0.005), SV(kAmpSustain, 1.0), SV(kAmpRelease, 0.4), SV(kVolume, 0.8),
+};
+constexpr SwarmPresetValue kDreamPad[] = {
+    SV(kOsc1Ctrl1, 0.35), SV(kOsc1Ctrl2, 0.9), SV(kCutoff, 1800), SV(kReso, 0.15), SV(kFltEnvDepth, 0.25),
+    SV(kFEnvAttack, 2.0), SV(kFEnvDecay, 3.0), SV(kFEnvSustain, 0.5), SV(kFEnvRelease, 2.5),
+    SV(kAmpAttack, 1.2), SV(kAmpSustain, 1.0), SV(kAmpRelease, 2.5), SV(kLfo2Rate, 0.12), SV(kLfo2Filter, 0.15), SV(kVolume, 0.85),
+};
+constexpr SwarmPresetValue kRaveStab[] = {
+    SV(kOsc1Ctrl1, 0.55), SV(kOsc1Ctrl2, 0.75), SV(kCutoff, 1200), SV(kReso, 0.25), SV(kFltEnvDepth, 0.7),
+    SV(kFEnvAttack, 0.0), SV(kFEnvDecay, 0.25), SV(kFEnvSustain, 0.0), SV(kAmpAttack, 0.0), SV(kAmpDecay, 0.4),
+    SV(kAmpSustain, 0.0), SV(kAmpRelease, 0.25),
+    SV(kVolume, 0.75),
+};
+constexpr SwarmPresetValue kSawBrass[] = {
+    SV(kOsc1Wave, 1), SV(kOsc1Ctrl1, 0.8), SV(kOsc1Ctrl2, 0.0), SV(kOsc2Wave, 0), SV(kOsc2Fine, 8), SV(kBalance, 0.5),
+    SV(kCutoff, 900), SV(kReso, 0.1), SV(kFltEnvDepth, 0.6), SV(kFEnvAttack, 0.08), SV(kFEnvDecay, 0.6), SV(kFEnvSustain, 0.5),
+    SV(kAmpAttack, 0.05), SV(kAmpSustain, 0.9), SV(kAmpRelease, 0.3), SV(kLfo1Pitch, 0.05), SV(kLfo1Fade, 0.8),
+};
+constexpr SwarmPresetValue kSquareLead[] = {
+    SV(kOsc1Wave, 2), SV(kOsc1Ctrl1, 0.5), SV(kOsc1Ctrl2, 0.0), SV(kCutoff, 5000), SV(kReso, 0.15), SV(kFltEnvDepth, 0.2),
+    SV(kAmpSustain, 0.9), SV(kAmpRelease, 0.2), SV(kPlayMode, 1), SV(kGlide, 0.05),
+    SV(kLfo1Pitch, 0.08), SV(kLfo1Fade, 0.5), SV(kLfo1Rate, 5.5),
+};
+constexpr SwarmPresetValue kPwmStrings[] = {
+    SV(kOsc1Wave, 2), SV(kOsc1Ctrl1, 0.4), SV(kOsc1Ctrl2, 0.7), SV(kLfo2Rate, 0.5), SV(kFltType, 1), SV(kCutoff, 2500),
+    SV(kReso, 0.1), SV(kFltEnvDepth, 0.1), SV(kAmpAttack, 0.4), SV(kAmpSustain, 1.0), SV(kAmpRelease, 1.2),
+};
+constexpr SwarmPresetValue kReeseBass[] = {
+    SV(kOsc1Wave, 1), SV(kOsc1Ctrl1, 0.8), SV(kOsc1Ctrl2, 0.0), SV(kOsc1Tune, -12), SV(kOsc2Wave, 0), SV(kOsc2Range, -12),
+    SV(kOsc2Fine, 15), SV(kBalance, 0.5), SV(kCutoff, 600), SV(kReso, 0.2), SV(kFltEnvDepth, 0.2), SV(kKeyFollow, 0.3),
+    SV(kAmpAttack, 0.0), SV(kAmpSustain, 1.0), SV(kAmpRelease, 0.1), SV(kPlayMode, 1), SV(kGlide, 0.04),
+    SV(kVolume, 0.6),
+};
+constexpr SwarmPresetValue kSubBass[] = {
+    SV(kOsc1Wave, 3), SV(kOsc1Ctrl1, 0.0), SV(kOsc1Ctrl2, 0.0), SV(kOsc1Tune, -12), SV(kCutoff, 400), SV(kReso, 0.0),
+    SV(kFltEnvDepth, 0.1), SV(kAmpAttack, 0.002), SV(kAmpSustain, 1.0), SV(kAmpRelease, 0.1), SV(kPlayMode, 1), SV(kVolume, 1.3),
+};
+constexpr SwarmPresetValue kWobbleBass[] = {
+    SV(kOsc1Wave, 1), SV(kOsc1Ctrl1, 0.8), SV(kOsc1Ctrl2, 0.6), SV(kOsc1Tune, -12), SV(kCutoff, 500), SV(kReso, 0.5),
+    SV(kFltEnvDepth, 0.0), SV(kLfo1Wave, 0), SV(kLfo1Sync, 2), SV(kLfo1Filter, 0.8),
+    SV(kAmpSustain, 1.0), SV(kAmpRelease, 0.1), SV(kPlayMode, 1),
+};
+constexpr SwarmPresetValue kSyncSweep[] = {
+    SV(kOsc1Wave, 1), SV(kOsc1Ctrl1, 1.0), SV(kOsc1Ctrl2, 0.0), SV(kOsc2Wave, 0), SV(kOsc2Range, 7), SV(kOsc2Sync, 1),
+    SV(kBalance, 0.65), SV(kPEnvDepth, 36), SV(kPEnvDecay, 1.5), SV(kPEnvTarget, 1), SV(kCutoff, 6000), SV(kFltEnvDepth, 0.1),
+    SV(kAmpSustain, 0.9), SV(kAmpRelease, 0.4),
+};
+constexpr SwarmPresetValue kUnisonLead[] = {
+    SV(kOsc1Wave, 1), SV(kOsc1Ctrl1, 0.9), SV(kOsc1Ctrl2, 0.3), SV(kCutoff, 7000), SV(kReso, 0.1), SV(kFltEnvDepth, 0.15),
+    SV(kAmpSustain, 0.95), SV(kAmpRelease, 0.3), SV(kUnison, 2), SV(kUniDetune, 0.3), SV(kPlayMode, 1), SV(kGlide, 0.05),
+    SV(kLfo1Pitch, 0.07), SV(kLfo1Fade, 0.7), SV(kVolume, 0.8),
+};
+constexpr SwarmPresetValue kFeedbackLead[] = {
+    SV(kOsc1Wave, 4), SV(kOsc1Ctrl1, 0.5), SV(kOsc1Ctrl2, 0.5), SV(kCutoff, 4000), SV(kReso, 0.2), SV(kFltEnvDepth, 0.3),
+    SV(kFEnvDecay, 0.5), SV(kAmpSustain, 0.9), SV(kAmpRelease, 0.25), SV(kPlayMode, 1), SV(kGlide, 0.04),
+};
+constexpr SwarmPresetValue kNoiseSweep[] = {
+    SV(kOsc1Wave, 5), SV(kOsc1Ctrl1, 0.7), SV(kOsc1Ctrl2, 0.5), SV(kFltType, 2), SV(kCutoff, 800), SV(kReso, 0.7),
+    SV(kFltEnvDepth, 0.0), SV(kLfo1Filter, 0.9), SV(kLfo1Rate, 0.2), SV(kAmpAttack, 2.0), SV(kAmpSustain, 1.0),
+    SV(kAmpRelease, 3.0), SV(kVolume, 0.5),
+};
+constexpr SwarmPresetValue kRingBell[] = {
+    SV(kOsc1Wave, 3), SV(kOsc1Ctrl1, 0.0), SV(kOsc1Ctrl2, 0.3), SV(kOsc2Wave, 2), SV(kOsc2Range, 24), SV(kOsc2Fine, 14),
+    SV(kRing, 1), SV(kBalance, 0.5), SV(kFltType, 1), SV(kCutoff, 10000), SV(kFltEnvDepth, 0.0),
+    SV(kAmpAttack, 0.0), SV(kAmpDecay, 2.0), SV(kAmpSustain, 0.0), SV(kAmpRelease, 1.6), SV(kVolume, 0.6),
+};
+constexpr SwarmPresetValue kPulsePluck[] = {
+    SV(kOsc1Wave, 2), SV(kOsc1Ctrl1, 0.3), SV(kOsc1Ctrl2, 0.0), SV(kCutoff, 800), SV(kReso, 0.3), SV(kFltEnvDepth, 0.7),
+    SV(kFEnvAttack, 0.0), SV(kFEnvDecay, 0.2), SV(kFEnvSustain, 0.0), SV(kAmpAttack, 0.0), SV(kAmpDecay, 0.4),
+    SV(kAmpSustain, 0.0), SV(kAmpRelease, 0.3),
+};
+constexpr SwarmPresetValue kDriftOrgan[] = {
+    SV(kOsc1Wave, 3), SV(kOsc1Ctrl1, 0.3), SV(kOsc1Ctrl2, 0.0), SV(kOsc2Wave, 2), SV(kOsc2Range, 12), SV(kBalance, 0.4),
+    SV(kFltType, 1), SV(kCutoff, 6000), SV(kFltEnvDepth, 0.0), SV(kAmpAttack, 0.005), SV(kAmpSustain, 1.0),
+    SV(kAmpRelease, 0.1), SV(kLfo1Amp, 0.12), SV(kLfo1Rate, 6.5),
+    SV(kVolume, 0.45),
+};
+constexpr SwarmPresetValue kSyncBass[] = {
+    SV(kOsc1Wave, 1), SV(kOsc1Ctrl1, 1.0), SV(kOsc1Ctrl2, 0.0), SV(kOsc1Tune, -12), SV(kOsc2Wave, 0), SV(kOsc2Range, 7),
+    SV(kOsc2Sync, 1), SV(kBalance, 0.7), SV(kPEnvDepth, 12), SV(kPEnvDecay, 0.15), SV(kPEnvTarget, 1),
+    SV(kCutoff, 1500), SV(kReso, 0.2), SV(kFltEnvDepth, 0.4), SV(kFEnvDecay, 0.25), SV(kFEnvSustain, 0.2),
+    SV(kAmpSustain, 1.0), SV(kAmpRelease, 0.1), SV(kPlayMode, 1),
+};
+constexpr SwarmPresetValue kSlowSweepPad[] = {
+    SV(kOsc1Ctrl1, 0.5), SV(kOsc1Ctrl2, 0.8), SV(kCutoff, 600), SV(kReso, 0.35), SV(kFltEnvDepth, 0.6),
+    SV(kFEnvAttack, 3.0), SV(kFEnvDecay, 4.0), SV(kFEnvSustain, 0.6), SV(kFEnvRelease, 3.0),
+    SV(kAmpAttack, 1.5), SV(kAmpSustain, 1.0), SV(kAmpRelease, 3.0), SV(kVolume, 0.85),
+};
+constexpr SwarmPresetValue kTranceGate[] = {
+    SV(kOsc1Ctrl1, 0.6), SV(kOsc1Ctrl2, 0.85), SV(kCutoff, 3500), SV(kReso, 0.2), SV(kFltEnvDepth, 0.1),
+    SV(kAmpAttack, 0.002), SV(kAmpSustain, 1.0), SV(kAmpRelease, 0.15), SV(kLfo1Wave, 2), SV(kLfo1Sync, 1), SV(kLfo1Amp, 1.0),
+    SV(kVolume, 0.85),
+};
+constexpr SwarmPresetValue kAcidSquelch[] = {
+    SV(kOsc1Wave, 2), SV(kOsc1Ctrl1, 0.5), SV(kOsc1Ctrl2, 0.0), SV(kCutoff, 400), SV(kReso, 0.8), SV(kFltEnvDepth, 0.75),
+    SV(kFEnvAttack, 0.0), SV(kFEnvDecay, 0.18), SV(kFEnvSustain, 0.0), SV(kAmpAttack, 0.0), SV(kAmpSustain, 0.9),
+    SV(kAmpRelease, 0.08), SV(kPlayMode, 1), SV(kGlide, 0.06),
+};
+constexpr SwarmPresetValue kChipSquare[] = {
+    SV(kOsc1Wave, 2), SV(kOsc1Ctrl1, 0.5), SV(kOsc1Ctrl2, 0.0), SV(kFltType, 1), SV(kCutoff, 18000), SV(kReso, 0.0),
+    SV(kFltEnvDepth, 0.0), SV(kAmpAttack, 0.0), SV(kAmpSustain, 1.0), SV(kAmpRelease, 0.05), SV(kVolume, 0.6),
+};
+constexpr SwarmPresetValue kAiryPad[] = {
+    SV(kOsc1Ctrl1, 0.45), SV(kOsc1Ctrl2, 0.9), SV(kFltType, 3), SV(kCutoff, 400), SV(kReso, 0.15), SV(kFltEnvDepth, 0.0),
+    SV(kAmpAttack, 1.5), SV(kAmpSustain, 1.0), SV(kAmpRelease, 2.5), SV(kLfo2Rate, 0.2), SV(kLfo2Amp, 0.15), SV(kTone, 2.0),
+    SV(kVolume, 0.6),
+};
 #undef SV
 
 #define PRESET(name, arr) SwarmPreset{ name, arr, static_cast<int>(std::size(arr)) }
@@ -1237,6 +1348,17 @@ constexpr SwarmPreset kSwarmPresets[] = {
     PRESET("Fat Bass", kFatBass),         PRESET("Acid Feedback", kAcidFeedback),
     PRESET("Glass Bell", kGlassBell),     PRESET("Noise Wind", kNoiseWind),
     PRESET("Mega Unison", kMegaUnison),   PRESET("Cross Growl", kCrossGrowl),
+    PRESET("Super Chords", kSuperChords), PRESET("Dream Pad", kDreamPad),
+    PRESET("Rave Stab", kRaveStab),       PRESET("Saw Brass", kSawBrass),
+    PRESET("Square Lead", kSquareLead),   PRESET("PWM Strings", kPwmStrings),
+    PRESET("Reese Bass", kReeseBass),     PRESET("Sub Bass", kSubBass),
+    PRESET("Wobble Bass", kWobbleBass),   PRESET("Sync Sweep", kSyncSweep),
+    PRESET("Unison Lead", kUnisonLead),   PRESET("Feedback Lead", kFeedbackLead),
+    PRESET("Noise Sweep", kNoiseSweep),   PRESET("Ring Bell", kRingBell),
+    PRESET("Pulse Pluck", kPulsePluck),   PRESET("Drift Organ", kDriftOrgan),
+    PRESET("Sync Bass", kSyncBass),       PRESET("Slow Sweep Pad", kSlowSweepPad),
+    PRESET("Trance Gate", kTranceGate),   PRESET("Acid Squelch", kAcidSquelch),
+    PRESET("Chip Square", kChipSquare),   PRESET("Airy Pad", kAiryPad),
 };
 #undef PRESET
 } // namespace
