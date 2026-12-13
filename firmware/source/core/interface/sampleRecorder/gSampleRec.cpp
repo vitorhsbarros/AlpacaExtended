@@ -158,6 +158,33 @@ void cSampleRecorder::initDisplayControls()
     prop4.h = 394;
     monitorListSpaceCover = display.createControl<cLabel>(&prop4);
 
+#ifdef TRACKER_MINI
+    {
+        strControlProperties propMr;
+        propMr.y = 29;
+        propMr.w = 800 / 8 - 3;
+        propMr.h = 394;
+        propMr.style = controlStyleBackground |
+                       (display.getTheme().bottomScreenShadow > 0 ? controlStyleBottomShadow : 0);
+
+        masterRecStartList.linesCount = masterRecStartCount;
+        masterRecStartList.length = masterRecStartCount;
+        masterRecStartList.start = masterRecStart;
+        masterRecStartList.data = (char**)masterRecStartNames;
+        propMr.x = (800 / 8) * RADIO_COL1 + 2;
+        propMr.data = &masterRecStartList;
+        masterRecStartControl = display.createControl<cList>(&propMr);
+
+        masterRecLengthList.linesCount = masterRecLengthCount;
+        masterRecLengthList.length = masterRecLengthCount;
+        masterRecLengthList.start = masterRecLength;
+        masterRecLengthList.data = (char**)masterRecLengthNames;
+        propMr.x = (800 / 8) * RADIO_COL2 + 2;
+        propMr.data = &masterRecLengthList;
+        masterRecLengthControl = display.createControl<cList>(&propMr);
+    }
+#endif
+
     strControlProperties prop5;
     prop5.x = (800 / 8) * (LEVEL_COL) + 2;
     prop5.y = 29;
@@ -263,6 +290,13 @@ void cSampleRecorder::showDefaultScreen()
         {
             hideRadio();
 
+#ifdef TRACKER_MINI
+            if (isMasterMix() && (selectedPlace == RADIO_COL1 || selectedPlace == RADIO_COL2))
+            {
+                // Master Mix Start / Length stay selectable (showMasterRecLists checks them).
+            }
+            else
+#endif
             if (selectedPlace == RADIO_COL1 || selectedPlace == RADIO_COL2 ||
                 selectedPlace == RADIO_COL3)
             {
@@ -358,6 +392,12 @@ void cSampleRecorder::showDefaultScreen()
         display.setControlHide(gainBarControl);
         display.setControlHide(radioFreqBarControl);
         display.refreshControl(blankSpaceCover);
+#ifdef TRACKER_MINI
+        display.setControlHide(masterRecStartControl);
+        display.setControlHide(masterRecLengthControl);
+        display.refreshControl(masterRecStartControl);
+        display.refreshControl(masterRecLengthControl);
+#endif
 
         frameData.placesCount = 8;
         frameData.startPlace = 0;
@@ -569,7 +609,111 @@ void cSampleRecorder::hideRadio()
 
     display.setControlValue(bgLabel, 255); // 0b11111011
     display.refreshControl(bgLabel);
+#ifdef TRACKER_MINI
+    showMasterRecLists();
+#endif
 }
+
+#ifdef TRACKER_MINI
+void cSampleRecorder::showMasterRecLists()
+{
+    const bool visible = currentScreen == screenTypeConfig && isMasterMix();
+    const bool lengthVisible = visible && masterRecStart != masterRecFree;
+
+    if (!visible && (selectedPlace == RADIO_COL1 || selectedPlace == RADIO_COL2))
+    {
+        selectedPlace = 0;
+        activateLabelsBorder();
+    }
+    else if (visible && !lengthVisible && selectedPlace == RADIO_COL2)
+    {
+        selectedPlace = RADIO_COL1;
+        activateLabelsBorder();
+    }
+
+    if (visible)
+    {
+        // The Mini has no radio: the cover keeps only the Metronome column (and Length in Free).
+        display.setControlPosition(radioSpaceCover, (800 / 8) * METRONOME_COL + 2, -1);
+        display.setControlSize(radioSpaceCover, lengthVisible ? 800 / 8 - 3 : (800 / 8) * 3 - 3, -1);
+        display.setControlShow(radioSpaceCover);
+        display.refreshControl(radioSpaceCover);
+
+        masterRecStartList.start = masterRecStart;
+        display.setControlData(masterRecStartControl, &masterRecStartList);
+        display.setControlValue(masterRecStartControl, masterRecStart);
+        display.setControlShow(masterRecStartControl);
+
+        display.setControlText(label[RADIO_COL1], "Start");
+        display.setControlText2(label[RADIO_COL1], masterRecStartNames[masterRecStart]);
+    }
+    else
+    {
+        display.setControlHide(masterRecStartControl);
+        display.setControlText(label[RADIO_COL1], "");
+        display.setControlText2(label[RADIO_COL1], "");
+    }
+
+    if (lengthVisible)
+    {
+        masterRecLengthList.start = masterRecLength;
+        display.setControlData(masterRecLengthControl, &masterRecLengthList);
+        display.setControlValue(masterRecLengthControl, masterRecLength);
+        display.setControlShow(masterRecLengthControl);
+
+        display.setControlText(label[RADIO_COL2], "Length");
+        display.setControlText2(label[RADIO_COL2], masterRecLengthNames[masterRecLength]);
+    }
+    else
+    {
+        display.setControlHide(masterRecLengthControl);
+        display.setControlText(label[RADIO_COL2], "");
+        display.setControlText2(label[RADIO_COL2], "");
+    }
+
+    display.refreshControl(masterRecStartControl);
+    display.refreshControl(masterRecLengthControl);
+    display.refreshControl(label[RADIO_COL1]);
+    display.refreshControl(label[RADIO_COL2]);
+}
+
+void cSampleRecorder::refreshMasterRecStatus()
+{
+    if (!recordInProgressFlag || !isMasterMix() || masterRecStart == masterRecFree)
+        return;
+
+    const bool armed = recorder.isWaitingForPatternStart();
+    const uint16_t pattern = recorder.getRecordedPatternIndex();
+    const uint32_t status = armed ? 0xFFFF0000u : pattern;
+    if (status == masterRecShownStatus)
+        return;
+    masterRecShownStatus = status;
+
+    const uint16_t target = recorder.getPatternsToRecord();
+    if (armed)
+        snprintf(masterRecStatusText, sizeof(masterRecStatusText), "Armed");
+    else if (target > 0)
+        snprintf(masterRecStatusText, sizeof(masterRecStatusText), "Pattern %d/%d", pattern, target);
+    else
+        snprintf(masterRecStatusText, sizeof(masterRecStatusText), "Pattern %d", pattern);
+
+    titleBar->setRightLabel(masterRecStatusText);
+    titleBar->showRightLabel(true);
+
+    if (armed)
+    {
+        display.setControlPosition(radioRdsLabel, 200, 200);
+        display.setControlSize(radioRdsLabel, 400, 30);
+        display.setControlText(radioRdsLabel, "Waiting for the next pattern start");
+        display.setControlShow(radioRdsLabel);
+    }
+    else
+    {
+        display.setControlHide(radioRdsLabel);
+    }
+    display.refreshControl(radioRdsLabel);
+}
+#endif
 
 void cSampleRecorder::hideRDS()
 {
