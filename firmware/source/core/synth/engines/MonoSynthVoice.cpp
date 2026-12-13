@@ -189,7 +189,9 @@ class MonoSynthVoice : public sdk::CustomSynthVoice<MonoSynthVoice, MoParamId>
                     s += subLvl * v;
                 }
                 if (useNoise) s += noiseLvl * randBipolar();
-                s *= 0.5f;
+                // Analog mixer stage: soft saturation that rounds the edges and glues the
+                // sources together (a little more of it as sources are stacked).
+                s = softClip(s * 0.42f) * (1.f / 0.42f) * 0.5f;
                 if (useDrive) s = fastTanh(s * driveGain) * driveNorm;
 
                 // 24 dB zero-delay-feedback ladder, saturation in the feedback path.
@@ -202,6 +204,11 @@ class MonoSynthVoice : public sdk::CustomSynthVoice<MonoSynthVoice, MoParamId>
                 // DC / sub-sonic blocker.
                 dcZ += 0.0036f * (y - dcZ);
                 y -= dcZ;
+                // Fixed output roll-off (two gentle poles near 7 kHz), like the output
+                // stage of an old monosynth: takes the digital fizz off the top.
+                warm1 += kWarmCoef * (y - warm1);
+                warm2 += kWarmCoef * (warm1 - warm2);
+                y = warm2;
                 amp += ampStep;
                 out[n] = y * amp;
             }
@@ -212,6 +219,8 @@ class MonoSynthVoice : public sdk::CustomSynthVoice<MonoSynthVoice, MoParamId>
     static void createMetadata(const Patch& patch, Patch::Metadata& metadata);
 
   public:
+    static constexpr float kWarmCoef = 1.f - 0.3686f; // exp(-2 pi 7000 / 44100)
+
     inline float randBipolar()
     {
         rng = rng * 1664525u + 1013904223u;
@@ -230,6 +239,7 @@ class MonoSynthVoice : public sdk::CustomSynthVoice<MonoSynthVoice, MoParamId>
         if (wasIdle)
         {
             z2 = z3 = z4 = 0.f;
+            warm1 = warm2 = 0.f;
             z1 = 0.02f; // tiny kick so a self-oscillating filter starts without input
             lfoDelayLevel = lfoDelayInc >= 1.f ? 1.f : 0.f;
             if (lfoSyncIdx > 0)
@@ -239,6 +249,10 @@ class MonoSynthVoice : public sdk::CustomSynthVoice<MonoSynthVoice, MoParamId>
         }
         if (!legato || wasIdle || trigger == Trig::kGateTrig)
         {
+            // Analog slop: each new note lands a few cents off and the filter a touch
+            // brighter or darker, scaled by Drift.
+            noteDetune = randBipolar() * (0.03f + 0.25f * driftSt);
+            noteCutOct = randBipolar() * (0.03f + 0.3f * driftSt);
             env.gateOn();
             gateEnv.gateOn();
             velGain = 1.f - ampVel * (1.f - velocity);
@@ -358,7 +372,7 @@ class MonoSynthVoice : public sdk::CustomSynthVoice<MonoSynthVoice, MoParamId>
         drift += 0.02f * (randBipolar() * driftSt - drift);
         const float e = env.tickChunk();
         const float bend = pitchBendSemitones * (bendRange / kPitchBendRangeSemitones);
-        const float note = currentNote + rangeSt + fineSt + transposeSt + bend + drift +
+        const float note = currentNote + rangeSt + fineSt + transposeSt + bend + drift + noteDetune +
                            lfo * vibratoSt + e * pitchEnvSt;
         const float f = sdk::kNoteA4Freq * std::exp2((note - kNoteA4) / 12.f);
         inc = std::clamp(f * kInvSr, 0.f, 0.45f);
@@ -371,7 +385,7 @@ class MonoSynthVoice : public sdk::CustomSynthVoice<MonoSynthVoice, MoParamId>
         dutyStep = (d - duty) * (1.f / kChunk);
 
         // Filter: cutoff in octaves above 20 Hz.
-        float oct = cutoff * 10.f + envAmount * 8.f * e + lfoAmount * 3.f * lfo +
+        float oct = cutoff * 10.f + noteCutOct + 0.6f * drift + envAmount * 8.f * e + lfoAmount * 3.f * lfo +
                     keyTrack * (currentNote + rangeSt - 60.f) / 12.f + filterVel * 3.f * (velocity - 0.6f);
         oct = std::clamp(oct, 0.f, 10.f);
         const float fc = std::min(20.f * std::exp2(oct), 0.42f * kSr);
@@ -413,7 +427,8 @@ class MonoSynthVoice : public sdk::CustomSynthVoice<MonoSynthVoice, MoParamId>
     float ph = 0.f, inc = 0.f, duty = 0.5f, dutyStep = 0.f;
     uint32_t cycle = 0;
     float G = 0.5f, G2 = 0.25f, G3 = 0.125f, beta = 0.5f, denom = 1.f;
-    float z1 = 0.f, z2 = 0.f, z3 = 0.f, z4 = 0.f, dcZ = 0.f;
+    float z1 = 0.f, z2 = 0.f, z3 = 0.f, z4 = 0.f, dcZ = 0.f, warm1 = 0.f, warm2 = 0.f;
+    float noteDetune = 0.f, noteCutOct = 0.f;
     float amp = 0.f, ampStep = 0.f;
     float velocity = 1.f, velGain = 1.f;
     float lfoPhase = 0.f, lfoHeld = 0.f, lfoNoise = 0.f, lfoDelayLevel = 1.f;
@@ -495,7 +510,7 @@ void MonoSynthVoice::createMetadata(const Patch& /*patch*/, Patch::Metadata& met
                [](V& v, X x) { const float a = std::clamp(*x, 0.f, 1.f); v.vibratoSt = a * a * 12.f; });
     h.addParam(*P::kPitchEnv, percentParam("Env > Pitch", 0.f, -1, 1),
                [](V& v, X x) { const float a = std::clamp(*x, -1.f, 1.f); v.pitchEnvSt = a * std::fabs(a) * 36.f; });
-    h.addParam(*P::kDrift, percentParam("Drift", 0.1f, 0, 1), [](V& v, X x) { v.driftSt = std::clamp(*x, 0.f, 1.f) * 0.25f; });
+    h.addParam(*P::kDrift, percentParam("Drift", 0.3f, 0, 1), [](V& v, X x) { v.driftSt = std::clamp(*x, 0.f, 1.f) * 0.25f; });
 
     // Mixer
     h.addParam(*P::kSaw, percentParam("Saw", 0.8f, 0, 1), [](V& v, X x) { v.sawLvl = std::clamp(*x, 0.f, 1.f); });
@@ -622,7 +637,7 @@ namespace
 using P = MoParamId;
 #define SV(id, v) EnginePresetValue{ *P::id, static_cast<float>(v) }
 // Defaults: 8' saw 80 % + -1 oct sub 50 %, Cutoff 45 %, Reso 30 %, Env 50 %, A 3 ms D 0.4 s S 30 %,
-// Gate+Trig, Auto glide 80 ms, Drift 10 %.
+// Gate+Trig, Auto glide 80 ms, Drift 30 %.
 constexpr EnginePresetValue kClassicMono[] = {
     SV(kSaw, 0.8), SV(kSub, 0.5),
 };
@@ -693,7 +708,7 @@ constexpr EnginePresetValue kPulseLead[] = {
 constexpr EnginePresetValue kSquealLead[] = {
     SV(kRange, 2), SV(kSaw, 1.0), SV(kSub, 0.0), SV(kCutoff, 0.5), SV(kResonance, 0.85), SV(kEnvAmount, 0.35),
     SV(kDecay, 0.7), SV(kSustain, 0.5), SV(kRelease, 0.2), SV(kDrive, 0.5), SV(kVibrato, 0.12),
-    SV(kLfoDelay, 0.3), SV(kVolume, 0.8),
+    SV(kLfoDelay, 0.3), SV(kVolume, 1.1),
 };
 constexpr EnginePresetValue kWhistle[] = {
     SV(kSaw, 0.0), SV(kSub, 0.0), SV(kNoise, 0.12), SV(kCutoff, 0.471), SV(kResonance, 0.9), SV(kEnvAmount, 0.0), SV(kFilterVel, 0),
@@ -713,7 +728,7 @@ constexpr EnginePresetValue kThinPwmLead[] = {
 constexpr EnginePresetValue kScreamer[] = {
     SV(kSaw, 1.0), SV(kPulse, 0.5), SV(kSub, 0.5), SV(kDrive, 0.9), SV(kCutoff, 0.6), SV(kResonance, 0.6),
     SV(kEnvAmount, 0.3), SV(kSustain, 0.8), SV(kRelease, 0.2), SV(kVibrato, 0.2), SV(kLfoDelay, 0.35),
-    SV(kVolume, 1.0),
+    SV(kVolume, 1.3),
 };
 constexpr EnginePresetValue kMellowFlute[] = {
     SV(kRange, 2), SV(kSaw, 0.0), SV(kPulse, 0.0), SV(kSub, 0.8), SV(kSubType, 0), SV(kNoise, 0.2),
@@ -744,7 +759,7 @@ constexpr EnginePresetValue kUpDownPluck[] = {
 constexpr EnginePresetValue kRandomBlips[] = {
     SV(kRange, 2), SV(kSaw, 0.6), SV(kPulse, 0.6), SV(kSub, 0.0), SV(kCutoff, 0.4), SV(kResonance, 0.6),
     SV(kEnvAmount, 0.5), SV(kDecay, 0.06), SV(kSustain, 0.0), SV(kRelease, 0.05), SV(kArpMode, 4),
-    SV(kArpRate, 5), SV(kArpOctaves, 3), SV(kArpGate, 0.4), SV(kGlideMode, 0), SV(kVolume, 0.85),
+    SV(kArpRate, 5), SV(kArpOctaves, 3), SV(kArpGate, 0.4), SV(kGlideMode, 0), SV(kVolume, 1.1),
 };
 constexpr EnginePresetValue kOctaveArp[] = {
     SV(kRange, 0), SV(kSaw, 0.9), SV(kSub, 0.5), SV(kCutoff, 0.3), SV(kResonance, 0.4), SV(kEnvAmount, 0.45),
@@ -765,7 +780,7 @@ constexpr EnginePresetValue kSampleHoldBurble[] = {
 constexpr EnginePresetValue kLaserZap[] = {
     SV(kRange, 2), SV(kSaw, 1.0), SV(kSub, 0.0), SV(kPitchEnv, 0.75), SV(kCutoff, 0.6), SV(kResonance, 0.5),
     SV(kEnvAmount, 0.3), SV(kDecay, 0.25), SV(kSustain, 0.0), SV(kRelease, 0.2), SV(kGlideMode, 0),
-    SV(kVolume, 1.3),
+    SV(kVolume, 1.8),
 };
 constexpr EnginePresetValue kAnalogKick[] = {
     SV(kRange, 1), SV(kSaw, 0.0), SV(kSub, 0.0), SV(kPulse, 0.0), SV(kNoise, 0.15), SV(kCutoff, 0.35), SV(kResonance, 1.0), SV(kFilterVel, 0),
@@ -780,7 +795,7 @@ constexpr EnginePresetValue kNoiseSnare[] = {
 constexpr EnginePresetValue kTickHat[] = {
     SV(kSaw, 0.0), SV(kSub, 0.0), SV(kNoise, 1.0), SV(kCutoff, 0.92), SV(kResonance, 0.4), SV(kEnvAmount, 0.0),
     SV(kKeyTrack, 0.0), SV(kDecay, 0.04), SV(kSustain, 0.0), SV(kRelease, 0.04), SV(kAmpVel, 0.6),
-    SV(kGlideMode, 0), SV(kDrift, 0),
+    SV(kGlideMode, 0), SV(kDrift, 0), SV(kVolume, 1.7),
 };
 constexpr EnginePresetValue kWindSweep[] = {
     SV(kSaw, 0.0), SV(kSub, 0.0), SV(kNoise, 1.0), SV(kCutoff, 0.5), SV(kResonance, 0.8), SV(kEnvAmount, 0.0),
