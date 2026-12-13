@@ -163,6 +163,7 @@ std::vector<std::string_view> Synth::getPatchList(int part)
         else if (type == polysynth::kFm6Synth) presets = polysynth::fm6Presets();
         else if (type == polysynth::kScanSynth) presets = polysynth::scanPresets();
         else if (type == polysynth::kPd8Synth) presets = polysynth::pd8Presets();
+        else if (type == polysynth::kStrgSynth) presets = polysynth::strgPresets();
         if (!presets.empty())
         {
             installFactoryPresets(*type, presets);

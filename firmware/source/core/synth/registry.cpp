@@ -6,6 +6,7 @@
 #include "engines/SwarmSynthVoice.h"
 #include "engines/Fm6SynthVoice.h"
 #include "engines/Pd8SynthVoice.h"
+#include "engines/StrgSynthVoice.h"
 #include "engines/ScanSynthVoice.h"
 
 namespace polysynth
@@ -44,6 +45,8 @@ void InstrumentTypeRegistry::registerInstrumentTypes(
     // Snake Leg: SCAN wavetable synth and PD8 phase distortion synth
     registry.addInstrumentType(kScanSynthTypeId, createScanSynth());
     registry.addInstrumentType(kPd8SynthTypeId, createPd8Synth());
+    // Snake Leg: STRG string machine
+    registry.addInstrumentType(kStrgSynthTypeId, createStrgSynth());
 }
 
 } // namespace polysynth
