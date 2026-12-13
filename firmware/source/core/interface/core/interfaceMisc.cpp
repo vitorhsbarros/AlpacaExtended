@@ -70,8 +70,12 @@ void Interface::openNewProject()
 //=====================================================================================
 //============================== START SCREEN =========================================
 //=====================================================================================
-extern uint16_t startScreenAnimTick;
-static constexpr uint16_t startScreenAnimTicks = 41; // 1.6 s at 40 ms per tick
+extern uint16_t startScreenAnimMs;
+static constexpr uint16_t startScreenAnimLengthMs = 1640;
+// The project starts loading here; by then the wave is under 1 px and the stock start
+// screen still holds for at least ~0.8 s more, so short loads boot no slower.
+static constexpr uint16_t startScreenLoadDelayMs = 1200;
+static elapsedMillis startScreenAnimClock;
 
 void Interface::initStartScreen()
 {
@@ -87,7 +91,8 @@ void Interface::initStartScreen()
 
     minStartTimeCounter = 0;
     startProjectLoadingProgress = 0;
-    startScreenAnimTick = 0;
+    startScreenAnimMs = 0;
+    startScreenAnimClock = 0;
 
     display.setControlShow(startScreenControl);
     display.setControlValue(startScreenControl, startProjectLoadingProgress);
@@ -121,9 +126,10 @@ void Interface::refreshStartScreen()
     }
 
     // Snake Leg: keep redrawing while the boot animation plays (startScreen.cpp)
-    bool animating = startScreenAnimTick <= startScreenAnimTicks;
+    bool animating = startScreenAnimMs < startScreenAnimLengthMs;
     if (animating)
-        startScreenAnimTick++;
+        startScreenAnimMs = (startScreenAnimClock < startScreenAnimLengthMs) ? (uint16_t)startScreenAnimClock
+                                                                              : startScreenAnimLengthMs;
 
     if (startProjectLoadingProgress >= 0 && fileManagerLastProgress < startProjectLoadingProgress)
     {
@@ -140,6 +146,24 @@ void Interface::refreshStartScreen()
         display.setControlText(startScreenControl, projectLoadText);
         display.refreshControl(startScreenControl);
     }
+}
+
+bool Interface::startScreenLoadMayStart()
+{
+    return startScreenAnimClock >= startScreenLoadDelayMs;
+}
+
+void Interface::animateStartScreen()
+{
+    if (screenRefreshTimer < 40)
+        return;
+    screenRefreshTimer = 0;
+
+    startScreenAnimMs = (startScreenAnimClock < startScreenAnimLengthMs) ? (uint16_t)startScreenAnimClock
+                                                                          : startScreenAnimLengthMs;
+    minStartTimeCounter++; // the stock ~2 s minimum start screen counts from here, not from the load
+    display.setControlShow(startScreenControl);
+    display.refreshControl(startScreenControl);
 }
 
 void Interface::hideStartScreen()

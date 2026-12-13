@@ -8,14 +8,13 @@
 #include <math.h>
 
 // Snake Leg boot animation ("slither in"): the logo fades in over 0.4 s while a wave
-// runs down its body and settles by 1.6 s. Advanced by Interface::refreshStartScreen
-// once per 40 ms tick; plays inside the stock minimum start-screen time (~2 s).
-uint16_t startScreenAnimTick = 0;
+// runs down its body and settles by 1.6 s. Interface (interfaceMisc.cpp) sets the
+// elapsed time and redraws every 40 ms; the project load waits until 1.2 s.
+uint16_t startScreenAnimMs = 0;
 
 #ifdef TRACKER_MINI
 static void drawSlitheringLogo(int bitmapIndex)
 {
-    constexpr float tickSeconds = 0.04f;
     constexpr float settleSeconds = 1.6f;
     constexpr float fadeSeconds = 0.4f;
     constexpr float maxAmplitude = 7.0f;
@@ -29,7 +28,7 @@ static void drawSlitheringLogo(int bitmapIndex)
     const int x = (800 / 2) - (w / 2);
     const int y = 100;
 
-    const float t = startScreenAnimTick * tickSeconds;
+    const float t = startScreenAnimMs * 0.001f;
     const float k = 1.0f - t / settleSeconds;
     const float amplitude = (k > 0.0f) ? maxAmplitude * k * sqrtf(k) : 0.0f;
     const float fade = (t < fadeSeconds) ? t / fadeSeconds : 1.0f;
