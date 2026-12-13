@@ -63,9 +63,13 @@ int main(int argc,char**argv){
   int idx=0;
   for(auto& pr: layrPresets()){
     Synthish s(8,presetMap(pr)); std::vector<float> L,R; std::string n=pr.name;
-    if(n=="Spark Bass"){ int seq[8]={38,38,50,38,41,43,45,36};
+    if(n=="Spark Bass"||n=="Round Bass"){ int seq[8]={38,38,50,38,41,43,45,36};
       for(int k=0;k<16;k++){ int nt=seq[k%8]+12; s.on(nt); s.render(L,R,bpb*1.5); s.off(nt); s.render(L,R,bpb*2-(int)(bpb*1.5)); } s.render(L,R,bpb*8);}
-    else if(n=="Plucked Air"||n=="Mallet Tines"||n=="Digital Piano"||n=="Ring Bells"){ int arp[16]={62,69,74,76, 59,66,71,74, 55,62,67,71, 57,64,69,73};
+    else if(n=="Ice Lead"||n=="Hollow Flute"||n=="Pan Breath"){ int mel[12]={69,72,74,76,74,72,69,67,69,71,72,69}; int len[12]={4,2,2,6,2,4,2,2,4,2,2,8};
+      for(int k=0;k<12;k++){ s.on(mel[k],90); s.render(L,R,bpb*len[k]-bpb/2); s.off(mel[k]); s.render(L,R,bpb/2);} s.render(L,R,bpb*12);}
+    else if(n=="Horn Stab"){ int ch[4][4]={{57,60,64,69},{53,57,60,65},{55,59,62,67},{52,56,59,64}};
+      for(int c=0;c<4;c++){ for(int r=0;r<3;r++){ for(int x:ch[c]) s.on(x,100); s.render(L,R,bpb*1); for(int x:ch[c]) s.off(x); s.render(L,R,bpb*(r==2?2:1)); } s.render(L,R,bpb*1);} s.render(L,R,bpb*10);}
+    else if(n.rfind("Pizz",0)==0||n=="Plucked Air"||n=="Mallet Tines"||n=="Digital Piano"||n=="Ring Bells"||n=="Harp Rain"||n=="Kalimba Drops"||n=="Celesta"||n=="Music Box"||n=="Steel Pan"||n=="Marimba Bar"||n=="Wire Pluck"||n=="Bell Piano"||n=="Ice Bells"){ int arp[16]={62,69,74,76, 59,66,71,74, 55,62,67,71, 57,64,69,73};
       for(int r=0;r<2;r++) for(int k=0;k<16;k++){ s.on(arp[k],80+20*(k%4==0)); s.render(L,R,bpb*2); s.off(arp[k]); } s.render(L,R,bpb*16);}
     else { int ch[4][4]={{50,57,64,69},{47,54,62,66},{43,50,57,62},{45,52,57,64}}; int len=16;
       for(int c=0;c<4;c++){ for(int x:ch[c]) s.on(x); s.render(L,R,bpb*len-bpb); for(int x:ch[c]) s.off(x); s.render(L,R,bpb);} s.render(L,R,bpb*24);}
@@ -85,6 +89,25 @@ int main(int argc,char**argv){
     s.render(L,R,bar*2);
     std::vector<float> dl=L, dr=R; wav((out+"/demo_crystal_halo_dry.wav").c_str(),dl,dr,0.45f);
     Hall h(4.0f); h.run(L,R,0.45f); wav((out+"/demo_crystal_halo.wav").c_str(),L,R,0.45f);
+  }
+  // Pizzicato demo: Pizz Cascade, an original staccato ostinato + top line in a big reverb.
+  for(const char* which: {"Pizz Cascade","Pizz Glass"}){
+    const EnginePreset* pr=nullptr; for(auto& x: layrPresets()) if(std::string(x.name)==which) pr=&x;
+    Synthish s(16,presetMap(*pr)); std::vector<float> L,R;
+    const int st=44100*60/104/4/128; // 104 BPM 16ths
+    int roots[8]={57,53,48,55, 57,53,50,52};
+    int top[8][4]={{76,72,69,72},{77,72,69,72},{76,72,67,72},{74,71,67,71},{76,72,69,76},{77,74,69,74},{77,74,70,74},{76,71,68,71}};
+    for(int rep=0;rep<2;rep++) for(int b=0;b<8;b++){
+      int r=roots[b]; int low[8]={r,r+7,r+12,r+7, r+16-(b%2),r+12,r+7,r+12};
+      for(int k=0;k<16;k++){
+        s.on(low[k%8], (k%4==0)?100:80); if(k%4==0) s.on(top[b][k/4], 92);
+        s.render(L,R,st/2); s.off(low[k%8]); if(k%4==0) s.off(top[b][k/4]); s.render(L,R,st-st/2);
+      }
+    }
+    s.render(L,R,st*24);
+    Hall h(4.5f); h.run(L,R,0.55f);
+    std::string fn=out+"/demo_"+std::string(which)+".wav"; for(auto& c: fn) if(c==' ') c='_';
+    wav(fn.c_str(),L,R,0.5f);
   }
   // Cost: one voice of the signature patch (4 partials + attack layers, 1 filter) and worst case.
   for(int cfg=0; cfg<2; cfg++){
