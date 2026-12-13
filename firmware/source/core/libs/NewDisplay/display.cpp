@@ -87,6 +87,8 @@
 #include "images/strg_mini_nomark_80x28_L2.h"
 #include "images/layr_med_108x40_L2.h"
 #include "images/layr_mini_nomark_80x28_L2.h"
+#include "images/mono_med_108x40_L2.h"
+#include "images/mono_mini_nomark_80x28_L2.h"
 
 #endif
 
@@ -233,6 +235,8 @@ const strBitmap bitmaps[displayBitmapsCount] = {
     { strg_med_108x40_L2, 136200, 1080, 108, 40, L2, 27 },
     { layr_mini_nomark_80x28_L2, 137300, 560, 80, 28, L2, 20 },
     { layr_med_108x40_L2, 137900, 1080, 108, 40, L2, 27 },
+    { mono_mini_nomark_80x28_L2, 139000, 560, 80, 28, L2, 20 },
+    { mono_med_108x40_L2, 139600, 1080, 108, 40, L2, 27 },
 
 #endif
 };
