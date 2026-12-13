@@ -15,24 +15,29 @@ static constexpr int kFont17B = 3;
 // handle because EVE's context stack does not restore a handle's source/layout/size.
 static constexpr uint8_t kNdlrGlyphBitmapHandle = 14;
 
-// Palette (matches the web prototype)
-static constexpr uint32_t kColBody = DISP_RGB(0x15, 0x19, 0x1f);
-static constexpr uint32_t kColBodyEdge = DISP_RGB(0x2f, 0x37, 0x47);
-static constexpr uint32_t kColRingEdge = DISP_RGB(0x3b, 0x44, 0x56);
-static constexpr uint32_t kColKnob = DISP_RGB(0x11, 0x14, 0x19);
-static constexpr uint32_t kColKnobEdge = DISP_RGB(0x3b, 0x44, 0x58);
-static constexpr uint32_t kColNotch = DISP_RGB(0xae, 0xb7, 0xc9);
-static constexpr uint32_t kColText = DISP_RGB(0xd5, 0xdc, 0xea);
-static constexpr uint32_t kColTextDim = DISP_RGB(0x8d, 0x98, 0xad);
-static constexpr uint32_t kColTextFaint = DISP_RGB(0x56, 0x60, 0x74);
-static constexpr uint32_t kColHi = DISP_RGB(0xff, 0xd2, 0x3f);
-static constexpr uint32_t kColOn = DISP_RGB(0x3d, 0xdc, 0x84);
-static constexpr uint32_t kColBlue = DISP_RGB(0x2f, 0x6b, 0xff);
-static constexpr uint32_t kColBlueLight = DISP_RGB(0x6f, 0xa0, 0xff);
-static constexpr uint32_t kColRed = DISP_RGB(0xff, 0x4d, 0x4d);
-static constexpr uint32_t kColCream = DISP_RGB(0xe9, 0xe2, 0xcf);
+// Palette: Tracker CE "Anniversary" theme (core/source/Themes.cpp): greys, two_true_red for
+// the selection, one_true_green for what is playing, instrYellow for highlighted values.
+static constexpr uint32_t kColBody = DISP_RGB(0x12, 0x12, 0x12);
+static constexpr uint32_t kColBodyEdge = DISP_RGB(0x3f, 0x3f, 0x3f);
+static constexpr uint32_t kColRingEdge = DISP_RGB(0x32, 0x31, 0x32);
+static constexpr uint32_t kColKnob = DISP_RGB(0x0a, 0x0a, 0x0a);
+static constexpr uint32_t kColKnobEdge = DISP_RGB(0x57, 0x57, 0x57);
+static constexpr uint32_t kColNotch = DISP_RGB(0xc9, 0xc9, 0xca);
+static constexpr uint32_t kColText = DISP_RGB(0xc9, 0xc9, 0xca);
+static constexpr uint32_t kColTextDim = DISP_RGB(0x8a, 0x8a, 0x8a);
+static constexpr uint32_t kColTextFaint = DISP_RGB(0x4b, 0x4b, 0x4b);
+static constexpr uint32_t kColHi = DISP_RGB(0xfe, 0xf7, 0x49);     // instrYellow
+static constexpr uint32_t kColSel = DISP_RGB(0xdd, 0x20, 0x20);    // two_true_red: selection
+static constexpr uint32_t kColOn = DISP_RGB(0x30, 0xcb, 0x3f);     // one_true_green
+static constexpr uint32_t kColQueued = DISP_RGB(0x00, 0xa4, 0xb3); // dark_cyan: waits for the beat
+static constexpr uint32_t kColBar = DISP_RGB(0xc9, 0xc9, 0xca);    // active_object
+static constexpr uint32_t kColShiftBtn = DISP_RGB(0x6e, 0x6e, 0x6e);
+static constexpr uint32_t kColEmpty = DISP_RGB(0x32, 0x31, 0x32);
+static constexpr uint32_t kColRed = DISP_RGB(0xdd, 0x20, 0x20);
+static constexpr uint32_t kColMod = DISP_RGB(0xd6, 0x70, 0x22);    // orange: MOD ring
+static constexpr uint32_t kColCream = DISP_RGB(0xc9, 0xc9, 0xca);
 static constexpr uint32_t kColBlack = DISP_RGB(0, 0, 0);
-static constexpr uint32_t kColInfoBg = DISP_RGB(0x15, 0x1a, 0x22);
+static constexpr uint32_t kColInfoBg = DISP_RGB(0x0a, 0x0a, 0x0a);
 
 // NDLR panel reference (photo) coordinates -> Mini screen coordinates
 static inline int16_t sx(int v)
@@ -354,12 +359,12 @@ void cNdlrPanelControl::update2()
         const int x = sx(g.x), y = sy(g.y);
         if (g.kind == ndlrKindScreen)
         {
-            fillRect(x - 54, y - 47, x + 54, y + 47, kColHi);
+            fillRect(x - 54, y - 47, x + 54, y + 47, kColSel);
         }
         else if (g.kind != ndlrKindRecord)
         {
             const int r = sr(g.r) + (g.kind == ndlrKindEnc ? 8 : 6);
-            disc(x, y, r, kColHi);
+            disc(x, y, r, kColSel);
             disc(x, y, r - 3, kColBody);
         }
     }
@@ -384,7 +389,7 @@ void cNdlrPanelControl::update2()
                 const int deg = c - ndlrChord1;
                 const bool active = view->chordDegree == deg;
                 const bool queued = view->queuedChord == deg + 1;
-                const uint32_t color = queued ? kColBlueLight : active ? kColOn : kColTextDim;
+                const uint32_t color = queued ? kColQueued : active ? kColOn : kColTextDim;
                 disc(x, y, r, color);
                 disc(x, y, r - 2, kColKnob);
                 drawText(x, y, kNdlrFontSmall, OPT_CENTERX, active ? kColOn : kColText, kChordNumeral[deg]);
@@ -405,10 +410,10 @@ void cNdlrPanelControl::update2()
             {
                 if (shiftOn)
                 {
-                    disc(x, y, r + 4, kColBlueLight);
+                    disc(x, y, r + 4, kColQueued);
                     disc(x, y, r + 2, kColBody);
                 }
-                disc(x, y, r, kColBlue);
+                disc(x, y, r, kColShiftBtn);
                 drawText(x, y + r + 12, kNdlrFontSmall, OPT_CENTERX, kColTextDim, "SHIFT");
                 break;
             }
@@ -417,11 +422,11 @@ void cNdlrPanelControl::update2()
                 const int p = c - ndlrBtnPad;
                 if (view->modRing[p])
                 {
-                    disc(x, y, r + 3, kColRed);
+                    disc(x, y, r + 3, kColMod);
                     disc(x, y, r + 1, kColBody);
                 }
                 const bool queued = view->pendingPartToggles & (1u << p);
-                disc(x, y, r, queued ? kColBlueLight : view->partOn[p] ? kColOn : kColCream);
+                disc(x, y, r, queued ? kColQueued : view->partOn[p] ? kColOn : kColCream);
                 drawText(x, y - r - 8, kNdlrFontSmall, OPT_CENTERX, kColTextDim, kPartLabel[p]);
                 break;
             }
@@ -457,7 +462,7 @@ void cNdlrPanelControl::update2()
             case ndlrKindRecord:
             {
                 if (view->selected == ndlrBtnRecord)
-                    frameRect(x - 23, y - 9, x + 19, y + 9, kColHi);
+                    frameRect(x - 23, y - 9, x + 19, y + 9, kColSel);
                 disc(x - 16, y, 4, view->recording ? kColRed : kColTextFaint);
                 drawText(x + 3, y, kNdlrFontSmall, OPT_CENTERX,
                          view->recording ? kColRed : kColText, "REC");
@@ -489,7 +494,7 @@ void cNdlrPanelControl::update2()
 
                 drawText(x0 + 4, y0 + 69, kNdlrFontNormal, 0, kColText, view->chordText, 58);
                 drawText(x1 - 4, y0 + 69, kNdlrFontSmall, OPT_RIGHTX,
-                         view->typePending ? kColBlueLight : kColText, view->typeText, 40);
+                         view->typePending ? kColQueued : kColText, view->typeText, 40);
 
                 for (int p = 0; p < 4; p++)
                 {
@@ -546,7 +551,7 @@ static void patternBars(const strNdlrSubView& sub, int x, int base, int barWidth
     rectsBegin();
     for (int i = 0; i < sub.countA; i++)
     {
-        const uint32_t color = barColor(sub.barAState[i], kColBlueLight);
+        const uint32_t color = barColor(sub.barAState[i], kColBar);
         if (color != last)
         {
             API_COLOR(color);
@@ -771,7 +776,7 @@ static void drawEditorCells(const strNdlrSubView& sub, const char* const* names)
     {
         int x0, y0, x1, y1;
         cellBounds(sub.selCell, x0, y0, x1, y1);
-        frameRect(x0, y0, x1, y1, kColHi);
+        frameRect(x0, y0, x1, y1, kColSel);
     }
 }
 
@@ -814,7 +819,7 @@ static void drawRhythmEditor(const strNdlrSubView& sub)
         const uint8_t state = sub.barBState[i];
         if (state == ndlrBarRest || (state == ndlrBarTie && i == 0))
             continue;
-        const uint32_t color = barColor(state, kColBlueLight);
+        const uint32_t color = barColor(state, kColBar);
         if (color != last)
         {
             API_COLOR(color);
@@ -836,7 +841,7 @@ static void drawRhythmEditor(const strNdlrSubView& sub)
     dotsBegin(3);
     for (int i = 0; i < count; i++)
     {
-        const uint32_t color = barColor(sub.barBState[i], kColBlueLight);
+        const uint32_t color = barColor(sub.barBState[i], kColBar);
         if (color != last)
         {
             API_COLOR(color);
@@ -877,7 +882,7 @@ static void drawChordSeq(const strNdlrSubView& sub)
     drawText(x0 + 44, y0 + 34, kFont17B, OPT_CENTERX, kColHi, sub.text[2]);
     drawText(x0 + 129, y0 + 34, kFont17B, OPT_CENTERX, kColHi, sub.text[8]);
 
-    static constexpr uint32_t kStepColor[4] = { kColBlue, kColText, kColHi, kColOn };
+    static constexpr uint32_t kStepColor[4] = { kColEmpty, kColText, kColHi, kColOn };
     rectsBegin();
     for (int state = 0; state < 4; state++)
     {
@@ -913,7 +918,7 @@ static void drawChordSeq(const strNdlrSubView& sub)
         const int row = sub.selCell % 4;
         const int fx0 = row == 0 && sub.selCell == 4 ? x0 + 87 : x0 + 2;
         const int fx1 = row == 0 && sub.selCell == 0 ? x0 + 85 : x1 - 2;
-        frameRect(fx0, y0 + kTop[row], fx1, y0 + kBottom[row], kColHi);
+        frameRect(fx0, y0 + kTop[row], fx1, y0 + kBottom[row], kColSel);
     }
 }
 
@@ -984,7 +989,7 @@ void cNdlrPanelControl::update3()
     if (view->toast[0] != 0)
     {
         fillRect(156, 14, 456, 36, kColBlack);
-        frameRect(156, 14, 456, 36, kColHi);
+        frameRect(156, 14, 456, 36, kColSel);
         drawText(306, 25, kNdlrFontSmall, OPT_CENTERX, kColHi, view->toast);
     }
 
