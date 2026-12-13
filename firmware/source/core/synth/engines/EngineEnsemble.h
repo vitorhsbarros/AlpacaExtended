@@ -15,7 +15,7 @@ struct EnsembleSettings
     float depth = 1.f;     // 0..2, 1 = the mode's own depth
     float speed = 1.f;     // 0.25..2, 1 = the mode's own rates
     float mix = 0.7f;      // 0..1
-    float tone = 0.6f;     // 0..1, wet low-pass (dark .. open)
+    float tone = 0.45f;     // 0..1, wet low-pass (dark .. open)
     int phaser = 0;        // kPhaserNames
     float phRate = 0.25f;  // Hz
     float phDepth = 0.7f;  // 0..1

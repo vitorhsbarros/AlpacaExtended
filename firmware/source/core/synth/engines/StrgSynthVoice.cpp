@@ -75,6 +75,8 @@ class StrgSynthVoice : public sdk::CustomSynthVoice<StrgSynthVoice, StParamId>
     {
         rng = 0x2545F491u * static_cast<uint32_t>(voiceIdx + 1);
         drift = 0.f;
+        // Each voice is a few cents off, like hand-trimmed analog dividers.
+        voiceDetuneSt = randBipolar() * 0.04f;
         ampEnv.setAttack(0.35f); ampEnv.setDecay(1.f); ampEnv.setRelease(1.2f); ampEnv.sustain = 1.f;
         fltEnv.setAttack(0.5f); fltEnv.setDecay(1.5f); fltEnv.setRelease(1.2f); fltEnv.sustain = 0.6f;
     }
@@ -105,6 +107,7 @@ class StrgSynthVoice : public sdk::CustomSynthVoice<StrgSynthVoice, StParamId>
             ampEnv.level = 0.f;
             svf.reset();
             lowCutZ = 0.f;
+            warmZ = 0.f;
         }
         ampEnv.gateOn();
         fltEnv.gateOn();
@@ -149,8 +152,13 @@ class StrgSynthVoice : public sdk::CustomSynthVoice<StrgSynthVoice, StParamId>
                 if (useViola) s += viola * saw(frac(4.f * p16), 4.f * inc16);
                 if (useHorn) s += horn * (saw(p8, dt8) - saw(frac(p8 + hornWidth), dt8));
                 if (useBow) s += bow * randBipolar();
+                // Gentle saturation of the register mix (rounds the saw edges like a tired
+                // analog mixer stage), then the filter and a fixed output low-pass.
+                s = softClip(s * 0.7f) * (1.f / 0.7f);
                 float bp, hp;
                 float y = svf.tick(s, g, k, a1, bp, hp);
+                warmZ += kWarmCoef * (y - warmZ);
+                y = warmZ;
                 lowCutZ += lowCutK * (y - lowCutZ);
                 y -= lowCutZ;
                 amp += ampStep;
@@ -168,6 +176,9 @@ class StrgSynthVoice : public sdk::CustomSynthVoice<StrgSynthVoice, StParamId>
     static void createMetadata(const Patch& patch, Patch::Metadata& metadata);
 
   public:
+    // Fixed output low-pass (~6 kHz, 6 dB/oct): takes the edge off the top like the
+    // output stages of 70s string machines.
+    static constexpr float kWarmCoef = 1.f - 0.4245f; // exp(-2 pi 6000 / 44100)
     const void* owner() { return getPatch() != nullptr ? static_cast<const void*>(getPatch()) : this; }
 
     inline float randBipolar()
@@ -188,7 +199,7 @@ class StrgSynthVoice : public sdk::CustomSynthVoice<StrgSynthVoice, StParamId>
 
         currentNote = targetNote + (currentNote - targetNote) * glideChunk;
         const float bend = pitchBendSemitones * (bendRange / kPitchBendRangeSemitones);
-        const float note = currentNote + transposeSt + octaveSt + bend + vib + drift;
+        const float note = currentNote + transposeSt + octaveSt + bend + vib + drift + voiceDetuneSt;
         const float f16 = 0.5f * sdk::kNoteA4Freq * std::exp2((note - kNoteA4) / 12.f);
         inc16 = std::min(0.11f, f16 * kInvSr); // 4' stays below Nyquist
 
@@ -226,6 +237,8 @@ class StrgSynthVoice : public sdk::CustomSynthVoice<StrgSynthVoice, StParamId>
     float p16 = 0.f, inc16 = 0.f;
     float amp = 0.f, ampStep = 0.f;
     float lowCutZ = 0.f;
+    float warmZ = 0.f;
+    float voiceDetuneSt = 0.f;
     float velocity = 1.f, velGain = 1.f;
     float vibPhase = 0.f, vibDelayLevel = 1.f;
     float drift = 0.f;
@@ -326,7 +339,7 @@ void StrgSynthVoice::createMetadata(const Patch& /*patch*/, Patch::Metadata& met
     h.addParam(*P::kEnsDepth, percentParam("Depth", 1.f, 0, 2), [](V& v, X x) { v.ens.depth = std::clamp(*x, 0.f, 2.f); });
     h.addParam(*P::kEnsSpeed, percentParam("Speed", 1.f, 0, 2), [](V& v, X x) { v.ens.speed = std::clamp(*x, 0.1f, 2.f); });
     h.addParam(*P::kEnsMix, percentParam("Mix", 0.7f, 0, 1), [](V& v, X x) { v.ens.mix = std::clamp(*x, 0.f, 1.f); });
-    h.addParam(*P::kEnsTone, percentParam("Wet Tone", 0.6f, 0, 1), [](V& v, X x) { v.ens.tone = std::clamp(*x, 0.f, 1.f); });
+    h.addParam(*P::kEnsTone, percentParam("Wet Tone", 0.45f, 0, 1), [](V& v, X x) { v.ens.tone = std::clamp(*x, 0.f, 1.f); });
 
     // Phaser
     h.addParam(*P::kPhMode, enumParam("Phaser", kPhaserNames, 0), [](V& v, X x) { v.ens.phaser = enumIdx(x, 2); });
