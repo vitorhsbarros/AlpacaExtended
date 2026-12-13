@@ -1579,6 +1579,222 @@ constexpr EnginePresetValue kCrystalPad[] = {
     SV(kChorus, 2),
     SV(kChorusMix, 0.6),
 };
+// ---- second batch ----
+constexpr EnginePresetValue kBrightEP[] = {
+    SV(kAlgorithm, 4), SV(kFeedback, 0),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 0), SV(kOp1Decay, 3), SV(kOp1Sustain, 0), SV(kOp1Release, 0.6), SV(kOp1Velocity, 0.3), SV(kOp1KeyScale, 0.2),
+    SV(kOp2Ratio, 14), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 58), SV(kOp2Attack, 0), SV(kOp2Decay, 0.3), SV(kOp2Sustain, 0), SV(kOp2Release, 0.3), SV(kOp2Velocity, 0.6), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 1), SV(kOp3Fine, 0.0), SV(kOp3Detune, 3), SV(kOp3Level, 95), SV(kOp3Attack, 0), SV(kOp3Decay, 2.5), SV(kOp3Sustain, 0), SV(kOp3Release, 0.6), SV(kOp3Velocity, 0.3), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 1), SV(kOp4Fine, 0.0), SV(kOp4Detune, 0), SV(kOp4Level, 76), SV(kOp4Attack, 0), SV(kOp4Decay, 1.5), SV(kOp4Sustain, 0.1), SV(kOp4Release, 0.5), SV(kOp4Velocity, 0.5), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 1), SV(kOp5Fine, 0.0), SV(kOp5Detune, -3), SV(kOp5Level, 80), SV(kOp5Attack, 0), SV(kOp5Decay, 2), SV(kOp5Sustain, 0), SV(kOp5Release, 0.6), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 3), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 52), SV(kOp6Attack, 0), SV(kOp6Decay, 0.6), SV(kOp6Sustain, 0), SV(kOp6Release, 0.4), SV(kOp6Velocity, 0.5), SV(kOp6KeyScale, 0.0),
+    SV(kChorus, 1), SV(kChorusMix, 0.4),
+};
+constexpr EnginePresetValue kMellowEP[] = {
+    SV(kAlgorithm, 4), SV(kFeedback, 0),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 0), SV(kOp1Decay, 3.5), SV(kOp1Sustain, 0), SV(kOp1Release, 0.7), SV(kOp1Velocity, 0.3), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 1), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 68), SV(kOp2Attack, 0), SV(kOp2Decay, 1), SV(kOp2Sustain, 0.2), SV(kOp2Release, 0.5), SV(kOp2Velocity, 0.6), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 1), SV(kOp3Fine, 0.0), SV(kOp3Detune, 2), SV(kOp3Level, 92), SV(kOp3Attack, 0), SV(kOp3Decay, 3), SV(kOp3Sustain, 0), SV(kOp3Release, 0.7), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 1), SV(kOp4Fine, 0.0), SV(kOp4Detune, 0), SV(kOp4Level, 55), SV(kOp4Attack, 0), SV(kOp4Decay, 1.2), SV(kOp4Sustain, 0.1), SV(kOp4Release, 0.5), SV(kOp4Velocity, 0.5), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 1), SV(kOp5Fine, 0.0), SV(kOp5Detune, 0), SV(kOp5Level, 0), SV(kOp5Attack, 0.0), SV(kOp5Decay, 1.0), SV(kOp5Sustain, 1.0), SV(kOp5Release, 0.3), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 1), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 0), SV(kOp6Attack, 0.0), SV(kOp6Decay, 1.0), SV(kOp6Sustain, 1.0), SV(kOp6Release, 0.3), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+    SV(kChorus, 1), SV(kChorusMix, 0.5), SV(kLfoAmp, 0.12), SV(kLfoRate, 4.5), SV(kLfoWave, 4),
+};
+constexpr EnginePresetValue kSlapBass[] = {
+    SV(kAlgorithm, 15), SV(kFeedback, 5),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 0), SV(kOp1Decay, 1.2), SV(kOp1Sustain, 0.4), SV(kOp1Release, 0.15), SV(kOp1Velocity, 0.3), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 1), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 84), SV(kOp2Attack, 0), SV(kOp2Decay, 0.25), SV(kOp2Sustain, 0.2), SV(kOp2Release, 0.15), SV(kOp2Velocity, 0.5), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 3), SV(kOp3Fine, 0.0), SV(kOp3Detune, 0), SV(kOp3Level, 70), SV(kOp3Attack, 0), SV(kOp3Decay, 0.15), SV(kOp3Sustain, 0), SV(kOp3Release, 0.1), SV(kOp3Velocity, 0.6), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 1), SV(kOp4Fine, 0.0), SV(kOp4Detune, 0), SV(kOp4Level, 60), SV(kOp4Attack, 0), SV(kOp4Decay, 0.3), SV(kOp4Sustain, 0.2), SV(kOp4Release, 0.1), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 0), SV(kOp5Fine, 0.0), SV(kOp5Detune, 0), SV(kOp5Level, 62), SV(kOp5Attack, 0), SV(kOp5Decay, 0.3), SV(kOp5Sustain, 0), SV(kOp5Release, 0.1), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 7), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 48), SV(kOp6Attack, 0), SV(kOp6Decay, 0.08), SV(kOp6Sustain, 0), SV(kOp6Release, 0.05), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+    SV(kTranspose, -12), SV(kPlayMode, 1),
+};
+constexpr EnginePresetValue kFMSynthBass[] = {
+    SV(kAlgorithm, 0), SV(kFeedback, 4),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 0), SV(kOp1Decay, 1), SV(kOp1Sustain, 1), SV(kOp1Release, 0.1), SV(kOp1Velocity, 0.0), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 1), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 80), SV(kOp2Attack, 0), SV(kOp2Decay, 0.3), SV(kOp2Sustain, 0.3), SV(kOp2Release, 0.1), SV(kOp2Velocity, 0.4), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 0), SV(kOp3Fine, 0.0), SV(kOp3Detune, 0), SV(kOp3Level, 88), SV(kOp3Attack, 0), SV(kOp3Decay, 1), SV(kOp3Sustain, 1), SV(kOp3Release, 0.1), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 1), SV(kOp4Fine, 0.0), SV(kOp4Detune, 0), SV(kOp4Level, 58), SV(kOp4Attack, 0), SV(kOp4Decay, 0.2), SV(kOp4Sustain, 0.2), SV(kOp4Release, 0.1), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 1), SV(kOp5Fine, 0.0), SV(kOp5Detune, 0), SV(kOp5Level, 0), SV(kOp5Attack, 0.0), SV(kOp5Decay, 1.0), SV(kOp5Sustain, 1.0), SV(kOp5Release, 0.3), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 1), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 0), SV(kOp6Attack, 0.0), SV(kOp6Decay, 1.0), SV(kOp6Sustain, 1.0), SV(kOp6Release, 0.3), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+    SV(kTranspose, -12), SV(kPlayMode, 1), SV(kGlide, 0.03),
+};
+constexpr EnginePresetValue kChurchBells[] = {
+    SV(kAlgorithm, 4), SV(kFeedback, 0),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 0), SV(kOp1Decay, 6), SV(kOp1Sustain, 0), SV(kOp1Release, 5), SV(kOp1Velocity, 0.0), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 3), SV(kOp2Fine, 0.5), SV(kOp2Detune, 0), SV(kOp2Level, 70), SV(kOp2Attack, 0), SV(kOp2Decay, 3), SV(kOp2Sustain, 0), SV(kOp2Release, 3), SV(kOp2Velocity, 0.0), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 2), SV(kOp3Fine, 0.02), SV(kOp3Detune, 0), SV(kOp3Level, 88), SV(kOp3Attack, 0), SV(kOp3Decay, 5), SV(kOp3Sustain, 0), SV(kOp3Release, 4), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 5), SV(kOp4Fine, 0.2), SV(kOp4Detune, 0), SV(kOp4Level, 55), SV(kOp4Attack, 0), SV(kOp4Decay, 2), SV(kOp4Sustain, 0), SV(kOp4Release, 2), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 0), SV(kOp5Fine, 0.0), SV(kOp5Detune, 0), SV(kOp5Level, 80), SV(kOp5Attack, 0), SV(kOp5Decay, 6), SV(kOp5Sustain, 0), SV(kOp5Release, 5), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 4), SV(kOp6Fine, 0.07), SV(kOp6Detune, 0), SV(kOp6Level, 45), SV(kOp6Attack, 0), SV(kOp6Decay, 1.5), SV(kOp6Sustain, 0), SV(kOp6Release, 1.5), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+    SV(kChorus, 1), SV(kChorusMix, 0.3),
+};
+constexpr EnginePresetValue kVibraphone[] = {
+    SV(kAlgorithm, 4), SV(kFeedback, 0),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 0), SV(kOp1Decay, 3.5), SV(kOp1Sustain, 0), SV(kOp1Release, 1), SV(kOp1Velocity, 0.0), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 4), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 45), SV(kOp2Attack, 0), SV(kOp2Decay, 0.6), SV(kOp2Sustain, 0), SV(kOp2Release, 0.5), SV(kOp2Velocity, 0.5), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 1), SV(kOp3Fine, 0.0), SV(kOp3Detune, 2), SV(kOp3Level, 80), SV(kOp3Attack, 0), SV(kOp3Decay, 3), SV(kOp3Sustain, 0), SV(kOp3Release, 1), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 1), SV(kOp4Fine, 0.0), SV(kOp4Detune, 0), SV(kOp4Level, 40), SV(kOp4Attack, 0), SV(kOp4Decay, 1), SV(kOp4Sustain, 0), SV(kOp4Release, 0.5), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 1), SV(kOp5Fine, 0.0), SV(kOp5Detune, 0), SV(kOp5Level, 0), SV(kOp5Attack, 0.0), SV(kOp5Decay, 1.0), SV(kOp5Sustain, 1.0), SV(kOp5Release, 0.3), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 1), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 0), SV(kOp6Attack, 0.0), SV(kOp6Decay, 1.0), SV(kOp6Sustain, 1.0), SV(kOp6Release, 0.3), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+    SV(kLfoAmp, 0.25), SV(kLfoRate, 5), SV(kLfoWave, 4), SV(kChorus, 1), SV(kChorusMix, 0.3),
+};
+constexpr EnginePresetValue kKalimbaFM[] = {
+    SV(kAlgorithm, 4), SV(kFeedback, 0),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 0), SV(kOp1Decay, 0.9), SV(kOp1Sustain, 0), SV(kOp1Release, 0.5), SV(kOp1Velocity, 0.4), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 7), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 50), SV(kOp2Attack, 0), SV(kOp2Decay, 0.15), SV(kOp2Sustain, 0), SV(kOp2Release, 0.1), SV(kOp2Velocity, 0.6), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 3), SV(kOp3Fine, 0.0), SV(kOp3Detune, 0), SV(kOp3Level, 70), SV(kOp3Attack, 0), SV(kOp3Decay, 0.5), SV(kOp3Sustain, 0), SV(kOp3Release, 0.3), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 1), SV(kOp4Fine, 0.0), SV(kOp4Detune, 0), SV(kOp4Level, 40), SV(kOp4Attack, 0), SV(kOp4Decay, 0.2), SV(kOp4Sustain, 0), SV(kOp4Release, 0.1), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 1), SV(kOp5Fine, 0.0), SV(kOp5Detune, 0), SV(kOp5Level, 0), SV(kOp5Attack, 0.0), SV(kOp5Decay, 1.0), SV(kOp5Sustain, 1.0), SV(kOp5Release, 0.3), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 1), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 0), SV(kOp6Attack, 0.0), SV(kOp6Decay, 1.0), SV(kOp6Sustain, 1.0), SV(kOp6Release, 0.3), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+};
+constexpr EnginePresetValue kHarpsiPluck[] = {
+    SV(kAlgorithm, 4), SV(kFeedback, 0),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 0), SV(kOp1Decay, 1.6), SV(kOp1Sustain, 0), SV(kOp1Release, 0.3), SV(kOp1Velocity, 0.0), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 3), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 85), SV(kOp2Attack, 0), SV(kOp2Decay, 0.6), SV(kOp2Sustain, 0), SV(kOp2Release, 0.2), SV(kOp2Velocity, 0.0), SV(kOp2KeyScale, 0.3),
+    SV(kOp3Ratio, 2), SV(kOp3Fine, 0.0), SV(kOp3Detune, 0), SV(kOp3Level, 80), SV(kOp3Attack, 0), SV(kOp3Decay, 1.2), SV(kOp3Sustain, 0), SV(kOp3Release, 0.3), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 5), SV(kOp4Fine, 0.0), SV(kOp4Detune, 0), SV(kOp4Level, 70), SV(kOp4Attack, 0), SV(kOp4Decay, 0.3), SV(kOp4Sustain, 0), SV(kOp4Release, 0.2), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 1), SV(kOp5Fine, 0.0), SV(kOp5Detune, 4), SV(kOp5Level, 85), SV(kOp5Attack, 0), SV(kOp5Decay, 1.4), SV(kOp5Sustain, 0), SV(kOp5Release, 0.3), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 1), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 60), SV(kOp6Attack, 0), SV(kOp6Decay, 0.4), SV(kOp6Sustain, 0), SV(kOp6Release, 0.2), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+};
+constexpr EnginePresetValue kPipeOrgan[] = {
+    SV(kAlgorithm, 31), SV(kFeedback, 0),
+    SV(kOp1Ratio, 0), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 85), SV(kOp1Attack, 0.02), SV(kOp1Decay, 1), SV(kOp1Sustain, 1), SV(kOp1Release, 0.25), SV(kOp1Velocity, 0.0), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 1), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 99), SV(kOp2Attack, 0.02), SV(kOp2Decay, 1), SV(kOp2Sustain, 1), SV(kOp2Release, 0.25), SV(kOp2Velocity, 0.0), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 2), SV(kOp3Fine, 0.0), SV(kOp3Detune, 0), SV(kOp3Level, 90), SV(kOp3Attack, 0.02), SV(kOp3Decay, 1), SV(kOp3Sustain, 1), SV(kOp3Release, 0.25), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 3), SV(kOp4Fine, 0.0), SV(kOp4Detune, 0), SV(kOp4Level, 72), SV(kOp4Attack, 0.02), SV(kOp4Decay, 1), SV(kOp4Sustain, 1), SV(kOp4Release, 0.25), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 4), SV(kOp5Fine, 0.0), SV(kOp5Detune, 0), SV(kOp5Level, 70), SV(kOp5Attack, 0.02), SV(kOp5Decay, 1), SV(kOp5Sustain, 1), SV(kOp5Release, 0.25), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 8), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 58), SV(kOp6Attack, 0.02), SV(kOp6Decay, 1), SV(kOp6Sustain, 1), SV(kOp6Release, 0.25), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+    SV(kVolume, 0.7), SV(kChorus, 1), SV(kChorusMix, 0.3),
+};
+constexpr EnginePresetValue kJazzOrgan[] = {
+    SV(kAlgorithm, 31), SV(kFeedback, 0),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 0), SV(kOp1Decay, 1), SV(kOp1Sustain, 1), SV(kOp1Release, 0.08), SV(kOp1Velocity, 0.0), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 2), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 85), SV(kOp2Attack, 0), SV(kOp2Decay, 1), SV(kOp2Sustain, 1), SV(kOp2Release, 0.08), SV(kOp2Velocity, 0.0), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 3), SV(kOp3Fine, 0.0), SV(kOp3Detune, 0), SV(kOp3Level, 80), SV(kOp3Attack, 0), SV(kOp3Decay, 1), SV(kOp3Sustain, 1), SV(kOp3Release, 0.08), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 4), SV(kOp4Fine, 0.0), SV(kOp4Detune, 0), SV(kOp4Level, 60), SV(kOp4Attack, 0), SV(kOp4Decay, 1), SV(kOp4Sustain, 1), SV(kOp4Release, 0.08), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 0), SV(kOp5Fine, 0.0), SV(kOp5Detune, 0), SV(kOp5Level, 82), SV(kOp5Attack, 0), SV(kOp5Decay, 1), SV(kOp5Sustain, 1), SV(kOp5Release, 0.08), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 8), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 48), SV(kOp6Attack, 0), SV(kOp6Decay, 0.25), SV(kOp6Sustain, 0), SV(kOp6Release, 0.05), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+    SV(kVolume, 0.7), SV(kLfoAmp, 0.1), SV(kLfoRate, 6.5), SV(kChorus, 3), SV(kChorusMix, 0.4),
+};
+constexpr EnginePresetValue kBrassSwell[] = {
+    SV(kAlgorithm, 21), SV(kFeedback, 2),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 0.15), SV(kOp1Decay, 0.8), SV(kOp1Sustain, 0.8), SV(kOp1Release, 0.3), SV(kOp1Velocity, 0.0), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 1), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 80), SV(kOp2Attack, 0.2), SV(kOp2Decay, 0.6), SV(kOp2Sustain, 0.6), SV(kOp2Release, 0.3), SV(kOp2Velocity, 0.4), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 1), SV(kOp3Fine, 0.0), SV(kOp3Detune, 3), SV(kOp3Level, 95), SV(kOp3Attack, 0.15), SV(kOp3Decay, 0.8), SV(kOp3Sustain, 0.8), SV(kOp3Release, 0.3), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 1), SV(kOp4Fine, 0.0), SV(kOp4Detune, -3), SV(kOp4Level, 90), SV(kOp4Attack, 0.15), SV(kOp4Decay, 0.8), SV(kOp4Sustain, 0.8), SV(kOp4Release, 0.3), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 2), SV(kOp5Fine, 0.0), SV(kOp5Detune, 0), SV(kOp5Level, 68), SV(kOp5Attack, 0.2), SV(kOp5Decay, 0.8), SV(kOp5Sustain, 0.8), SV(kOp5Release, 0.3), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 1), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 75), SV(kOp6Attack, 0.2), SV(kOp6Decay, 0.5), SV(kOp6Sustain, 0.5), SV(kOp6Release, 0.3), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+    SV(kVolume, 0.7), SV(kLfoPitch, 0.05), SV(kLfoDelay, 0.6),
+};
+constexpr EnginePresetValue kReedLead[] = {
+    SV(kAlgorithm, 0), SV(kFeedback, 3),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 0.05), SV(kOp1Decay, 1), SV(kOp1Sustain, 0.9), SV(kOp1Release, 0.2), SV(kOp1Velocity, 0.0), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 3), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 62), SV(kOp2Attack, 0.08), SV(kOp2Decay, 1), SV(kOp2Sustain, 0.7), SV(kOp2Release, 0.2), SV(kOp2Velocity, 0.4), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 1), SV(kOp3Fine, 0.0), SV(kOp3Detune, 0), SV(kOp3Level, 0), SV(kOp3Attack, 0.0), SV(kOp3Decay, 1.0), SV(kOp3Sustain, 1.0), SV(kOp3Release, 0.3), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 1), SV(kOp4Fine, 0.0), SV(kOp4Detune, 0), SV(kOp4Level, 0), SV(kOp4Attack, 0.0), SV(kOp4Decay, 1.0), SV(kOp4Sustain, 1.0), SV(kOp4Release, 0.3), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 1), SV(kOp5Fine, 0.0), SV(kOp5Detune, 0), SV(kOp5Level, 0), SV(kOp5Attack, 0.0), SV(kOp5Decay, 1.0), SV(kOp5Sustain, 1.0), SV(kOp5Release, 0.3), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 1), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 0), SV(kOp6Attack, 0.0), SV(kOp6Decay, 1.0), SV(kOp6Sustain, 1.0), SV(kOp6Release, 0.3), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+    SV(kLfoPitch, 0.08), SV(kLfoDelay, 0.5), SV(kLfoRate, 5.5), SV(kPlayMode, 1), SV(kGlide, 0.05),
+};
+constexpr EnginePresetValue kBowedPad[] = {
+    SV(kAlgorithm, 4), SV(kFeedback, 0),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 1), SV(kOp1Decay, 3), SV(kOp1Sustain, 0.9), SV(kOp1Release, 2), SV(kOp1Velocity, 0.0), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 1), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 70), SV(kOp2Attack, 1.5), SV(kOp2Decay, 3), SV(kOp2Sustain, 0.6), SV(kOp2Release, 2), SV(kOp2Velocity, 0.0), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 1), SV(kOp3Fine, 0.0), SV(kOp3Detune, 5), SV(kOp3Level, 95), SV(kOp3Attack, 1), SV(kOp3Decay, 3), SV(kOp3Sustain, 0.9), SV(kOp3Release, 2), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 2), SV(kOp4Fine, 0.0), SV(kOp4Detune, 0), SV(kOp4Level, 58), SV(kOp4Attack, 1.5), SV(kOp4Decay, 3), SV(kOp4Sustain, 0.5), SV(kOp4Release, 2), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 1), SV(kOp5Fine, 0.0), SV(kOp5Detune, -5), SV(kOp5Level, 90), SV(kOp5Attack, 1), SV(kOp5Decay, 3), SV(kOp5Sustain, 0.9), SV(kOp5Release, 2), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 3), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 50), SV(kOp6Attack, 1.5), SV(kOp6Decay, 3), SV(kOp6Sustain, 0.4), SV(kOp6Release, 2), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+    SV(kVolume, 0.7), SV(kChorus, 2), SV(kChorusMix, 0.6),
+};
+constexpr EnginePresetValue kIcePad[] = {
+    SV(kAlgorithm, 4), SV(kFeedback, 0),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 1.5), SV(kOp1Decay, 4), SV(kOp1Sustain, 0.8), SV(kOp1Release, 3), SV(kOp1Velocity, 0.0), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 7), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 52), SV(kOp2Attack, 2), SV(kOp2Decay, 4), SV(kOp2Sustain, 0.5), SV(kOp2Release, 3), SV(kOp2Velocity, 0.0), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 2), SV(kOp3Fine, 0.0), SV(kOp3Detune, 3), SV(kOp3Level, 85), SV(kOp3Attack, 1.2), SV(kOp3Decay, 4), SV(kOp3Sustain, 0.8), SV(kOp3Release, 3), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 5), SV(kOp4Fine, 0.02), SV(kOp4Detune, 0), SV(kOp4Level, 45), SV(kOp4Attack, 2), SV(kOp4Decay, 3), SV(kOp4Sustain, 0.4), SV(kOp4Release, 3), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 1), SV(kOp5Fine, 0.0), SV(kOp5Detune, 0), SV(kOp5Level, 0), SV(kOp5Attack, 0.0), SV(kOp5Decay, 1.0), SV(kOp5Sustain, 1.0), SV(kOp5Release, 0.3), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 1), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 0), SV(kOp6Attack, 0.0), SV(kOp6Decay, 1.0), SV(kOp6Sustain, 1.0), SV(kOp6Release, 0.3), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+    SV(kChorus, 3), SV(kChorusMix, 0.5), SV(kLfoAmp, 0.1), SV(kLfoRate, 0.5), SV(kLfoWave, 4),
+};
+constexpr EnginePresetValue kMetalPluck[] = {
+    SV(kAlgorithm, 0), SV(kFeedback, 7),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 0), SV(kOp1Decay, 1.2), SV(kOp1Sustain, 0), SV(kOp1Release, 0.4), SV(kOp1Velocity, 0.0), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 3), SV(kOp2Fine, 0.41), SV(kOp2Detune, 0), SV(kOp2Level, 85), SV(kOp2Attack, 0), SV(kOp2Decay, 0.4), SV(kOp2Sustain, 0), SV(kOp2Release, 0.3), SV(kOp2Velocity, 0.0), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 1), SV(kOp3Fine, 0.0), SV(kOp3Detune, 0), SV(kOp3Level, 80), SV(kOp3Attack, 0), SV(kOp3Decay, 1), SV(kOp3Sustain, 0), SV(kOp3Release, 0.4), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 5), SV(kOp4Fine, 0.2), SV(kOp4Detune, 0), SV(kOp4Level, 68), SV(kOp4Attack, 0), SV(kOp4Decay, 0.3), SV(kOp4Sustain, 0), SV(kOp4Release, 0.2), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 1), SV(kOp5Fine, 0.0), SV(kOp5Detune, 0), SV(kOp5Level, 0), SV(kOp5Attack, 0.0), SV(kOp5Decay, 1.0), SV(kOp5Sustain, 1.0), SV(kOp5Release, 0.3), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 1), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 0), SV(kOp6Attack, 0.0), SV(kOp6Decay, 1.0), SV(kOp6Sustain, 1.0), SV(kOp6Release, 0.3), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+};
+constexpr EnginePresetValue kHollowLead[] = {
+    SV(kAlgorithm, 0), SV(kFeedback, 2),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 0.01), SV(kOp1Decay, 1), SV(kOp1Sustain, 0.9), SV(kOp1Release, 0.2), SV(kOp1Velocity, 0.0), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 2), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 76), SV(kOp2Attack, 0), SV(kOp2Decay, 1), SV(kOp2Sustain, 0.8), SV(kOp2Release, 0.2), SV(kOp2Velocity, 0.0), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 1), SV(kOp3Fine, 0.0), SV(kOp3Detune, 0), SV(kOp3Level, 0), SV(kOp3Attack, 0.0), SV(kOp3Decay, 1.0), SV(kOp3Sustain, 1.0), SV(kOp3Release, 0.3), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 1), SV(kOp4Fine, 0.0), SV(kOp4Detune, 0), SV(kOp4Level, 0), SV(kOp4Attack, 0.0), SV(kOp4Decay, 1.0), SV(kOp4Sustain, 1.0), SV(kOp4Release, 0.3), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 1), SV(kOp5Fine, 0.0), SV(kOp5Detune, 0), SV(kOp5Level, 0), SV(kOp5Attack, 0.0), SV(kOp5Decay, 1.0), SV(kOp5Sustain, 1.0), SV(kOp5Release, 0.3), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 1), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 0), SV(kOp6Attack, 0.0), SV(kOp6Decay, 1.0), SV(kOp6Sustain, 1.0), SV(kOp6Release, 0.3), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+    SV(kPlayMode, 1), SV(kGlide, 0.06), SV(kLfoPitch, 0.08), SV(kLfoDelay, 0.4),
+};
+constexpr EnginePresetValue kBrightLead[] = {
+    SV(kAlgorithm, 0), SV(kFeedback, 6),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 0.01), SV(kOp1Decay, 1), SV(kOp1Sustain, 0.9), SV(kOp1Release, 0.25), SV(kOp1Velocity, 0.0), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 1), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 88), SV(kOp2Attack, 0), SV(kOp2Decay, 2), SV(kOp2Sustain, 0.8), SV(kOp2Release, 0.25), SV(kOp2Velocity, 0.3), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 1), SV(kOp3Fine, 0.0), SV(kOp3Detune, 3), SV(kOp3Level, 90), SV(kOp3Attack, 0.01), SV(kOp3Decay, 1), SV(kOp3Sustain, 0.9), SV(kOp3Release, 0.25), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 1), SV(kOp4Fine, 0.0), SV(kOp4Detune, 0), SV(kOp4Level, 70), SV(kOp4Attack, 0), SV(kOp4Decay, 1), SV(kOp4Sustain, 0.7), SV(kOp4Release, 0.25), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 1), SV(kOp5Fine, 0.0), SV(kOp5Detune, 0), SV(kOp5Level, 60), SV(kOp5Attack, 0), SV(kOp5Decay, 1), SV(kOp5Sustain, 0.6), SV(kOp5Release, 0.25), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 1), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 55), SV(kOp6Attack, 0), SV(kOp6Decay, 1), SV(kOp6Sustain, 0.6), SV(kOp6Release, 0.25), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+    SV(kPlayMode, 1), SV(kGlide, 0.05), SV(kLfoPitch, 0.1), SV(kLfoDelay, 0.5), SV(kChorus, 1), SV(kChorusMix, 0.3), SV(kVolume, 0.8),
+};
+constexpr EnginePresetValue kLogDrum[] = {
+    SV(kAlgorithm, 4), SV(kFeedback, 0),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 0), SV(kOp1Decay, 0.4), SV(kOp1Sustain, 0), SV(kOp1Release, 0.3), SV(kOp1Velocity, 0.4), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 0), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 60), SV(kOp2Attack, 0), SV(kOp2Decay, 0.05), SV(kOp2Sustain, 0), SV(kOp2Release, 0.05), SV(kOp2Velocity, 0.0), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 1), SV(kOp3Fine, 0.52), SV(kOp3Detune, 0), SV(kOp3Level, 70), SV(kOp3Attack, 0), SV(kOp3Decay, 0.25), SV(kOp3Sustain, 0), SV(kOp3Release, 0.2), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 1), SV(kOp4Fine, 0.0), SV(kOp4Detune, 0), SV(kOp4Level, 0), SV(kOp4Attack, 0.0), SV(kOp4Decay, 1.0), SV(kOp4Sustain, 1.0), SV(kOp4Release, 0.3), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 1), SV(kOp5Fine, 0.0), SV(kOp5Detune, 0), SV(kOp5Level, 0), SV(kOp5Attack, 0.0), SV(kOp5Decay, 1.0), SV(kOp5Sustain, 1.0), SV(kOp5Release, 0.3), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 1), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 0), SV(kOp6Attack, 0.0), SV(kOp6Decay, 1.0), SV(kOp6Sustain, 1.0), SV(kOp6Release, 0.3), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+};
+constexpr EnginePresetValue kToyPiano[] = {
+    SV(kAlgorithm, 4), SV(kFeedback, 0),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 0), SV(kOp1Decay, 1.2), SV(kOp1Sustain, 0), SV(kOp1Release, 0.4), SV(kOp1Velocity, 0.0), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 9), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 60), SV(kOp2Attack, 0), SV(kOp2Decay, 0.1), SV(kOp2Sustain, 0), SV(kOp2Release, 0.1), SV(kOp2Velocity, 0.0), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 4), SV(kOp3Fine, 0.0), SV(kOp3Detune, 0), SV(kOp3Level, 62), SV(kOp3Attack, 0), SV(kOp3Decay, 0.6), SV(kOp3Sustain, 0), SV(kOp3Release, 0.3), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 1), SV(kOp4Fine, 0.0), SV(kOp4Detune, 0), SV(kOp4Level, 0), SV(kOp4Attack, 0.0), SV(kOp4Decay, 1.0), SV(kOp4Sustain, 1.0), SV(kOp4Release, 0.3), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 1), SV(kOp5Fine, 0.0), SV(kOp5Detune, 0), SV(kOp5Level, 0), SV(kOp5Attack, 0.0), SV(kOp5Decay, 1.0), SV(kOp5Sustain, 1.0), SV(kOp5Release, 0.3), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 1), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 0), SV(kOp6Attack, 0.0), SV(kOp6Decay, 1.0), SV(kOp6Sustain, 1.0), SV(kOp6Release, 0.3), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+};
+constexpr EnginePresetValue kNylonPluck[] = {
+    SV(kAlgorithm, 4), SV(kFeedback, 0),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 0), SV(kOp1Decay, 2), SV(kOp1Sustain, 0), SV(kOp1Release, 0.4), SV(kOp1Velocity, 0.4), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 1), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 74), SV(kOp2Attack, 0), SV(kOp2Decay, 0.4), SV(kOp2Sustain, 0), SV(kOp2Release, 0.3), SV(kOp2Velocity, 0.5), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 2), SV(kOp3Fine, 0.0), SV(kOp3Detune, 0), SV(kOp3Level, 70), SV(kOp3Attack, 0), SV(kOp3Decay, 1), SV(kOp3Sustain, 0), SV(kOp3Release, 0.4), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 1), SV(kOp4Fine, 0.0), SV(kOp4Detune, 0), SV(kOp4Level, 50), SV(kOp4Attack, 0), SV(kOp4Decay, 0.2), SV(kOp4Sustain, 0), SV(kOp4Release, 0.2), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 1), SV(kOp5Fine, 0.0), SV(kOp5Detune, 0), SV(kOp5Level, 0), SV(kOp5Attack, 0.0), SV(kOp5Decay, 1.0), SV(kOp5Sustain, 1.0), SV(kOp5Release, 0.3), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 1), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 0), SV(kOp6Attack, 0.0), SV(kOp6Decay, 1.0), SV(kOp6Sustain, 1.0), SV(kOp6Release, 0.3), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+    SV(kChorus, 1), SV(kChorusMix, 0.3),
+};
+constexpr EnginePresetValue kGrowlBass[] = {
+    SV(kAlgorithm, 0), SV(kFeedback, 5),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 0), SV(kOp1Decay, 1), SV(kOp1Sustain, 1), SV(kOp1Release, 0.1), SV(kOp1Velocity, 0.0), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 2), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 88), SV(kOp2Attack, 0), SV(kOp2Decay, 0.5), SV(kOp2Sustain, 0.5), SV(kOp2Release, 0.1), SV(kOp2Velocity, 0.3), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 0), SV(kOp3Fine, 0.0), SV(kOp3Detune, 0), SV(kOp3Level, 90), SV(kOp3Attack, 0), SV(kOp3Decay, 1), SV(kOp3Sustain, 1), SV(kOp3Release, 0.1), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 1), SV(kOp4Fine, 0.0), SV(kOp4Detune, 0), SV(kOp4Level, 70), SV(kOp4Attack, 0), SV(kOp4Decay, 0.4), SV(kOp4Sustain, 0.4), SV(kOp4Release, 0.1), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 1), SV(kOp5Fine, 0.0), SV(kOp5Detune, 0), SV(kOp5Level, 0), SV(kOp5Attack, 0.0), SV(kOp5Decay, 1.0), SV(kOp5Sustain, 1.0), SV(kOp5Release, 0.3), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 1), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 0), SV(kOp6Attack, 0.0), SV(kOp6Decay, 1.0), SV(kOp6Sustain, 1.0), SV(kOp6Release, 0.3), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+    SV(kTranspose, -12), SV(kPlayMode, 1), SV(kGlide, 0.04),
+};
+constexpr EnginePresetValue kSpaceChoir[] = {
+    SV(kAlgorithm, 21), SV(kFeedback, 0),
+    SV(kOp1Ratio, 1), SV(kOp1Fine, 0.0), SV(kOp1Detune, 0), SV(kOp1Level, 99), SV(kOp1Attack, 0.6), SV(kOp1Decay, 2), SV(kOp1Sustain, 0.9), SV(kOp1Release, 2), SV(kOp1Velocity, 0.0), SV(kOp1KeyScale, 0.0),
+    SV(kOp2Ratio, 1), SV(kOp2Fine, 0.0), SV(kOp2Detune, 0), SV(kOp2Level, 50), SV(kOp2Attack, 0.8), SV(kOp2Decay, 2), SV(kOp2Sustain, 0.6), SV(kOp2Release, 2), SV(kOp2Velocity, 0.0), SV(kOp2KeyScale, 0.0),
+    SV(kOp3Ratio, 2), SV(kOp3Fine, 0.0), SV(kOp3Detune, 0), SV(kOp3Level, 80), SV(kOp3Attack, 0.7), SV(kOp3Decay, 2), SV(kOp3Sustain, 0.8), SV(kOp3Release, 2), SV(kOp3Velocity, 0.0), SV(kOp3KeyScale, 0.0),
+    SV(kOp4Ratio, 3), SV(kOp4Fine, 0.0), SV(kOp4Detune, 0), SV(kOp4Level, 68), SV(kOp4Attack, 0.7), SV(kOp4Decay, 2), SV(kOp4Sustain, 0.7), SV(kOp4Release, 2), SV(kOp4Velocity, 0.0), SV(kOp4KeyScale, 0.0),
+    SV(kOp5Ratio, 5), SV(kOp5Fine, 0.0), SV(kOp5Detune, 0), SV(kOp5Level, 58), SV(kOp5Attack, 0.8), SV(kOp5Decay, 2), SV(kOp5Sustain, 0.6), SV(kOp5Release, 2), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
+    SV(kOp6Ratio, 1), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 40), SV(kOp6Attack, 0.8), SV(kOp6Decay, 2), SV(kOp6Sustain, 0.5), SV(kOp6Release, 2), SV(kOp6Velocity, 0.0), SV(kOp6KeyScale, 0.0),
+    SV(kVolume, 0.75), SV(kLfoPitch, 0.05), SV(kLfoRate, 4.8), SV(kChorus, 2), SV(kChorusMix, 0.7),
+};
 #undef SV
 #define PRESET(name, arr) EnginePreset{ name, arr, static_cast<int>(std::size(arr)) }
 constexpr EnginePreset kFm6Presets[] = {
@@ -1594,6 +1810,28 @@ constexpr EnginePreset kFm6Presets[] = {
     PRESET("Wood Flute", kWoodFlute),
     PRESET("Harmonic Lead", kHarmonicLead),
     PRESET("Crystal Pad", kCrystalPad),
+    PRESET("Bright EP", kBrightEP),
+    PRESET("Mellow EP", kMellowEP),
+    PRESET("Slap Bass", kSlapBass),
+    PRESET("FM Synth Bass", kFMSynthBass),
+    PRESET("Church Bells", kChurchBells),
+    PRESET("Vibraphone", kVibraphone),
+    PRESET("Kalimba FM", kKalimbaFM),
+    PRESET("Harpsi Pluck", kHarpsiPluck),
+    PRESET("Pipe Organ", kPipeOrgan),
+    PRESET("Jazz Organ", kJazzOrgan),
+    PRESET("Brass Swell", kBrassSwell),
+    PRESET("Reed Lead", kReedLead),
+    PRESET("Bowed Pad", kBowedPad),
+    PRESET("Ice Pad", kIcePad),
+    PRESET("Metal Pluck", kMetalPluck),
+    PRESET("Hollow Lead", kHollowLead),
+    PRESET("Bright Lead", kBrightLead),
+    PRESET("Log Drum", kLogDrum),
+    PRESET("Toy Piano", kToyPiano),
+    PRESET("Nylon Pluck", kNylonPluck),
+    PRESET("Growl Bass", kGrowlBass),
+    PRESET("Space Choir", kSpaceChoir),
 };
 #undef PRESET
 } // namespace
