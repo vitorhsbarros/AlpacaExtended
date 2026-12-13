@@ -24,3 +24,8 @@ g++ -std=c++20 -O2 -I"$STUB" -I"$CORE/synth/engines" -I"$TCE/synth/include" -I"$
     -I"$TCE/util/3rdparty" -I"$TCE/util/3rdparty/fmt/include" -DFMT_HEADER_ONLY -include "$STUB/config.h" \
     "$HERE/render_layr.cpp" "$CORE/synth/engines/LayrSynthVoice.cpp" "$CORE/synth/engines/EngineChorus.cpp" -o /tmp/layr_render
 /tmp/layr_render "$OUT"
+# MONO (single-oscillator monosynth): presets, a five-part groove, cost per voice.
+g++ -std=c++20 -O2 -I"$STUB" -I"$CORE/synth/engines" -I"$TCE/synth/include" -I"$TCE/util/include" \
+    -I"$TCE/util/3rdparty" -I"$TCE/util/3rdparty/fmt/include" -DFMT_HEADER_ONLY -include "$STUB/config.h" \
+    "$HERE/render_mono.cpp" "$CORE/synth/engines/MonoSynthVoice.cpp" -o /tmp/mono_render
+/tmp/mono_render "$OUT"
