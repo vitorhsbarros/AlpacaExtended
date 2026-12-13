@@ -1113,7 +1113,7 @@ void cSongEditor::refreshPatternsList()
 
     patternNames = new char*[songLength];
 
-    // Snake Leg: names cut to 7 characters so they stay clear of the Repeat and FX columns.
+    // Snake Leg: names cut to 4 characters so the Pattern column is as wide as Rpt and FX.
     if (shortPatternNames != nullptr)
     {
         delete[] shortPatternNames;
@@ -1131,7 +1131,7 @@ void cSongEditor::refreshPatternsList()
         }
         else
         {
-            snprintf(shortPatternNames[slot], sizeof(shortPatternNames[slot]), "%s", patternName);
+            snprintf(shortPatternNames[slot], sizeof(shortPatternNames[slot]), "%.4s", patternName);
             patternNames[slot] = shortPatternNames[slot];
         }
     }
