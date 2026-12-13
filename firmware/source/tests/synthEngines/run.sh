@@ -14,3 +14,8 @@ g++ -std=c++20 -O2 -I"$STUB" -I"$CORE/synth/engines" -I"$TCE/synth/include" -I"$
     -I"$TCE/util/3rdparty" -I"$TCE/util/3rdparty/fmt/include" -DFMT_HEADER_ONLY -include "$STUB/config.h" \
     "$HERE/render_presets.cpp" "$CORE/synth/engines/SwarmSynthVoice.cpp" "$CORE/synth/engines/Fm6SynthVoice.cpp" "$CORE/synth/engines/EngineChorus.cpp" "$CORE/synth/engines/ScanSynthVoice.cpp" "$CORE/synth/engines/Pd8SynthVoice.cpp" -o /tmp/engines_render
 /tmp/engines_render "$OUT"
+# STRG (string machine): its own render, with the ensemble/phaser cost per instrument.
+g++ -std=c++20 -O2 -I"$STUB" -I"$CORE/synth/engines" -I"$TCE/synth/include" -I"$TCE/util/include" \
+    -I"$TCE/util/3rdparty" -I"$TCE/util/3rdparty/fmt/include" -DFMT_HEADER_ONLY -include "$STUB/config.h" \
+    "$HERE/render_strg.cpp" "$CORE/synth/engines/StrgSynthVoice.cpp" "$CORE/synth/engines/EngineEnsemble.cpp" -o /tmp/strg_render
+/tmp/strg_render "$OUT"

@@ -88,6 +88,8 @@ enum enDisplayBitmaps
     kBitmapSCAN,
     kBitmapMiniPD8, // Snake Leg: PD8 phase distortion engine
     kBitmapPD8,
+    kBitmapMiniSTRG, // Snake Leg: STRG string machine engine
+    kBitmapSTRG,
 
 #endif
 

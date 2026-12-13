@@ -83,6 +83,8 @@
 #include "images/scan_mini_nomark_80x28_L2.h"
 #include "images/pd8_med_108x40_L2.h"
 #include "images/pd8_mini_nomark_80x28_L2.h"
+#include "images/strg_med_108x40_L2.h"
+#include "images/strg_mini_nomark_80x28_L2.h"
 
 #endif
 
@@ -225,6 +227,8 @@ const strBitmap bitmaps[displayBitmapsCount] = {
     { scan_med_108x40_L2, 132800, 1080, 108, 40, L2, 27 },
     { pd8_mini_nomark_80x28_L2, 133900, 560, 80, 28, L2, 20 },
     { pd8_med_108x40_L2, 134500, 1080, 108, 40, L2, 27 },
+    { strg_mini_nomark_80x28_L2, 135600, 560, 80, 28, L2, 20 },
+    { strg_med_108x40_L2, 136200, 1080, 108, 40, L2, 27 },
 
 #endif
 };
