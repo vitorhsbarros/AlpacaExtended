@@ -7,6 +7,7 @@
 #include "engines/Fm6SynthVoice.h"
 #include "engines/Pd8SynthVoice.h"
 #include "engines/StrgSynthVoice.h"
+#include "engines/LayrSynthVoice.h"
 #include "engines/ScanSynthVoice.h"
 
 namespace polysynth
@@ -47,6 +48,8 @@ void InstrumentTypeRegistry::registerInstrumentTypes(
     registry.addInstrumentType(kPd8SynthTypeId, createPd8Synth());
     // Snake Leg: STRG string machine
     registry.addInstrumentType(kStrgSynthTypeId, createStrgSynth());
+    // Snake Leg: LAYR layered partials
+    registry.addInstrumentType(kLayrSynthTypeId, createLayrSynth());
 }
 
 } // namespace polysynth
