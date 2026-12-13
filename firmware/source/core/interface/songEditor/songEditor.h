@@ -80,6 +80,15 @@ class cSongEditor : public ModuleBase
     void refreshRepeatLabel();
     char repeatLabelText[8];
 
+    // Snake Leg: what the 100 ms refresh last drew, so it redraws only on change
+    uint32_t lastRepeatLabelKey = 0xFFFFFFFF;
+    bool lastRefreshPlaying = false;
+    uint8_t lastRefreshPass = 0xFF;
+    bool tempoFieldValid = false;
+    float lastTempoShown = 0;
+    bool lastTempoInternal = true;
+    int lastTempoTap = 0;
+
     // Snake Leg: FX column (selectedPlace 4, after Repeat)
     void changeSelectedFxScene(int value);
     void captureSelectedFxScene();
