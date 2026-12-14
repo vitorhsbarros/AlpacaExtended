@@ -5,6 +5,58 @@
 #include "displayControls.h"
 #include "startScreenControl.h"
 
+#include <math.h>
+
+// Snake Leg boot animation ("slither in"): the logo fades in over 0.4 s while a wave
+// runs down its body and settles by 1.6 s. Interface (interfaceMisc.cpp) sets the
+// elapsed time and redraws every 40 ms; the project load waits until 1.2 s.
+uint16_t startScreenAnimMs = 0;
+
+#ifdef TRACKER_MINI
+static void drawSlitheringLogo(int bitmapIndex)
+{
+    constexpr float settleSeconds = 1.6f;
+    constexpr float fadeSeconds = 0.4f;
+    constexpr float maxAmplitude = 7.0f;
+    constexpr float wavelength = 60.0f;
+    constexpr float wavesPerSecond = 1.6f;
+    constexpr int stripHeight = 2;
+    constexpr int margin = 20;
+
+    const int w = bitmaps[bitmapIndex].width;
+    const int h = bitmaps[bitmapIndex].height;
+    const int x = (800 / 2) - (w / 2);
+    const int y = 100;
+
+    const float t = startScreenAnimMs * 0.001f;
+    const float k = 1.0f - t / settleSeconds;
+    const float amplitude = (k > 0.0f) ? maxAmplitude * k * sqrtf(k) : 0.0f;
+    const float fade = (t < fadeSeconds) ? t / fadeSeconds : 1.0f;
+
+    API_COLOR_A((uint8_t)(fade * 255.0f));
+    API_BEGIN(BITMAPS);
+    if (amplitude < 0.5f)
+    {
+        API_VERTEX2F(x, y);
+    }
+    else
+    {
+        for (int stripY = 0; stripY < h; stripY += stripHeight)
+        {
+            const float phase = 2.0f * (float)M_PI * ((float)stripY / wavelength - t * wavesPerSecond);
+            const int dx = (int)lroundf(amplitude * sinf(phase));
+            API_SCISSOR_XY(x - margin, y + stripY);
+            API_SCISSOR_SIZE(w + 2 * margin, stripHeight);
+            API_VERTEX2F(x + dx, y);
+        }
+    }
+    API_END();
+    API_SCISSOR_XY(0, 0);
+    API_SCISSOR_SIZE(800, 480);
+    API_COLOR_A(255);
+}
+#endif
+
 //--------------------------------------------------------------------------------
 //--------------------------------------------------------------------------------
 //--------------------------------------------------------------------------------
@@ -100,9 +152,13 @@ void cStartScreen::update()
     API_BITMAP_SIZE(
       NEAREST, BORDER, BORDER, bitmaps[bitmap_index].width, bitmaps[bitmap_index].height);
 
+#ifdef TRACKER_MINI
+    drawSlitheringLogo(bitmap_index);
+#else
     API_BEGIN(BITMAPS);
     API_VERTEX2F((800 / 2) - (bitmaps[bitmap_index].width / 2), 100);
     API_END();
+#endif
 
     uint16_t barWidth = (5 * width) / 7;
     uint16_t barX = posX + (width / 7);

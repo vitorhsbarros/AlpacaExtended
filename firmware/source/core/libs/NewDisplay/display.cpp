@@ -350,9 +350,12 @@ void cDisplay::begin(DisplayDriver* displayDriver, Timer* timer)
     API_BITMAP_SIZE(
       NEAREST, BORDER, BORDER, bitmaps[bitmap_index].width, bitmaps[bitmap_index].height);
 
+#ifndef TRACKER_MINI
+    // On the Mini the snake slithers in on the start screen, so the first frame stays black.
     API_BEGIN(BITMAPS);
     API_VERTEX2F((800 / 2) - (bitmaps[bitmap_index].width / 2), 100);
     API_END();
+#endif
 
     API_RESTORE_CONTEXT();
 

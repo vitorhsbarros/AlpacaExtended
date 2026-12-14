@@ -73,6 +73,8 @@ class Interface
 
     void initStartScreen();
     void refreshStartScreen();
+    void animateStartScreen();
+    bool startScreenLoadMayStart();
     void hideStartScreen();
     void destroyStartScreen();
 

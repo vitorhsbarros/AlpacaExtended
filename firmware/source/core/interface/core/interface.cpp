@@ -179,6 +179,13 @@ void Interface::processOperatingMode()
         {
             if (fileSystem->isSdCardInserted())
             {
+                // Snake Leg: let the boot animation play before the project load
+                // takes the CPU, so the slither isn't choppy.
+                if (!startScreenLoadMayStart())
+                {
+                    animateStartScreen();
+                    break;
+                }
                 hideDisplayNoSdCard();
                 openStartupProject();
                 operatingMode = mtOperatingModeShowStartScreen;
