@@ -8,6 +8,7 @@
 #include "engines/Pd8SynthVoice.h"
 #include "engines/StrgSynthVoice.h"
 #include "engines/LayrSynthVoice.h"
+#include "engines/MonoSynthVoice.h"
 #include "engines/ScanSynthVoice.h"
 
 namespace polysynth
@@ -50,6 +51,8 @@ void InstrumentTypeRegistry::registerInstrumentTypes(
     registry.addInstrumentType(kStrgSynthTypeId, createStrgSynth());
     // Snake Leg: LAYR layered partials
     registry.addInstrumentType(kLayrSynthTypeId, createLayrSynth());
+    // Snake Leg: MONO single-oscillator monosynth
+    registry.addInstrumentType(kMonoSynthTypeId, createMonoSynth());
 }
 
 } // namespace polysynth

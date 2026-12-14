@@ -92,6 +92,8 @@ enum enDisplayBitmaps
     kBitmapSTRG,
     kBitmapMiniLAYR, // Snake Leg: LAYR layered partials engine
     kBitmapLAYR,
+    kBitmapMiniMONO, // Snake Leg: MONO monosynth engine
+    kBitmapMONO,
 
 #endif
 

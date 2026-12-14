@@ -25,7 +25,7 @@ static const uint16_t framesPlacesSynth[1][4] = {
 };
 
 const char* const synthModelNames[Synth::kSynthTypes.size()] = {
-    "ACD", "FAT", "VAP", "WTFM", "PERC", "DIRT", "CHIP", "SWRM", "FM6", "SCAN", "PD8", "STRG", "LAYR",
+    "ACD", "FAT", "VAP", "WTFM", "PERC", "DIRT", "CHIP", "SWRM", "FM6", "SCAN", "PD8", "STRG", "LAYR", "MONO",
 };
 
 static const int synthModelListImages[Synth::kSynthTypes.size()] = {
@@ -34,7 +34,7 @@ static const int synthModelListImages[Synth::kSynthTypes.size()] = {
     enDisplayBitmaps::kBitmapMiniPERC, enDisplayBitmaps::kBitmapMiniDIRT,
     enDisplayBitmaps::kBitmapMiniCHIP, enDisplayBitmaps::kBitmapMiniSWRM,
     enDisplayBitmaps::kBitmapMiniFM6, enDisplayBitmaps::kBitmapMiniSCAN, enDisplayBitmaps::kBitmapMiniPD8,
-    enDisplayBitmaps::kBitmapMiniSTRG, enDisplayBitmaps::kBitmapMiniLAYR
+    enDisplayBitmaps::kBitmapMiniSTRG, enDisplayBitmaps::kBitmapMiniLAYR, enDisplayBitmaps::kBitmapMiniMONO
 };
 
 static cInstrumentEditor* IE = &instrumentEditor;
@@ -423,6 +423,28 @@ void cInstrumentEditor::changeSynthModel(int16_t value)
 
     synth->setInstrumentType(
       syntPartIdx, Synth::kSynthTypes.at(mtProject.values.synthPart[syntPartIdx].synthType));
+
+    // Snake Leg: MONO is a monosynth (its arp and glide work on one voice), so picking it sets
+    // Polyphony to 1; leaving it again restores the Polyphony the part had before.
+    {
+        static int32_t polyBeforeMono[kSynthInstrumentsCount] = {};
+        auto& voices = mtProject.values.synthPart[syntPartIdx].voiceCount;
+        const bool toMono = Synth::kSynthTypes.at(mtProject.values.synthPart[syntPartIdx].synthType) ==
+                            polysynth::kMonoSynth;
+        const bool fromMono = previousSynthType >= 0 &&
+                              previousSynthType < static_cast<int32_t>(Synth::kSynthTypes.size()) &&
+                              Synth::kSynthTypes.at(previousSynthType) == polysynth::kMonoSynth;
+        if (toMono)
+        {
+            polyBeforeMono[syntPartIdx] = voices;
+            voices = 1;
+        }
+        else if (fromMono && polyBeforeMono[syntPartIdx] > 0)
+        {
+            voices = polyBeforeMono[syntPartIdx];
+            polyBeforeMono[syntPartIdx] = 0;
+        }
+    }
 
     changeSynthPolyphony(0);
 
