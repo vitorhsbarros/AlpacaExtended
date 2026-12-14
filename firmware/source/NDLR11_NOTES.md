@@ -10,8 +10,10 @@ Everything else comes from Tracker CE unchanged.
 3. From the folder with the top-level `Makefile`:
 
    ```bash
-   make mini TOOLCHAIN=arm-none-eabi- BUILD_TAG=snakeleg MINI_POSTFIX=SnakeLeg_1.0.0
+   make mini TOOLCHAIN=arm-none-eabi- BUILD_TAG=snakeleg MINI_VER_MINOR=1 MINI_POSTFIX=SnakeLeg_1.1.0
    ```
+
+   `MINI_VER_MINOR=1` makes Config and the start screen show 1.1.0 (Tracker CE's `version.mk` passes it as `FW_VER_MINOR`).
 
 4. Copy the `.ptf` from `build/` to `/Firmware` on the Mini's SD card and run Config > Firmware update.
 
