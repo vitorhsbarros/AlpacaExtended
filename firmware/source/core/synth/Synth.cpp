@@ -1,6 +1,7 @@
 #ifdef FEATURE_SYNTH
 
 #include "Synth.h"
+#include <algorithm>
 #include "FileSystemAdapter.h"
 #include "MidiAdapter.h"
 #include "SynthActivity.h"
@@ -154,19 +155,30 @@ std::vector<std::string_view> Synth::getPatchList(int part)
     newFileManager.createPatchesFolder();
 
     auto list = patchStore->listPatchesByType(*parts[part].instrumentTypeId);
-    if (list.empty())
+    // Snake Leg: write an engine's factory presets that are not in its list yet (all of them the
+    // first time, and the ones added by a firmware update later). Patches with the same name are
+    // never overwritten.
+    const auto type = parts[part].instrumentTypeId;
+    std::span<const polysynth::EnginePreset> presets;
+    if (type == polysynth::kSwarmSynth) presets = polysynth::swarmPresets();
+    else if (type == polysynth::kFm6Synth) presets = polysynth::fm6Presets();
+    else if (type == polysynth::kScanSynth) presets = polysynth::scanPresets();
+    else if (type == polysynth::kPd8Synth) presets = polysynth::pd8Presets();
+    else if (type == polysynth::kStrgSynth) presets = polysynth::strgPresets();
+    else if (type == polysynth::kLayrSynth) presets = polysynth::layrPresets();
+    if (!presets.empty())
     {
-        // Snake Leg: write an engine's factory presets the first time its list is opened.
-        const auto type = parts[part].instrumentTypeId;
-        std::span<const polysynth::EnginePreset> presets;
-        if (type == polysynth::kSwarmSynth) presets = polysynth::swarmPresets();
-        else if (type == polysynth::kFm6Synth) presets = polysynth::fm6Presets();
-        else if (type == polysynth::kScanSynth) presets = polysynth::scanPresets();
-        else if (type == polysynth::kPd8Synth) presets = polysynth::pd8Presets();
-        else if (type == polysynth::kStrgSynth) presets = polysynth::strgPresets();
-        if (!presets.empty())
+        std::vector<polysynth::EnginePreset> missing;
+        for (const auto& preset : presets)
         {
-            installFactoryPresets(*type, presets);
+            if (std::find(list.begin(), list.end(), std::string_view(preset.name)) == list.end())
+            {
+                missing.push_back(preset);
+            }
+        }
+        if (!missing.empty())
+        {
+            installFactoryPresets(*type, missing);
             list = patchStore->listPatchesByType(*type);
         }
     }

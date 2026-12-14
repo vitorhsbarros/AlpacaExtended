@@ -19,3 +19,8 @@ g++ -std=c++20 -O2 -I"$STUB" -I"$CORE/synth/engines" -I"$TCE/synth/include" -I"$
     -I"$TCE/util/3rdparty" -I"$TCE/util/3rdparty/fmt/include" -DFMT_HEADER_ONLY -include "$STUB/config.h" \
     "$HERE/render_strg.cpp" "$CORE/synth/engines/StrgSynthVoice.cpp" "$CORE/synth/engines/EngineEnsemble.cpp" -o /tmp/strg_render
 /tmp/strg_render "$OUT"
+# LAYR (layered partials): presets, Crystal Halo and pizz demos, cost per voice.
+g++ -std=c++20 -O2 -I"$STUB" -I"$CORE/synth/engines" -I"$TCE/synth/include" -I"$TCE/util/include" \
+    -I"$TCE/util/3rdparty" -I"$TCE/util/3rdparty/fmt/include" -DFMT_HEADER_ONLY -include "$STUB/config.h" \
+    "$HERE/render_layr.cpp" "$CORE/synth/engines/LayrSynthVoice.cpp" "$CORE/synth/engines/EngineChorus.cpp" -o /tmp/layr_render
+/tmp/layr_render "$OUT"

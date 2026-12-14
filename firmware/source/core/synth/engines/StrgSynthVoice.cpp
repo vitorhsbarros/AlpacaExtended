@@ -489,6 +489,106 @@ constexpr EnginePresetValue kTapeStrings[] = {
     SV(kARelease, 1.8), SV(kEnsMode, 1), SV(kEnsTone, 0.3), SV(kDrift, 0.6), SV(kVibRate, 0.7),
     SV(kVibDepth, 0.18), SV(kVolume, 1.2),
 };
+// ---- second batch ----
+constexpr EnginePresetValue kVelvetStrings[] = {
+    SV(kViolin, 0.75), SV(kViola, 0.45), SV(kCello, 0.3), SV(kCutoff, 0.55), SV(kAAttack, 0.6),
+    SV(kARelease, 2.0), SV(kEnsMode, 3), SV(kEnsMix, 0.8), SV(kEnsTone, 0.3),
+};
+constexpr EnginePresetValue kWideStrings[] = {
+    SV(kViolin, 0.85), SV(kViola, 0.6), SV(kCutoff, 0.7), SV(kAAttack, 0.4), SV(kARelease, 1.6),
+    SV(kEnsMode, 2), SV(kEnsDepth, 1.3), SV(kEnsMix, 0.85),
+};
+constexpr EnginePresetValue kSlowAttackStrings[] = {
+    SV(kViolin, 0.8), SV(kViola, 0.5), SV(kCello, 0.2), SV(kCutoff, 0.6), SV(kAAttack, 2.5), SV(kARelease, 3.0),
+    SV(kEnsMode, 1), SV(kEnsMix, 0.75),
+};
+constexpr EnginePresetValue kPhaseSweepPad[] = {
+    SV(kViolin, 0.8), SV(kViola, 0.7), SV(kCutoff, 0.68), SV(kAAttack, 0.8), SV(kARelease, 2.5), SV(kPhMode, 2),
+    SV(kPhRate, 0.1), SV(kPhDepth, 0.9), SV(kPhFeedback, 0.6), SV(kPhMix, 0.8),
+};
+constexpr EnginePresetValue kFastPhase[] = {
+    SV(kViolin, 0.85), SV(kViola, 0.5), SV(kCutoff, 0.72), SV(kAAttack, 0.25), SV(kARelease, 1.2),
+    SV(kPhMode, 1), SV(kPhRate, 1.5), SV(kPhDepth, 0.6), SV(kPhFeedback, 0.4), SV(kPhMix, 0.6),
+};
+constexpr EnginePresetValue kCelloSection[] = {
+    SV(kViolin, 0.2), SV(kViola, 0.0), SV(kCello, 1.0), SV(kCutoff, 0.45), SV(kAAttack, 0.5),
+    SV(kARelease, 1.4), SV(kEnsMode, 3), SV(kEnsMix, 0.7), SV(kOctave, -1), SV(kVolume, 1.2),
+};
+constexpr EnginePresetValue kHighViolins[] = {
+    SV(kViolin, 0.9), SV(kViola, 0.8), SV(kCutoff, 0.75), SV(kAAttack, 0.3), SV(kARelease, 1.4), SV(kOctave, 1),
+    SV(kEnsMode, 2), SV(kEnsMix, 0.75), SV(kVolume, 0.8),
+};
+constexpr EnginePresetValue kBowedSwell[] = {
+    SV(kViolin, 0.9), SV(kViola, 0.5), SV(kBow, 0.3), SV(kCutoff, 0.4), SV(kEnvAmount, 0.5), SV(kFAttack, 1.5),
+    SV(kFDecay, 3), SV(kFSustain, 0.7), SV(kAAttack, 1.0), SV(kARelease, 2.0), SV(kEnsMix, 0.7),
+};
+constexpr EnginePresetValue kBrassEnsemble[] = {
+    SV(kViolin, 0.4), SV(kViola, 0.0), SV(kHorn, 0.9), SV(kHornWidth, 0.2), SV(kCutoff, 0.42),
+    SV(kEnvAmount, 0.5), SV(kFAttack, 0.1), SV(kFDecay, 0.8), SV(kFSustain, 0.5), SV(kAAttack, 0.08),
+    SV(kARelease, 0.5), SV(kEnsMix, 0.5), SV(kFilterVel, 0.4),
+};
+constexpr EnginePresetValue kReedOrgan[] = {
+    SV(kViolin, 0.2), SV(kViola, 0.5), SV(kCello, 0.2), SV(kHorn, 0.8), SV(kHornWidth, 0.6), SV(kCutoff, 0.55),
+    SV(kAAttack, 0.03), SV(kARelease, 0.15), SV(kEnsMode, 1), SV(kEnsSpeed, 1.8), SV(kEnsMix, 0.5),
+    SV(kVolume, 0.9),
+};
+constexpr EnginePresetValue kSynthChoir[] = {
+    SV(kViolin, 0.7), SV(kViola, 0.6), SV(kBow, 0.4), SV(kCutoff, 0.5), SV(kResonance, 0.35), SV(kAAttack, 0.7),
+    SV(kARelease, 2.0), SV(kEnsMode, 3), SV(kEnsMix, 0.8), SV(kVibDepth, 0.12), SV(kVibRate, 4.8),
+    SV(kVibDelay, 0.6),
+};
+constexpr EnginePresetValue kPluckStrings[] = {
+    SV(kViolin, 0.9), SV(kViola, 0.5), SV(kCutoff, 0.45), SV(kEnvAmount, 0.5), SV(kFAttack, 0),
+    SV(kFDecay, 0.25), SV(kFSustain, 0), SV(kAAttack, 0.002), SV(kADecay, 0.9), SV(kASustain, 0),
+    SV(kARelease, 0.5), SV(kEnsMix, 0.6), SV(kVolume, 1.8),
+};
+constexpr EnginePresetValue kDiscoStrings[] = {
+    SV(kViolin, 0.95), SV(kViola, 0.7), SV(kBow, 0.2), SV(kCutoff, 0.8), SV(kAAttack, 0.15), SV(kARelease, 0.6),
+    SV(kEnsMode, 2), SV(kEnsMix, 0.7), SV(kVolume, 0.9),
+};
+constexpr EnginePresetValue kMellowPad[] = {
+    SV(kViolin, 0.6), SV(kViola, 0.3), SV(kCello, 0.4), SV(kCutoff, 0.35), SV(kKeyTrack, 0.3),
+    SV(kAAttack, 1.2), SV(kARelease, 3.0), SV(kEnsMode, 3), SV(kEnsTone, 0.2), SV(kEnsMix, 0.85),
+    SV(kVolume, 1.2),
+};
+constexpr EnginePresetValue kResonantStrings[] = {
+    SV(kViolin, 0.8), SV(kViola, 0.5), SV(kCutoff, 0.5), SV(kResonance, 0.6), SV(kEnvAmount, 0.3),
+    SV(kFAttack, 0.8), SV(kFDecay, 2), SV(kFSustain, 0.4), SV(kAAttack, 0.4), SV(kARelease, 1.5),
+    SV(kEnsMix, 0.7), SV(kVolume, 0.9),
+};
+constexpr EnginePresetValue kOctaveBass[] = {
+    SV(kViolin, 0.3), SV(kCello, 1.0), SV(kViola, 0), SV(kHorn, 0.4), SV(kHornWidth, 0.4), SV(kCutoff, 0.35),
+    SV(kEnvAmount, 0.4), SV(kFDecay, 0.3), SV(kFSustain, 0.3), SV(kAAttack, 0.01), SV(kARelease, 0.15),
+    SV(kOctave, -1), SV(kEnsMix, 0.3), SV(kPlayMode, 1), SV(kVolume, 2.0),
+};
+constexpr EnginePresetValue kGhostStrings[] = {
+    SV(kViolin, 0.7), SV(kViola, 0.7), SV(kBow, 0.5), SV(kCutoff, 0.3), SV(kLowCut, 200), SV(kAAttack, 2.0),
+    SV(kARelease, 4.0), SV(kEnsMode, 2), SV(kEnsDepth, 1.6), SV(kEnsSpeed, 0.5), SV(kEnsMix, 0.9),
+    SV(kPhMode, 1), SV(kPhRate, 0.05), SV(kPhMix, 0.5), SV(kVolume, 1.4),
+};
+constexpr EnginePresetValue kVibratoStrings[] = {
+    SV(kViolin, 0.85), SV(kViola, 0.5), SV(kCutoff, 0.65), SV(kAAttack, 0.35), SV(kARelease, 1.3),
+    SV(kVibDepth, 0.25), SV(kVibRate, 5.8), SV(kVibDelay, 0.8), SV(kEnsMix, 0.6),
+};
+constexpr EnginePresetValue kThinStrings[] = {
+    SV(kViolin, 0.9), SV(kViola, 0.0), SV(kCutoff, 0.8), SV(kLowCut, 300), SV(kAAttack, 0.4),
+    SV(kARelease, 1.4), SV(kEnsMode, 2), SV(kEnsMix, 0.8), SV(kVolume, 1.1),
+};
+constexpr EnginePresetValue kWarmHorns[] = {
+    SV(kViolin, 0.2), SV(kHorn, 0.9), SV(kHornWidth, 0.45), SV(kCello, 0.3), SV(kViola, 0), SV(kCutoff, 0.38),
+    SV(kEnvAmount, 0.35), SV(kFAttack, 0.2), SV(kFDecay, 1), SV(kFSustain, 0.6), SV(kAAttack, 0.12),
+    SV(kARelease, 0.6), SV(kEnsMode, 3), SV(kEnsMix, 0.5), SV(kVibDepth, 0.1), SV(kVibDelay, 0.7),
+};
+constexpr EnginePresetValue kDriftingTape[] = {
+    SV(kViolin, 0.8), SV(kViola, 0.5), SV(kCello, 0.3), SV(kCutoff, 0.48), SV(kAAttack, 0.8),
+    SV(kARelease, 2.2), SV(kDrift, 0.9), SV(kVibRate, 0.5), SV(kVibDepth, 0.25), SV(kEnsTone, 0.25),
+    SV(kVolume, 1.2),
+};
+constexpr EnginePresetValue kFullOrchestra[] = {
+    SV(kViolin, 0.9), SV(kViola, 0.7), SV(kCello, 0.8), SV(kHorn, 0.4), SV(kHornWidth, 0.3), SV(kCutoff, 0.7),
+    SV(kAAttack, 0.4), SV(kARelease, 2.0), SV(kEnsMode, 3), SV(kEnsMix, 0.8), SV(kPhMode, 1), SV(kPhRate, 0.12),
+    SV(kPhMix, 0.4), SV(kVolume, 0.6),
+};
 #define PRESET(name, arr) EnginePreset{ name, arr, static_cast<int>(std::size(arr)) }
 constexpr EnginePreset kStrgPresets[] = {
     PRESET("Classic Ensemble", kClassicEnsemble),
@@ -503,6 +603,28 @@ constexpr EnginePreset kStrgPresets[] = {
     PRESET("String Bass", kStringBass),
     PRESET("Combo Organ", kComboOrgan),
     PRESET("Tape Strings", kTapeStrings),
+    PRESET("Velvet Strings", kVelvetStrings),
+    PRESET("Wide Strings", kWideStrings),
+    PRESET("Slow Attack Strings", kSlowAttackStrings),
+    PRESET("Phase Sweep Pad", kPhaseSweepPad),
+    PRESET("Fast Phase", kFastPhase),
+    PRESET("Cello Section", kCelloSection),
+    PRESET("High Violins", kHighViolins),
+    PRESET("Bowed Swell", kBowedSwell),
+    PRESET("Brass Ensemble", kBrassEnsemble),
+    PRESET("Reed Organ", kReedOrgan),
+    PRESET("Synth Choir", kSynthChoir),
+    PRESET("Pluck Strings", kPluckStrings),
+    PRESET("Disco Strings", kDiscoStrings),
+    PRESET("Mellow Pad", kMellowPad),
+    PRESET("Resonant Strings", kResonantStrings),
+    PRESET("Octave Bass", kOctaveBass),
+    PRESET("Ghost Strings", kGhostStrings),
+    PRESET("Vibrato Strings", kVibratoStrings),
+    PRESET("Thin Strings", kThinStrings),
+    PRESET("Warm Horns", kWarmHorns),
+    PRESET("Drifting Tape", kDriftingTape),
+    PRESET("Full Orchestra", kFullOrchestra),
 };
 #undef PRESET
 #undef SV

@@ -766,6 +766,114 @@ constexpr EnginePresetValue kResoLead[] = {
     SV(kGlide, 0.04),
     SV(kVolume, 1.6),
 };
+// ---- second batch ----
+constexpr EnginePresetValue kResoPluck[] = {
+    L1(kWave1, 5), L1(kShape, 0.2), L1(kShapeEnv, 0.7), L1(kSDecay, 0.25), L1(kSSustain, 0), L1(kADecay, 0.5),
+    L1(kASustain, 0), L1(kARelease, 0.3),
+};
+constexpr EnginePresetValue kPdStrings[] = {
+    L1(kWave1, 0), L2(kWave1, 0), L1(kShape, 0.35), L2(kShape, 0.35), L1(kSAttack, 0.5), L2(kSAttack, 0.5),
+    L1(kSDecay, 2), L2(kSDecay, 2), L1(kSSustain, 0.6), L2(kSSustain, 0.6), L1(kAAttack, 0.5),
+    L2(kAAttack, 0.5), L1(kASustain, 1), L2(kASustain, 1), L1(kARelease, 1.5), L2(kARelease, 1.5),
+    SV(kLineMode, 2), SV(kL2Detune, 12), SV(kChorus, 2), SV(kChorusMix, 0.6), SV(kVolume, 0.8),
+};
+constexpr EnginePresetValue kBrightPiano[] = {
+    L1(kWave1, 0), L1(kWave2, 4), L1(kShape, 0.3), L1(kShapeEnv, 0.6), L1(kShapeVel, 0.5), L1(kSDecay, 0.8),
+    L1(kSSustain, 0.1), L1(kADecay, 2.5), L1(kASustain, 0), L1(kARelease, 0.5), L1(kAVel, 0.6), SV(kChorus, 1),
+    SV(kChorusMix, 0.3),
+};
+constexpr EnginePresetValue kSquareBass[] = {
+    L1(kWave1, 1), L1(kShape, 0.2), L1(kShapeEnv, 0.6), L1(kSDecay, 0.3), L1(kSSustain, 0.2), L1(kASustain, 1),
+    L1(kARelease, 0.1), SV(kTranspose, -12), SV(kPlayMode, 1), SV(kGlide, 0.03),
+};
+constexpr EnginePresetValue kResoBass2[] = {
+    L1(kWave1, 6), L1(kShape, 0.15), L1(kShapeEnv, 0.75), L1(kSDecay, 0.2), L1(kSSustain, 0.1),
+    L1(kASustain, 1), L1(kARelease, 0.08), SV(kTranspose, -12), SV(kPlayMode, 1), SV(kGlide, 0.04),
+};
+constexpr EnginePresetValue kTrapSweep[] = {
+    L1(kWave1, 7), L1(kShape, 0.1), L1(kShapeEnv, 0.8), L1(kSAttack, 1.5), L1(kSDecay, 3), L1(kSSustain, 0.5),
+    L1(kAAttack, 0.3), L1(kASustain, 1), L1(kARelease, 1.5), SV(kChorus, 2), SV(kChorusMix, 0.5),
+};
+constexpr EnginePresetValue kDoubleSineBell[] = {
+    L1(kWave1, 3), L1(kShape, 0.6), L1(kShapeEnv, -0.4), L1(kSDecay, 1.5), L1(kSSustain, 0), L1(kADecay, 2.5),
+    L1(kASustain, 0), L1(kARelease, 1.5), L2(kWave1, 3), L2(kShape, 0.8), L2(kADecay, 1), L2(kASustain, 0),
+    L2(kARelease, 1), SV(kLineMode, 4), SV(kL2Level, 0.5), SV(kL2Detune, 7), SV(kChorus, 1),
+    SV(kChorusMix, 0.4),
+};
+constexpr EnginePresetValue kRingClang[] = {
+    L1(kWave1, 3), L2(kWave1, 3), L1(kShape, 0.5), L2(kShape, 0.5), L1(kADecay, 1.5), L2(kADecay, 1.5),
+    L1(kASustain, 0), L2(kASustain, 0), L1(kARelease, 1), L2(kARelease, 1), SV(kLineMode, 2), SV(kMod, 1),
+    SV(kL2Octave, 1), SV(kL2Detune, 35), SV(kL2Level, 0.7),
+};
+constexpr EnginePresetValue kNoiseBreath[] = {
+    L1(kWave1, 0), L1(kShape, 0.1), L1(kAAttack, 0.15), L1(kASustain, 0.9), L1(kARelease, 0.4), L2(kWave1, 0),
+    L2(kShape, 0.3), L2(kAAttack, 0.2), L2(kASustain, 0.8), L2(kARelease, 0.4), SV(kLineMode, 2), SV(kMod, 2),
+    SV(kL2Level, 0.4), SV(kLfoPitch, 0.08), SV(kLfoDelay, 0.5), SV(kLfoRate, 5),
+};
+constexpr EnginePresetValue kPulseOrgan[] = {
+    L1(kWave1, 2), L1(kShape, 0.5), L1(kAAttack, 0.005), L1(kASustain, 1), L1(kARelease, 0.08), L2(kWave1, 1),
+    L2(kShape, 0.3), L2(kAAttack, 0.005), L2(kASustain, 1), L2(kARelease, 0.08), SV(kLineMode, 3),
+    SV(kL2Level, 0.6), SV(kChorus, 3), SV(kChorusMix, 0.4), SV(kVolume, 0.8),
+};
+constexpr EnginePresetValue kSyncishLead[] = {
+    L1(kWave1, 5), L1(kShape, 0.5), L1(kShapeEnv, 0.5), L1(kSAttack, 0.2), L1(kSDecay, 1), L1(kSSustain, 0.3),
+    L1(kASustain, 0.9), L1(kARelease, 0.25), SV(kPlayMode, 1), SV(kGlide, 0.05), SV(kLfoPitch, 0.08),
+    SV(kLfoDelay, 0.4),
+};
+constexpr EnginePresetValue kSawPulsePad[] = {
+    L1(kWave1, 4), L2(kWave1, 4), L1(kShape, 0.4), L2(kShape, 0.4), L1(kSAttack, 1), L2(kSAttack, 1),
+    L1(kSDecay, 2), L2(kSDecay, 2), L1(kSSustain, 0.5), L2(kSSustain, 0.5), L1(kAAttack, 0.8),
+    L2(kAAttack, 0.8), L1(kASustain, 1), L2(kASustain, 1), L1(kARelease, 2), L2(kARelease, 2), SV(kLineMode, 2),
+    SV(kL2Detune, 10), SV(kLfoShape, 0.3), SV(kLfoRate, 0.3), SV(kChorus, 2), SV(kChorusMix, 0.6),
+    SV(kVolume, 0.8),
+};
+constexpr EnginePresetValue kClavFunk[] = {
+    L1(kWave1, 2), L1(kShape, 0.6), L1(kShapeEnv, 0.4), L1(kShapeVel, 0.6), L1(kSDecay, 0.2), L1(kSSustain, 0),
+    L1(kADecay, 0.6), L1(kASustain, 0.2), L1(kARelease, 0.1), L1(kAVel, 0.6), SV(kTone, 2),
+};
+constexpr EnginePresetValue kWahLead[] = {
+    L1(kWave1, 5), L1(kShape, 0.3), SV(kLfoShape, 0.8), SV(kLfoRate, 3), SV(kLfoWave, 4), L1(kASustain, 1),
+    L1(kARelease, 0.2), SV(kPlayMode, 1), SV(kGlide, 0.04),
+};
+constexpr EnginePresetValue kSoftPad[] = {
+    L1(kWave1, 0), L2(kWave1, 0), L1(kShape, 0.15), L2(kShape, 0.15), L1(kAAttack, 1.2), L2(kAAttack, 1.2),
+    L1(kASustain, 1), L2(kASustain, 1), L1(kARelease, 2.5), L2(kARelease, 2.5), SV(kLineMode, 2),
+    SV(kL2Detune, -9), SV(kChorus, 2), SV(kChorusMix, 0.7), SV(kTone, -1),
+};
+constexpr EnginePresetValue kHarpPluck[] = {
+    L1(kWave1, 3), L1(kShape, 0.4), L1(kShapeEnv, 0.4), L1(kSDecay, 0.3), L1(kSSustain, 0), L1(kADecay, 1.8),
+    L1(kASustain, 0), L1(kARelease, 0.8), L1(kAVel, 0.5), SV(kChorus, 1), SV(kChorusMix, 0.3),
+};
+constexpr EnginePresetValue kHardSawLead[] = {
+    L1(kWave1, 0), L1(kShape, 0.9), L1(kASustain, 1), L1(kARelease, 0.2), L2(kWave1, 0), L2(kShape, 0.9),
+    L2(kASustain, 1), L2(kARelease, 0.2), SV(kLineMode, 2), SV(kL2Detune, 15), SV(kPlayMode, 1),
+    SV(kGlide, 0.05), SV(kVolume, 0.8),
+};
+constexpr EnginePresetValue kResoChoir[] = {
+    L1(kWave1, 6), L2(kWave1, 6), L1(kShape, 0.35), L2(kShape, 0.35), L1(kSAttack, 0.6), L2(kSAttack, 0.6),
+    L1(kSSustain, 0.6), L2(kSSustain, 0.6), L1(kAAttack, 0.7), L2(kAAttack, 0.7), L1(kASustain, 1),
+    L2(kASustain, 1), L1(kARelease, 2), L2(kARelease, 2), SV(kLineMode, 2), SV(kL2Detune, 8),
+    SV(kLfoPitch, 0.05), SV(kLfoRate, 4.5), SV(kChorus, 2), SV(kChorusMix, 0.6), SV(kVolume, 0.8),
+};
+constexpr EnginePresetValue kSubSquare[] = {
+    L1(kWave1, 1), L1(kShape, 0.0), L1(kASustain, 1), L1(kARelease, 0.1), SV(kTranspose, -24), SV(kPlayMode, 1),
+    SV(kTone, -2), SV(kVolume, 1.2),
+};
+constexpr EnginePresetValue kPluckArp[] = {
+    L1(kWave1, 4), L1(kShape, 0.3), L1(kShapeEnv, 0.6), L1(kSDecay, 0.15), L1(kSSustain, 0), L1(kADecay, 0.35),
+    L1(kASustain, 0), L1(kARelease, 0.2), SV(kChorus, 1), SV(kChorusMix, 0.4),
+};
+constexpr EnginePresetValue kGlassOrgan[] = {
+    L1(kWave1, 3), L1(kShape, 0.3), L1(kASustain, 1), L1(kARelease, 0.15), L2(kWave1, 3), L2(kShape, 0.6),
+    L2(kASustain, 1), L2(kARelease, 0.15), SV(kLineMode, 4), SV(kL2Level, 0.5), SV(kChorus, 3),
+    SV(kChorusMix, 0.4),
+};
+constexpr EnginePresetValue kBrassStab[] = {
+    L1(kWave1, 0), L2(kWave1, 0), L1(kShape, 0.2), L2(kShape, 0.2), L1(kShapeEnv, 0.7), L2(kShapeEnv, 0.7),
+    L1(kSAttack, 0.03), L2(kSAttack, 0.03), L1(kSDecay, 0.3), L2(kSDecay, 0.3), L1(kSSustain, 0.3),
+    L2(kSSustain, 0.3), L1(kASustain, 0.8), L2(kASustain, 0.8), L1(kARelease, 0.2), L2(kARelease, 0.2),
+    SV(kLineMode, 2), SV(kL2Detune, -10), SV(kVolume, 0.85),
+};
 #define PRESET(name, arr) EnginePreset{ name, arr, static_cast<int>(std::size(arr)) }
 constexpr EnginePreset kPd8Presets[] = {
     PRESET("Soft Brass", kSoftBrass),
@@ -780,6 +888,28 @@ constexpr EnginePreset kPd8Presets[] = {
     PRESET("Pulse Clav", kPulseClav),
     PRESET("Octave Organ", kOctaveOrgan),
     PRESET("Reso Lead", kResoLead),
+    PRESET("Reso Pluck", kResoPluck),
+    PRESET("PD Strings", kPdStrings),
+    PRESET("Bright Piano", kBrightPiano),
+    PRESET("Square Bass", kSquareBass),
+    PRESET("Reso Bass 2", kResoBass2),
+    PRESET("Trap Sweep", kTrapSweep),
+    PRESET("Double Sine Bell", kDoubleSineBell),
+    PRESET("Ring Clang", kRingClang),
+    PRESET("Noise Breath", kNoiseBreath),
+    PRESET("Pulse Organ", kPulseOrgan),
+    PRESET("Sync-ish Lead", kSyncishLead),
+    PRESET("Saw Pulse Pad", kSawPulsePad),
+    PRESET("Clav Funk", kClavFunk),
+    PRESET("Wah Lead", kWahLead),
+    PRESET("Soft Pad", kSoftPad),
+    PRESET("Harp Pluck", kHarpPluck),
+    PRESET("Hard Saw Lead", kHardSawLead),
+    PRESET("Reso Choir", kResoChoir),
+    PRESET("Sub Square", kSubSquare),
+    PRESET("Pluck Arp", kPluckArp),
+    PRESET("Glass Organ", kGlassOrgan),
+    PRESET("Brass Stab", kBrassStab),
 };
 #undef PRESET
 #undef SV
