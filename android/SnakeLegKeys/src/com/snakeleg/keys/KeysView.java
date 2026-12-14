@@ -64,7 +64,12 @@ public class KeysView extends View implements MidiOut.Listener {
     final SharedPreferences prefs;
 
     // layout
-    float W, H, u, bw;
+    float W, H, u, bw, dp;
+    static java.lang.reflect.Method unbuffered;
+    static {
+        try { unbuffered = View.class.getMethod("requestUnbufferedDispatch", MotionEvent.class); }
+        catch (Exception e) { unbuffered = null; }
+    }
     RectF bendR = new RectF(), modR = new RectF();
     final List<Row> rows = new ArrayList<>();
 
@@ -90,6 +95,7 @@ public class KeysView extends View implements MidiOut.Listener {
         midi = new MidiOut(ctx, this, out);
         soundingCh = channel;
         setKeepScreenOn(true);
+        dp = ctx.getResources().getDisplayMetrics().density;
     }
 
     static Typeface font(Context ctx, String file, Typeface fallback) {
@@ -203,8 +209,12 @@ public class KeysView extends View implements MidiOut.Listener {
         bendR.setEmpty(); modR.setEmpty();
         if (showBend) { bendR.set(x, top + 4 * u, x + sw, stripBot); x += sw + 10 * u; }
         if (showMod) { modR.set(x, top + 4 * u, x + sw, stripBot); x += sw + 10 * u; }
-        float kx0 = (showBend || showMod) ? x + 4 * u : 10 * u, kx1 = W - 10 * u;
+        // keep the keys off the screen's right edge: phones with gesture navigation hold back
+        // touches near the edge for a moment to see if they are a Back swipe
+        float edge = Math.max(10 * u, 24 * dp);
+        float kx0 = (showBend || showMod) ? x + 4 * u : edge, kx1 = W - edge;
         rows.clear();
+        excludeEdges(top, bot);
         int nWhite = KEYS_WHITE[keysMode];
         if (keysMode == 4) {
             float mid = (top + bot) / 2;
@@ -213,6 +223,19 @@ public class KeysView extends View implements MidiOut.Listener {
         } else {
             rows.add(row(kx0, kx1, top, bot, baseOct, nWhite));
         }
+    }
+
+    /** Ask Android 10+ not to treat touches on the keys' lower part as edge gestures (max 200 dp per edge). */
+    void excludeEdges(float top, float bot) {
+        if (android.os.Build.VERSION.SDK_INT < 29) return;
+        int h = (int) Math.min(bot - top, 200 * dp);
+        List<android.graphics.Rect> ex = new ArrayList<>();
+        int w = (int) (48 * dp);
+        ex.add(new android.graphics.Rect(0, (int) bot - h, w, (int) bot));
+        ex.add(new android.graphics.Rect((int) W - w, (int) bot - h, (int) W, (int) bot));
+        try {
+            View.class.getMethod("setSystemGestureExclusionRects", List.class).invoke(this, ex);
+        } catch (Exception ignored) {}
     }
 
     Row row(float x0, float x1, float y0, float y1, int oct, int nWhite) {
@@ -259,6 +282,10 @@ public class KeysView extends View implements MidiOut.Listener {
 
     @Override public boolean onTouchEvent(MotionEvent e) {
         int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN && unbuffered != null) {
+            // Android 11+: deliver touches as they come instead of once per frame (lower latency)
+            try { unbuffered.invoke(this, e); } catch (Exception ignored) {}
+        }
         switch (a) {
             case MotionEvent.ACTION_DOWN:
             case MotionEvent.ACTION_POINTER_DOWN: {
@@ -637,6 +664,6 @@ public class KeysView extends View implements MidiOut.Listener {
         float ly = H - 100 * u;
         fill(c, 0, ly, W, ly + Math.max(1, u), G22, 0);
         text(c, "Plug the Tracker into the phone with a USB OTG adapter. It shows up here on its own.", 12 * u, ly + 26 * u, 14, DIM, Paint.Align.LEFT, false);
-        text(c, "Tracker: Config > MIDI > CC In = USB. Mod changes the selected instrument. Snake Leg Keys 1.2", 12 * u, ly + 54 * u, 14, G57, Paint.Align.LEFT, false);
+        text(c, "Tracker: Config > MIDI > CC In = USB. Mod changes the selected instrument. Snake Leg Keys 1.3", 12 * u, ly + 54 * u, 14, G57, Paint.Align.LEFT, false);
     }
 }
