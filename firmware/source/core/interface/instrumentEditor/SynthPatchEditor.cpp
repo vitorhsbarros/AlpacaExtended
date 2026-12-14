@@ -21,7 +21,7 @@ static const int synthModelListImages[Synth::kSynthTypes.size()] = {
     enDisplayBitmaps::kBitmapACD,  enDisplayBitmaps::kBitmapFAT,  enDisplayBitmaps::kBitmapVAP,
     enDisplayBitmaps::kBitmapWTFM, enDisplayBitmaps::kBitmapPERC, enDisplayBitmaps::kBitmapDIRT, enDisplayBitmaps::kBitmapCHIP,
     enDisplayBitmaps::kBitmapSWRM, enDisplayBitmaps::kBitmapFM6,
-    enDisplayBitmaps::kBitmapSCAN, enDisplayBitmaps::kBitmapPD8
+    enDisplayBitmaps::kBitmapSCAN, enDisplayBitmaps::kBitmapPD8, enDisplayBitmaps::kBitmapSTRG
 };
 
 static cInstrumentEditor* IE = &instrumentEditor;
@@ -1185,6 +1185,10 @@ void cInstrumentEditor::showSynthPatchSection(bool refreshList)
                     { "Line 1", "Line 1", kBitmapOsc },     { "Line 2", "Line 2", kBitmapOsc },
                     { "Shape 1", "Shape 1", kBitmapEnv },   { "Shape 2", "Shape 2", kBitmapEnv },
                     { "Amp 1", "Amp 1", kBitmapEnv },       { "Amp 2", "Amp 2", kBitmapEnv },
+                    // STRG
+                    { "Registers", "Regs", kBitmapMixer },  { "Tone", "Tone", kBitmapFilter },
+                    { "Tone Env", "Tn Env", kBitmapEnv },   { "Ensemble", "Ensembl", kBitmapFX },
+                    { "Phaser", "Phaser", kBitmapFX },      { "Vibrato", "Vibrato", kBitmapLfo },
                 };
                 int snakeIdx = -1;
                 for (int s = 0; s < static_cast<int>(sizeof(kSnakeSections) / sizeof(kSnakeSections[0])); ++s)
