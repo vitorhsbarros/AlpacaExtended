@@ -110,6 +110,22 @@ void cSongEditor::initDisplayControls()
 
 void cSongEditor::refreshTempoField()
 {
+    // Snake Leg: redraw the Tempo label and bar only when what they show changes.
+    {
+        const bool internal = sequencer.isSetInternalClock();
+        const float shown = internal ? mtProject.values.globalTempo : sequencer.getExternalTempo();
+        const int tap = (tapTempoActive && tapTempoCount > 1) ? tapTempoCount : 0;
+        if (tempoFieldValid && shown == lastTempoShown && internal == lastTempoInternal &&
+            tap == lastTempoTap)
+        {
+            return;
+        }
+        tempoFieldValid = true;
+        lastTempoShown = shown;
+        lastTempoInternal = internal;
+        lastTempoTap = tap;
+    }
+
     if (tapTempoActive && tapTempoCount > 1)
     {
         memset(tapText, 0, sizeof(tapText));

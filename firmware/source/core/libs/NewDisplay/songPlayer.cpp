@@ -14,6 +14,14 @@
 #define MAX_BLOCKS_VISIBLE   32
 #define MAX_PATTERNS_VISIBLE 12
 
+// Snake Leg: the list is three equal columns, Pattern | Rpt | FX (frame offsets from the list's
+// left edge; text offsets from the text origin, 4 px further in). The play icon sits just left.
+static constexpr int16_t kSlotNumberX = 0;
+static constexpr int16_t kSlotNameX = 26;
+static constexpr int16_t kColRepeatFrame = 66;
+static constexpr int16_t kColFxFrame = 132;
+static constexpr int16_t kColWidth = 64;
+
 constexpr uint16_t blockWidth =
   ((TOTAL_BLOCKS_WIDTH - BLOCKS_MARGIN * 2) - ((kAllTracks - 1) * BLOCK_SPACING)) / kAllTracks;
 //--------------------------------------------------------------------------------
@@ -197,13 +205,13 @@ void cSongPlayer::update()
     API_COLOR((controlData != nullptr && (controlData->isRepeatActive || controlData->isFxActive))
                 ? colors[2]
                 : colors[0]);
-    API_CMD_TEXT(545, posY + 30, font->handle, textStyle | OPT_CENTERY | OPT_CENTERX, "Pattern");
+    API_CMD_TEXT(523, posY + 30, font->handle, textStyle | OPT_CENTERY | OPT_CENTERX, "Pattern");
     if (controlData != nullptr && controlData->repeatCounts != nullptr)
     {
         API_COLOR(controlData->isRepeatActive ? colors[0] : colors[2]);
-        API_CMD_TEXT(632, posY + 30, font->handle, textStyle | OPT_CENTERY | OPT_CENTERX, "Rpt");
+        API_CMD_TEXT(589, posY + 30, font->handle, textStyle | OPT_CENTERY | OPT_CENTERX, "Rpt");
         API_COLOR(controlData->isFxActive ? colors[0] : colors[2]);
-        API_CMD_TEXT(672, posY + 30, font->handle, textStyle | OPT_CENTERY | OPT_CENTERX, "FX");
+        API_CMD_TEXT(655, posY + 30, font->handle, textStyle | OPT_CENTERY | OPT_CENTERX, "FX");
     }
 
     showList();
@@ -288,15 +296,15 @@ void cSongPlayer::showList()
                 const bool hasRepeat = controlData->repeatCounts != nullptr;
                 // Columns: pattern | repeat | FX.
                 int16_t fx0 = x_pos;
-                int16_t fx1 = hasRepeat ? x_pos + 116 : x_pos + w_bar;
+                int16_t fx1 = hasRepeat ? x_pos + kColWidth : x_pos + w_bar;
                 if (controlData->isRepeatActive)
                 {
-                    fx0 = x_pos + 118;
-                    fx1 = x_pos + 156;
+                    fx0 = x_pos + kColRepeatFrame;
+                    fx1 = x_pos + kColRepeatFrame + kColWidth;
                 }
                 else if (controlData->isFxActive)
                 {
-                    fx0 = x_pos + 158;
+                    fx0 = x_pos + kColFxFrame;
                     fx1 = x_pos + 220;
                 }
                 const int16_t fx1c = fx1 > x_pos + w_bar ? x_pos + w_bar : fx1;
@@ -317,21 +325,21 @@ void cSongPlayer::showList()
         lines = std::min(lines, list->linesCount);
 
         API_SAVE_CONTEXT();
-        API_SCISSOR_XY(posX, posY);
-        API_SCISSOR_SIZE(w_bar, h_row * list->linesCount);
+        API_SCISSOR_XY(posX - 12, posY); // Snake Leg: room for the play icon left of the list
+        API_SCISSOR_SIZE(w_bar + 12, h_row * list->linesCount);
 
         for (uint8_t i = 0; i < lines; i++)
         {
 
             API_COLOR(colors[0]);
 
-            // API_CMD_NUMBER(x_pos + 25,
+            // API_CMD_NUMBER(x_pos + kSlotNumberX,
             //                y_pos + (i * h_row),
             //                font->handle,
             //                textStyle | OPT_CENTERX | OPT_CENTERY,
             //                i + textListPos + 1);
 
-            API_CMD_NUMBER(x_pos + 25,
+            API_CMD_NUMBER(x_pos + kSlotNumberX,
                            y_pos + (i * h_row),
                            font->handle,
                            textStyle | OPT_CENTERY,
@@ -340,14 +348,14 @@ void cSongPlayer::showList()
             if (list->names != nullptr)
             {
 
-                API_CMD_TEXT(x_pos + 55,
+                API_CMD_TEXT(x_pos + kSlotNameX,
                              y_pos + (i * h_row),
                              font->handle,
                              textStyle | OPT_CENTERY,
                              *(list->names + (i + textListPos)));
             }
 
-            drawIcon(i + textListPos, i, x_pos, y_pos, h_row);
+            drawIcon(i + textListPos, i, x_pos - 12, y_pos, h_row);
             drawRepeat(i + textListPos, i, x_pos, y_pos, h_row);
         }
 
@@ -477,15 +485,15 @@ void cSongPlayer::showList()
                 const bool hasRepeat = controlData->repeatCounts != nullptr;
                 // Columns: pattern | repeat | FX.
                 int16_t fx0 = x_pos;
-                int16_t fx1 = hasRepeat ? x_pos + 116 : x_pos + w_bar;
+                int16_t fx1 = hasRepeat ? x_pos + kColWidth : x_pos + w_bar;
                 if (controlData->isRepeatActive)
                 {
-                    fx0 = x_pos + 118;
-                    fx1 = x_pos + 156;
+                    fx0 = x_pos + kColRepeatFrame;
+                    fx1 = x_pos + kColRepeatFrame + kColWidth;
                 }
                 else if (controlData->isFxActive)
                 {
-                    fx0 = x_pos + 158;
+                    fx0 = x_pos + kColFxFrame;
                     fx1 = x_pos + 220;
                 }
                 const int16_t fx1c = fx1 > x_pos + w_bar ? x_pos + w_bar : fx1;
@@ -502,8 +510,8 @@ void cSongPlayer::showList()
         y_pos = posY + h_row / 2 + (mode ? ((-1 * h_row) - listAnimationStep) : 0);
 
         API_SAVE_CONTEXT();
-        API_SCISSOR_XY(posX, posY);
-        API_SCISSOR_SIZE(w_bar, h_row * list->linesCount);
+        API_SCISSOR_XY(posX - 12, posY); // Snake Leg: room for the play icon left of the list
+        API_SCISSOR_SIZE(w_bar + 12, h_row * list->linesCount);
 
         lines = std::max(list->length, textListPos) - textListPos;
         lines = std::min(lines, list->linesCount);
@@ -518,13 +526,13 @@ void cSongPlayer::showList()
                 {
                     API_COLOR(colors[0]);
 
-                    // API_CMD_NUMBER(x_pos + 25,
+                    // API_CMD_NUMBER(x_pos + kSlotNumberX,
                     //                y_pos + (i * h_row),
                     //                font->handle,
                     //                textStyle | OPT_CENTERX | OPT_CENTERY,
                     //                i + textListPos + 1);
 
-                    API_CMD_NUMBER(x_pos + 25,
+                    API_CMD_NUMBER(x_pos + kSlotNumberX,
                                    y_pos + (i * h_row),
                                    font->handle,
                                    textStyle | OPT_CENTERY,
@@ -533,14 +541,14 @@ void cSongPlayer::showList()
                     if (list->names != nullptr)
                     {
 
-                        API_CMD_TEXT(x_pos + 55,
+                        API_CMD_TEXT(x_pos + kSlotNameX,
                                      y_pos + (i * h_row),
                                      font->handle,
                                      textStyle | OPT_CENTERY,
                                      *(list->names + (i + textListPos)));
                     }
 
-                    drawIcon(i + textListPos, i, x_pos, y_pos, h_row);
+                    drawIcon(i + textListPos, i, x_pos - 12, y_pos, h_row);
                     drawRepeat(i + textListPos, i, x_pos, y_pos, h_row);
                 }
             }
@@ -555,13 +563,13 @@ void cSongPlayer::showList()
                     if (table_offset < 0)
                         table_offset = 0;
 
-                    // API_CMD_NUMBER(x_pos + 25,
+                    // API_CMD_NUMBER(x_pos + kSlotNumberX,
                     //                y_pos + (i * h_row),
                     //                font->handle,
                     //                textStyle | OPT_CENTERX | OPT_CENTERY,
                     //                i + textListPos + 1);
 
-                    API_CMD_NUMBER(x_pos + 25,
+                    API_CMD_NUMBER(x_pos + kSlotNumberX,
                                    y_pos + (i * h_row),
                                    font->handle,
                                    textStyle | OPT_CENTERY,
@@ -570,14 +578,14 @@ void cSongPlayer::showList()
                     if (list->names != nullptr)
                     {
 
-                        API_CMD_TEXT(x_pos + 55,
+                        API_CMD_TEXT(x_pos + kSlotNameX,
                                      y_pos + (i * h_row),
                                      font->handle,
                                      textStyle | OPT_CENTERY,
                                      *(list->names + (i + table_offset)));
                     }
 
-                    drawIcon(i + table_offset, i, x_pos, y_pos, h_row);
+                    drawIcon(i + table_offset, i, x_pos - 12, y_pos, h_row);
                     drawRepeat(i + table_offset, i, x_pos, y_pos, h_row);
                 }
             }
@@ -588,13 +596,13 @@ void cSongPlayer::showList()
             {
                 API_COLOR(colors[0]);
 
-                // API_CMD_NUMBER(x_pos + 25,
+                // API_CMD_NUMBER(x_pos + kSlotNumberX,
                 //                y_pos + (i * h_row),
                 //                font->handle,
                 //                textStyle | OPT_CENTERX | OPT_CENTERY,
                 //                i + textListPos + 1);
 
-                API_CMD_NUMBER(x_pos + 25,
+                API_CMD_NUMBER(x_pos + kSlotNumberX,
                                y_pos + (i * h_row),
                                font->handle,
                                textStyle | OPT_CENTERY,
@@ -603,14 +611,14 @@ void cSongPlayer::showList()
                 if (list->names != nullptr)
                 {
 
-                    API_CMD_TEXT(x_pos + 55,
+                    API_CMD_TEXT(x_pos + kSlotNameX,
                                  y_pos + (i * h_row),
                                  font->handle,
                                  textStyle | OPT_CENTERY,
                                  *(list->names + (i + textListPos)));
                 }
 
-                drawIcon(i + textListPos, i, x_pos, y_pos, h_row);
+                drawIcon(i + textListPos, i, x_pos - 12, y_pos, h_row);
                 drawRepeat(i + textListPos, i, x_pos, y_pos, h_row);
             }
         }
@@ -662,7 +670,7 @@ void cSongPlayer::drawRepeat(int pos, int row, int x, int y, int h)
         count = 1;
     }
 
-    const int16_t cx = x + 133;
+    const int16_t cx = x + kColRepeatFrame - 4 + kColWidth / 2;
     const int16_t cy = y + row * h;
 
     // FX column: the slot's Performance FX scene, or a dimmed dash.
@@ -680,7 +688,7 @@ void cSongPlayer::drawRepeat(int pos, int row, int x, int y, int h)
             strcpy(fxText, "-");
             API_COLOR(colors[2]);
         }
-        API_CMD_TEXT(x + 173, cy, font->handle, OPT_CENTERY | OPT_CENTERX, fxText);
+        API_CMD_TEXT(x + kColFxFrame - 4 + kColWidth / 2 + 1, cy, font->handle, OPT_CENTERY | OPT_CENTERX, fxText);
     }
 
     char text[8];
@@ -880,27 +888,6 @@ void cSongPlayer::fillBlocks()
 
     API_END();
 
-    // Snake Leg: a slot that plays only 1/2, 1/4 or 1/8 of its pattern shows only that top part.
-    if (controlData->repeatCounts != nullptr)
-    {
-        API_COLOR(colors[3]);
-        API_BEGIN(RECTS);
-        for (int pattern = 0; pattern < maxPatternsVisible; pattern++)
-        {
-            const uint8_t code = controlData->repeatCounts[textListPos + pattern];
-            if (code < 0xFD)
-            {
-                continue;
-            }
-            const int div = code == 0xFD ? 2 : (code == 0xFE ? 4 : 8);
-            const uint16_t localY = posY + pattern * (BLOCK_HEIGHT + BLOCK_SPACING) + 64;
-            API_VERTEX2F(posX + BLOCKS_MARGIN - 1, localY + BLOCK_HEIGHT / div + 1);
-            API_VERTEX2F(posX + BLOCKS_MARGIN + (blockWidth + BLOCK_SPACING) * allTracksCount,
-                         localY + BLOCK_HEIGHT + 1);
-        }
-        API_END();
-    }
-
     // Snake Leg: a slash across the cells this slot mutes.
     if (controlData->slotMutes != nullptr)
     {
@@ -954,10 +941,23 @@ void cSongPlayer::drawProgressLine()
 
         if ((patternPosition < MAX_PATTERNS_VISIBLE) && (patternPosition >= 0))
         {
+            // Snake Leg: a 1/2, 1/4 or 1/8 slot keeps its full row; the playhead runs 2, 4 or 8x
+            // faster so it reaches the bottom when the slot ends.
+            int div = 1;
+            if (controlData->repeatCounts != nullptr)
+            {
+                const uint8_t code =
+                  controlData->repeatCounts[controlData->progress.currentSongPosition];
+                div = code == 0xFD ? 2 : (code == 0xFE ? 4 : (code == 0xFF ? 8 : 1));
+            }
             float positionInPattern =
-              controlData->progress.positionInPattern *
+              controlData->progress.positionInPattern * div *
                 (BLOCK_HEIGHT / (float)controlData->progress.patternLength) +
               0.5f; // 0.5 for rounding
+            if (positionInPattern > BLOCK_HEIGHT)
+            {
+                positionInPattern = BLOCK_HEIGHT;
+            }
 
             uint16_t localX, localY, localWidth;
             localX = posX + BLOCKS_MARGIN;

@@ -132,19 +132,45 @@ void cSongEditor::update()
         }
         else if (selectedPlace == 3 || selectedPlace == 4)
         {
-            refreshRepeatLabel();
+            // Snake Leg: only when the text changes (it follows the playing slot).
+            const uint8_t pos = selectedSongPosition;
+            const uint8_t code = pos < SONG_MAX ? songRepeatCount[pos] : 0;
+            const uint8_t scene = pos < SONG_MAX ? songSlotFx[pos] : 0;
+            const uint32_t key = (uint32_t)pos | ((uint32_t)code << 8) | ((uint32_t)scene << 16) |
+                                 ((uint32_t)selectedPlace << 24);
+            if (key != lastRepeatLabelKey)
+            {
+                lastRepeatLabelKey = key;
+                refreshRepeatLabel();
+            }
         }
 
-        if (seqState == Sequencer::SEQ_STATE_STOP)
+        // Snake Leg: the stock page redrew the whole song grid, the icon and the Tempo field 10
+        // times a second even when nothing moved, which made the page feel slow to respond. Now
+        // the grid redraws only when the playhead, the slot or the play state changed.
+        const bool isPlaying = seqState != Sequencer::SEQ_STATE_STOP;
+        if (!isPlaying)
         {
-            hideIcon();
+            if (patternsList.icon.useSpecialIcons)
+            {
+                hideIcon();
+            }
             songPlayerData.progress.isPlaying = 0;
         }
         else
         {
             songPlayerData.progress.isPlaying = 1;
         }
-        refreshSongPlayer(lastSongListPos);
+
+        if (isPlaying != lastRefreshPlaying)
+        {
+            lastRefreshPlaying = isPlaying;
+            display.refreshControl(songPlayerControl);
+        }
+        if (isPlaying)
+        {
+            refreshSongPlayer(lastSongListPos);
+        }
         refreshTempoField();
     }
 
@@ -158,6 +184,12 @@ void cSongEditor::start(uint32_t options)
     moduleRefresh = 1;
     lastSongListPos = -1;
     isSomethingCopied = 0;
+
+    // Snake Leg: the change-only refresh starts from scratch on every visit.
+    lastRepeatLabelKey = 0xFFFFFFFF;
+    lastRefreshPlaying = !sequencer.isStop();
+    lastRefreshPass = 0xFF;
+    tempoFieldValid = false;
 
     pressedSongButton = false;
     exitOnButtonRelease = 0;
@@ -983,9 +1015,22 @@ void cSongEditor::refreshSongPlayer(uint8_t source)
         return;
     }
 
+    const uint8_t length = sequencer.getPatternLength();
+    const uint8_t position = sequencer.getActualPos();
+    const uint8_t pass = songRepeatPass;
+
+    // Snake Leg: skip the redraw when the playhead has not moved.
+    if (songPlayerData.progress.currentSongPosition == source &&
+        songPlayerData.progress.patternLength == length &&
+        songPlayerData.progress.positionInPattern == position && lastRefreshPass == pass)
+    {
+        return;
+    }
+
     songPlayerData.progress.currentSongPosition = source;
-    songPlayerData.progress.patternLength = sequencer.getPatternLength();
-    songPlayerData.progress.positionInPattern = sequencer.getActualPos();
+    songPlayerData.progress.patternLength = length;
+    songPlayerData.progress.positionInPattern = position;
+    lastRefreshPass = pass;
 
     display.refreshControl(songPlayerControl);
 }
@@ -1113,7 +1158,7 @@ void cSongEditor::refreshPatternsList()
 
     patternNames = new char*[songLength];
 
-    // Snake Leg: names cut to 7 characters so they stay clear of the Repeat and FX columns.
+    // Snake Leg: names cut to 4 characters so the Pattern column is as wide as Rpt and FX.
     if (shortPatternNames != nullptr)
     {
         delete[] shortPatternNames;
@@ -1131,7 +1176,7 @@ void cSongEditor::refreshPatternsList()
         }
         else
         {
-            snprintf(shortPatternNames[slot], sizeof(shortPatternNames[slot]), "%s", patternName);
+            snprintf(shortPatternNames[slot], sizeof(shortPatternNames[slot]), "%.4s", patternName);
             patternNames[slot] = shortPatternNames[slot];
         }
     }
