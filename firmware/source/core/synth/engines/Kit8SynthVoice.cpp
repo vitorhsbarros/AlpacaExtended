@@ -171,7 +171,6 @@ inline float blep(float t, float dt)
     return 0.f;
 }
 
-// Band-limited square (+-1) with duty 0.5.
 // Pulse with duty d (0..1), DC removed.
 inline float blepPulse(float ph, float dt, float d)
 {
@@ -182,6 +181,17 @@ inline float blepPulse(float ph, float dt, float d)
     s -= blep(p2, dt);
     return s - (2.f * d - 1.f);
 }
+// Pulse with duty d plus sa times a falling saw (both step up at phase 0), DC removed.
+inline float blepPulseSaw(float ph, float dt, float d, float sa)
+{
+    float s = (ph < d ? 1.f : -1.f) + sa * (1.f - 2.f * ph);
+    s += (1.f + sa) * blep(ph, dt);
+    float p2 = ph + 1.f - d;
+    if (p2 >= 1.f) p2 -= 1.f;
+    s -= blep(p2, dt);
+    return s - (2.f * d - 1.f);
+}
+// Band-limited square (+-1) with duty 0.5.
 inline float blepSquare(float ph, float dt)
 {
     float s = ph < 0.5f ? 1.f : -1.f;
@@ -420,14 +430,15 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 render = rMaracas;
                 break;
             case kBell:
-                // Two pulse oscillators (558 and 824 Hz) through a band-pass, a loud short strike
-                // and a quieter ring. Measured: the real ones are not square (the 558 Hz one has a
-                // strong 2nd harmonic at 1117 Hz), duties about 30 % and 45 %; level builds up
-                // over ~3 ms as the band-pass rings up.
+                // Two oscillators (558 and 824 Hz) through a band-pass, a loud short strike
+                // and a quieter ring. Measured: the real ones are not square: every harmonic is
+                // there up to 12 kHz with no gaps, like a pulse blended with a saw, and a good part
+                // of the raw waves leaks past the filter (that is the bright top end). Level
+                // builds up over ~3 ms as the band-pass rings up.
                 level = 1.35f * bellLevel;
                 inc1 = 558.f * t * bellTune * kInvSr;
                 inc2 = 824.f * t * bellTune * kInvSr;
-                sA.set(1000.f * t * bellTune, 0.5f);
+                sA.set(950.f * t * bellTune, 0.3f);
                 u = 0.f; ramp = 1.f / (0.0025f * kSr);
                 e1 = 0.88f; c1 = timeToCoef(0.08f);
                 e2 = 0.12f; c2 = timeToCoef(bellDecay);
@@ -828,11 +839,11 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
         {
             ph[0] += d1; if (ph[0] >= 1.f) ph[0] -= 1.f;
             ph[1] += d2; if (ph[1] >= 1.f) ph[1] -= 1.f;
-            const float sq = 0.5f * (0.5f * blepPulse(ph[0], d1, 0.3f) + blepPulse(ph[1], d2, 0.45f));
+            const float sq = 0.25f * (0.5f * blepPulseSaw(ph[0], d1, 0.447f, 3.f) + blepPulseSaw(ph[1], d2, 0.552f, 2.45f));
             float bp, hp;
             svA.tick(sq, sA.g, sA.k, sA.a1, bp, hp);
             u = std::min(1.f, u + ramp);
-            out[n] = 0.75f * (bp + 0.12f * sq) * (e1 + e2) * u; // a little of the raw pulses leaks past the filter
+            out[n] = 0.4f * (bp + 0.45f * sq) * (e1 + e2) * u; // the raw waves leak past the filter: that is the top end
             e1 *= c1; e2 *= c2;
         }
     }
