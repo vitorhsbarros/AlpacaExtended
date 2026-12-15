@@ -167,6 +167,7 @@ class MonoSynthVoice : public sdk::CustomSynthVoice<MonoSynthVoice, MoParamId>
         {
             controlTick();
             const float dt = inc;
+            const float sqCoef = std::min(1.f, 1.f - std::exp(-6.2832f * 18.f * dt));
             for (int n = c0; n < c0 + kChunk; ++n)
             {
                 ph += dt;
@@ -177,18 +178,24 @@ class MonoSynthVoice : public sdk::CustomSynthVoice<MonoSynthVoice, MoParamId>
                 }
                 float s = 0.f;
                 if (useSaw) s += sawLvl * saw(ph, dt);
+                float sq = 0.f;
                 if (usePulse)
                 {
                     duty += dutyStep;
-                    s += pulseLvl * (saw(ph, dt) - saw(frac(ph + duty), dt));
+                    sq += pulseLvl * (saw(ph, dt) - saw(frac(ph + duty), dt));
                 }
                 if (useSub)
                 {
                     float v = subLevel(subType, cycle);
                     if (ph < dt) v += 0.5f * (v - subLevel(subType, cycle - 1u)) * blep(ph, dt);
                     else if (ph > 1.f - dt) v += 0.5f * (subLevel(subType, cycle + 1u) - v) * blep(ph, dt);
-                    s += subLvl * v;
+                    sq += subLvl * v;
                 }
+                // Pulse and sub edges are not ideal on the hardware: their odd harmonics fall
+                // ~2 dB below an ideal square by the 11th, at every pitch. A one-pole that
+                // tracks pitch (18x the note) reproduces that; the saw measured ideal.
+                sqZ += sqCoef * (sq - sqZ);
+                s += sqZ;
                 if (useNoise) s += noiseLvl * randBipolar();
                 // Analog mixer stage: soft saturation that rounds the edges and glues the
                 // sources together (a little more of it as sources are stacked).
@@ -382,7 +389,8 @@ class MonoSynthVoice : public sdk::CustomSynthVoice<MonoSynthVoice, MoParamId>
         float d = baseDuty;
         if (pwmSrc == PwmSrc::kLfo) d -= pwmAmt * 0.42f * (0.5f + 0.5f * lfo);
         else if (pwmSrc == PwmSrc::kEnv) d -= pwmAmt * 0.42f * e;
-        d = std::clamp(d, 0.04f, 0.96f);
+        // At 0 % width the hardware's pulse measured ~48 % duty (even harmonics ~24 dB down).
+        d = std::clamp(d - 0.02f, 0.04f, 0.96f);
         dutyStep = (d - duty) * (1.f / kChunk);
 
         // Filter: cutoff in octaves above 20 Hz.
@@ -407,6 +415,7 @@ class MonoSynthVoice : public sdk::CustomSynthVoice<MonoSynthVoice, MoParamId>
     // ---- parameters ----
     float rangeSt = 0.f, fineSt = 0.f, baseDuty = 0.5f, pwmAmt = 0.f, vibratoSt = 0.f, pitchEnvSt = 0.f, driftSt = 0.f;
     PwmSrc pwmSrc = PwmSrc::kLfo;
+    float sqZ = 0.f;
     float sawLvl = 0.8f, pulseLvl = 0.f, subLvl = 0.5f, noiseLvl = 0.f, drive = 0.f, driveGain = 1.f, driveNorm = 1.f;
     int subType = 0;
     float cutoff = 0.45f, k = 1.3f, resComp = 1.f, envAmount = 0.5f, lfoAmount = 0.f, keyTrack = 0.5f, filterVel = 0.3f;
