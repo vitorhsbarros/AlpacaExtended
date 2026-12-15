@@ -5,6 +5,7 @@
 #include "Fm6SynthVoice.h"
 #include "ScanSynthVoice.h"
 #include "Pd8SynthVoice.h"
+#include "LayrSynthVoice.h"
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -37,15 +38,16 @@ void wav(const char* fn,const std::vector<float>&L,const std::vector<float>&R){ 
 
 #include <string>
 // Renders one factory preset the same way render_presets does, with optional param overrides,
-// for tuning work. SINGLE=note:hold:tail:velocity renders one note instead. Usage: render_one <swrm|fm6|scan|pd8> "<preset name>" out.wav [id=value ...]
+// for tuning work. SINGLE=note:hold:tail:velocity renders one note instead. Usage: render_one <swrm|fm6|scan|pd8|layr> "<preset name>" out.wav [id=value ...]
 int main(int argc,char**argv){
   _mm_setcsr(_mm_getcsr()|0x8040);
   struct Eng { const char* tag; std::span<const EnginePreset> presets; std::unique_ptr<InstrumentType> (*make)(); };
-  Eng engines[] = { {"swrm", swarmPresets(), &createSwarmSynth}, {"fm6", fm6Presets(), &createFm6Synth}, {"scan", scanPresets(), &createScanSynth}, {"pd8", pd8Presets(), &createPd8Synth} };
+  Eng engines[] = { {"swrm", swarmPresets(), &createSwarmSynth}, {"fm6", fm6Presets(), &createFm6Synth}, {"scan", scanPresets(), &createScanSynth}, {"pd8", pd8Presets(), &createPd8Synth}, {"layr", layrPresets(), &createLayrSynth} };
   for(auto& eng: engines){ if(std::string(eng.tag)!=argv[1]) continue; for(auto& pr: eng.presets){ if(std::string(pr.name)!=argv[2]) continue;
     std::map<int,float> p; for(int i=0;i<pr.count;i++) p[pr.values[i].paramId]=pr.values[i].value;
     for(int a=4;a<argc;a++){ int id; float v; if(sscanf(argv[a],"%d=%f",&id,&v)==2) p[id]=v; }
-    Synthish s(8,p,eng.make()); std::vector<float> L,R; const int bpb = 44100*60/120/4/128;
+    Synthish s(8,p,eng.make()); std::vector<float> L,R;
+    if(getenv("DUMP")){ for(size_t id=0;id<s.md.params.size();id++) printf("%d=%g %s\n",(int)id,p.count(id)?p[id]:(s.md.params[id].defaultValue ? (float)*s.md.params[id].defaultValue : 0.f),s.md.params[id].displayName.c_str()); return 0; } const int bpb = 44100*60/120/4/128;
     if(const char* one=getenv("SINGLE")){ int nt=60,vel=100; float hold=1.f,tail=1.f; sscanf(one,"%d:%f:%f:%d",&nt,&hold,&tail,&vel);
       s.on(nt,vel); s.render(L,R,(int)(hold*44100/128)); s.off(nt); s.render(L,R,(int)(tail*44100/128)); wav(argv[3],L,R); return 0; }
     int ch[4][4]={{57,60,64,69},{53,57,60,65},{55,59,62,67},{52,55,59,64}};

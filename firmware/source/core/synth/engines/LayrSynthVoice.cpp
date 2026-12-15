@@ -583,18 +583,20 @@ using P = LyParamId;
 // The signature sound: a glassy ring-modulated bell (Upper) over a breathy, slow pad (Lower).
 constexpr EnginePresetValue kCrystalHalo[] = {
     // Upper: sine + ring-modulated sine two octaves and a bit up -> inharmonic bell.
-    SV(kP1Wave, 2), SV(kP1Level, 0.75), SV(kP1Attack, 0.002), SV(kP1Decay, 3.5), SV(kP1Sustain, 0.18), SV(kP1Release, 2.5),
-    SV(kP2Wave, 2), SV(kP2Pitch, 24), SV(kP2Fine, 14), SV(kP2Level, 0.8),
-    SV(kP2Attack, 0.002), SV(kP2Decay, 1.4), SV(kP2Sustain, 0.12), SV(kP2Release, 1.6),
-    SV(kUStruct, 1), SV(kUAttack, 2), SV(kUAttackLvl, 0.5), SV(kUPan, -0.35),
+    SV(kP1Wave, 3), SV(kP1Level, 0.75), SV(kP1Attack, 0.002), SV(kP1Decay, 2.681), SV(kP1Sustain, 0.06), SV(kP1Release, 2.5),
+    SV(kP2Wave, 10), SV(kP2Pitch, 0), SV(kP2Fine, 14), SV(kP2Level, 0.833),
+    SV(kP2Attack, 0.002), SV(kP2Decay, 1.828), SV(kP2Sustain, 0), SV(kP2Release, 1.6),
+    SV(kUStruct, 1), SV(kUAttack, 7), SV(kUAttackLvl, 0.34), SV(kUPan, -0.35),
     // Lower: breathy Air loop + soft filtered saw, slow swell.
-    SV(kP3Wave, 12), SV(kP3Level, 0.8), SV(kP3Cutoff, 0.72), SV(kP3Attack, 0.9), SV(kP3Decay, 3.0),
-    SV(kP3Sustain, 0.75), SV(kP3Release, 2.8),
-    SV(kP4Wave, 0), SV(kP4Fine, -8), SV(kP4Level, 0.55), SV(kP4Cutoff, 0.5), SV(kP4EnvCut, 0.15),
-    SV(kP4Attack, 1.2), SV(kP4Decay, 3.0), SV(kP4Sustain, 0.85), SV(kP4Release, 2.8),
-    SV(kLStruct, 0), SV(kLAttack, 4), SV(kLAttackLvl, 0.35), SV(kLPan, 0.35),
+    SV(kP3Wave, 2), SV(kP3Level, 0.767), SV(kP3Cutoff, 0.52), SV(kP3Attack, 0.462), SV(kP3Decay, 0.606),
+    SV(kP3Sustain, 0.71), SV(kP3Release, 2.8),
+    SV(kP4Wave, 13), SV(kP4Fine, -8), SV(kP4Level, 0.683), SV(kP4Cutoff, 0.433), SV(kP4EnvCut, 0.05),
+    SV(kP4Attack, 0.162), SV(kP4Decay, 6.677), SV(kP4Sustain, 0.85), SV(kP4Release, 2.8),
+    SV(kLStruct, 0), SV(kLAttack, 6), SV(kLAttackLvl, 0.11), SV(kLPan, 0.35),
     SV(kLfoRate, 4.8), SV(kVibrato, 0.12), SV(kLfoDelay, 1.2),
     SV(kChorusMode, 2), SV(kChorusMix, 0.6), SV(kVelocity, 0.35),
+    // fitted to a D-50 reference recording
+    SV(kP1Cutoff, 0.8), SV(kP1EnvCut, -0.3), SV(kP2Cutoff, 0.9), SV(kBalance, 0.2),
 };
 constexpr EnginePresetValue kGlassPad[] = {
     SV(kP1Wave, 14), SV(kP1Level, 0.6), SV(kP1Attack, 0.4), SV(kP1Decay, 4), SV(kP1Sustain, 0.6), SV(kP1Release, 2.5),
@@ -612,20 +614,24 @@ constexpr EnginePresetValue kBreathChoir[] = {
     SV(kP4Level, 0), SV(kLPan, 0.25), SV(kVibrato, 0.1), SV(kLfoDelay, 0.8), SV(kChorusMix, 0.6),
 };
 constexpr EnginePresetValue kDigitalPiano[] = {
-    SV(kP1Wave, 2), SV(kP1Level, 0.8), SV(kP1Attack, 0.001), SV(kP1Decay, 2.2), SV(kP1Sustain, 0), SV(kP1Release, 0.6),
-    SV(kP2Wave, 2), SV(kP2Pitch, 12), SV(kP2Fine, 3), SV(kP2Level, 0.45), SV(kP2Attack, 0.001), SV(kP2Decay, 1.0),
-    SV(kP2Sustain, 0), SV(kP2Release, 0.5), SV(kUStruct, 1), SV(kUAttack, 7), SV(kUAttackLvl, 0.55),
-    SV(kP3Wave, 3), SV(kP3Level, 0.5), SV(kP3Attack, 0.001), SV(kP3Decay, 3.0), SV(kP3Sustain, 0), SV(kP3Release, 0.6),
+    SV(kP1Wave, 13), SV(kP1Level, 0.667), SV(kP1Attack, 0.003), SV(kP1Decay, 4.896), SV(kP1Sustain, 0), SV(kP1Release, 0.6),
+    SV(kP2Wave, 4), SV(kP2Pitch, 12), SV(kP2Fine, 3), SV(kP2Level, 0.683), SV(kP2Attack, 0.02), SV(kP2Decay, 11.023),
+    SV(kP2Sustain, 0), SV(kP2Release, 0.5), SV(kUStruct, 0), SV(kUAttack, 8), SV(kUAttackLvl, 0.67),
+    SV(kP3Wave, 13), SV(kP3Level, 0.667), SV(kP3Attack, 0.007), SV(kP3Decay, 3.0), SV(kP3Sustain, 0), SV(kP3Release, 0.6),
     SV(kP4Level, 0), SV(kChorusMode, 1), SV(kChorusMix, 0.4), SV(kVelocity, 0.7), SV(kBrightVel, 0.3),
     SV(kVolume, 1.4),
+    // fitted to a D-50 reference recording
+    SV(kP1Cutoff, 0.8), SV(kP1EnvCut, -0.3), SV(kLAttackLvl, 0.52), SV(kLAttack, 6), SV(kBalance, 0.35),
 };
 constexpr EnginePresetValue kRingBells[] = {
-    SV(kP1Wave, 2), SV(kP1Level, 0.8), SV(kP1Attack, 0.001), SV(kP1Decay, 4.0), SV(kP1Sustain, 0), SV(kP1Release, 3),
-    SV(kP2Wave, 2), SV(kP2Pitch, 17), SV(kP2Fine, 30), SV(kP2Level, 0.9), SV(kP2Attack, 0.001), SV(kP2Decay, 2.0),
-    SV(kP2Sustain, 0), SV(kP2Release, 2), SV(kUStruct, 2), SV(kUAttack, 1), SV(kUAttackLvl, 0.4), SV(kUPan, -0.3),
-    SV(kP3Wave, 6), SV(kP3Pitch, 12), SV(kP3Level, 0.6), SV(kP3Attack, 0.001), SV(kP3Sustain, 1), SV(kP3Release, 3),
+    SV(kP1Wave, 3), SV(kP1Level, 0.9), SV(kP1Attack, 0.007), SV(kP1Decay, 11.623), SV(kP1Sustain, 0.16), SV(kP1Release, 3),
+    SV(kP2Wave, 2), SV(kP2Pitch, 12), SV(kP2Fine, 30), SV(kP2Level, 0.767), SV(kP2Attack, 0.001), SV(kP2Decay, 2.611),
+    SV(kP2Sustain, 0.04), SV(kP2Release, 2), SV(kUStruct, 2), SV(kUAttack, 7), SV(kUAttackLvl, 0.52), SV(kUPan, -0.3),
+    SV(kP3Wave, 9), SV(kP3Pitch, -12), SV(kP3Level, 0.367), SV(kP3Attack, 0.001), SV(kP3Sustain, 1), SV(kP3Release, 3),
     SV(kP4Level, 0), SV(kLPan, 0.3), SV(kChorusMode, 1), SV(kChorusMix, 0.5),
     SV(kVolume, 1.5),
+    // fitted to a D-50 reference recording
+    SV(kP1Pitch, 24), SV(kP1Cutoff, 0.867), SV(kP1EnvCut, -0.2), SV(kP2Cutoff, 0.8), SV(kP2EnvCut, 0.05), SV(kLAttackLvl, 0.52), SV(kLAttack, 4), SV(kBalance, -0.25),
 };
 constexpr EnginePresetValue kPluckedAir[] = {
     SV(kP1Wave, 9), SV(kP1Level, 0.8), SV(kP1Attack, 0.001), SV(kP1Sustain, 1), SV(kP1Release, 0.5),
@@ -635,10 +641,10 @@ constexpr EnginePresetValue kPluckedAir[] = {
     SV(kVolume, 2.0),
 };
 constexpr EnginePresetValue kSoftBrass[] = {
-    SV(kP1Wave, 0), SV(kP1Level, 0.7), SV(kP1Cutoff, 0.45), SV(kP1EnvCut, 0.45), SV(kP1Attack, 0.08), SV(kP1Decay, 0.8),
-    SV(kP1Sustain, 0.7), SV(kP1Release, 0.4),
-    SV(kP2Wave, 0), SV(kP2Fine, 10), SV(kP2Level, 0.7), SV(kP2Cutoff, 0.45), SV(kP2EnvCut, 0.45), SV(kP2Attack, 0.08),
-    SV(kP2Decay, 0.8), SV(kP2Sustain, 0.7), SV(kP2Release, 0.4), SV(kUAttack, 5), SV(kUAttackLvl, 0.3),
+    SV(kP1Wave, 2), SV(kP1Level, 0.667), SV(kP1Cutoff, 0.65), SV(kP1EnvCut, 0.5), SV(kP1Attack, 0.08), SV(kP1Decay, 5.173),
+    SV(kP1Sustain, 0.66), SV(kP1Release, 0.4),
+    SV(kP2Wave, 0), SV(kP2Fine, 10), SV(kP2Level, 0.7), SV(kP2Cutoff, 0.45), SV(kP2EnvCut, 0.4), SV(kP2Attack, 0.08),
+    SV(kP2Decay, 2.325), SV(kP2Sustain, 0.7), SV(kP2Release, 0.4), SV(kUAttack, 7), SV(kUAttackLvl, 0.38),
     SV(kP3Level, 0), SV(kBalance, -1), SV(kChorusMode, 1), SV(kChorusMix, 0.4), SV(kBrightVel, 0.5),
     SV(kVolume, 0.8),
 };
@@ -659,12 +665,14 @@ constexpr EnginePresetValue kNightShimmer[] = {
     SV(kVolume, 1.8),
 };
 constexpr EnginePresetValue kOrganChiff[] = {
-    SV(kP1Wave, 2), SV(kP1Level, 0.7), SV(kP1Attack, 0.01), SV(kP1Sustain, 1), SV(kP1Release, 0.15),
-    SV(kP2Wave, 2), SV(kP2Pitch, 12), SV(kP2Level, 0.5), SV(kP2Attack, 0.01), SV(kP2Sustain, 1), SV(kP2Release, 0.15),
-    SV(kUAttack, 5), SV(kUAttackLvl, 0.5),
-    SV(kP3Wave, 3), SV(kP3Pitch, 19), SV(kP3Level, 0.35), SV(kP3Attack, 0.01), SV(kP3Sustain, 1), SV(kP3Release, 0.15),
+    SV(kP1Wave, 3), SV(kP1Level, 0.7), SV(kP1Attack, 0.01), SV(kP1Sustain, 0.88), SV(kP1Release, 0.15),
+    SV(kP2Wave, 11), SV(kP2Pitch, 7), SV(kP2Level, 0.8), SV(kP2Attack, 0.007), SV(kP2Sustain, 1), SV(kP2Release, 0.15),
+    SV(kUAttack, 8), SV(kUAttackLvl, 0.26),
+    SV(kP3Wave, 13), SV(kP3Pitch, 7), SV(kP3Level, 0.35), SV(kP3Attack, 0.074), SV(kP3Sustain, 0.96), SV(kP3Release, 0.15),
     SV(kP4Level, 0), SV(kChorusMode, 3), SV(kChorusMix, 0.4),
     SV(kVolume, 0.6),
+    // fitted to a D-50 reference recording
+    SV(kP1Cutoff, 0.9), SV(kP1EnvCut, -0.1), SV(kP2Cutoff, 0.867), SV(kP3Cutoff, 0.9), SV(kP3EnvCut, -0.15), SV(kP3Decay, 4.953), SV(kLAttackLvl, 0.72), SV(kLAttack, 2), SV(kBalance, 0.15),
 };
 constexpr EnginePresetValue kSparkBass[] = {
     SV(kP1Wave, 0), SV(kP1Pitch, -12), SV(kP1Level, 0.85), SV(kP1Cutoff, 0.3), SV(kP1Reso, 0.3), SV(kP1EnvCut, 0.5),
@@ -685,20 +693,24 @@ constexpr EnginePresetValue kVoxStrings[] = {
 // Pizzicato synth: plucked one-shot + short sine octave (Upper), a snappy filtered square body
 // with a quick tri octave (Lower). Short releases; made to sit in a big reverb send.
 constexpr EnginePresetValue kPizzCascade[] = {
-    SV(kP1Wave, 9), SV(kP1Level, 1.0), SV(kP1Cutoff, 0.8), SV(kP1Attack, 0.001), SV(kP1Decay, 0.5), SV(kP1Sustain, 0), SV(kP1Release, 0.3),
-    SV(kP2Wave, 2), SV(kP2Pitch, 12), SV(kP2Level, 0.45), SV(kP2Attack, 0.001), SV(kP2Decay, 0.35), SV(kP2Sustain, 0), SV(kP2Release, 0.25),
-    SV(kUAttack, 5), SV(kUAttackLvl, 0.3), SV(kUPan, -0.2),
-    SV(kP3Wave, 1), SV(kP3Level, 0.75), SV(kP3Cutoff, 0.42), SV(kP3Reso, 0.15), SV(kP3EnvCut, 0.55),
-    SV(kP3Attack, 0.001), SV(kP3Decay, 0.28), SV(kP3Sustain, 0), SV(kP3Release, 0.22),
-    SV(kP4Wave, 3), SV(kP4Pitch, 12), SV(kP4Fine, 6), SV(kP4Level, 0.4), SV(kP4Attack, 0.001), SV(kP4Decay, 0.3), SV(kP4Sustain, 0), SV(kP4Release, 0.2),
+    SV(kP1Wave, 12), SV(kP1Level, 1.0), SV(kP1Cutoff, 0.7), SV(kP1Attack, 0.007), SV(kP1Decay, 2.477), SV(kP1Sustain, 0), SV(kP1Release, 0.3),
+    SV(kP2Wave, 6), SV(kP2Pitch, 12), SV(kP2Level, 0.683), SV(kP2Attack, 0.001), SV(kP2Decay, 2.263), SV(kP2Sustain, 0.12), SV(kP2Release, 0.25),
+    SV(kUAttack, 6), SV(kUAttackLvl, 0.26), SV(kUPan, -0.2),
+    SV(kP3Wave, 15), SV(kP3Level, 0.85), SV(kP3Cutoff, 0.253), SV(kP3Reso, 0.15), SV(kP3EnvCut, 0.45),
+    SV(kP3Attack, 0.003), SV(kP3Decay, 0.623), SV(kP3Sustain, 0), SV(kP3Release, 0.22),
+    SV(kP4Wave, 3), SV(kP4Pitch, 0), SV(kP4Fine, 6), SV(kP4Level, 0.7), SV(kP4Attack, 0.003), SV(kP4Decay, 0.872), SV(kP4Sustain, 0), SV(kP4Release, 0.2),
     SV(kLPan, 0.2), SV(kChorusMode, 1), SV(kChorusMix, 0.45), SV(kVelocity, 0.55), SV(kBrightVel, 0.3), SV(kVolume, 2.0),
+    // fitted to a D-50 reference recording
+    SV(kP1Pitch, -12), SV(kP1EnvCut, 0.45), SV(kP2Cutoff, 0.9), SV(kP3Pitch, 7), SV(kP4Cutoff, 0.9), SV(kLAttackLvl, 0.48), SV(kUStruct, 1), SV(kLAttack, 3), SV(kBalance, 0.25),
 };
 constexpr EnginePresetValue kPizzGlass[] = {
-    SV(kP1Wave, 9), SV(kP1Level, 0.95), SV(kP1Attack, 0.001), SV(kP1Decay, 0.6), SV(kP1Sustain, 0), SV(kP1Release, 0.35),
-    SV(kP2Wave, 2), SV(kP2Pitch, 24), SV(kP2Fine, 10), SV(kP2Level, 0.6), SV(kP2Attack, 0.001), SV(kP2Decay, 0.5), SV(kP2Sustain, 0), SV(kP2Release, 0.3),
-    SV(kUStruct, 1), SV(kUAttack, 2), SV(kUAttackLvl, 0.35), SV(kUPan, -0.25),
-    SV(kP3Wave, 1), SV(kP3Level, 0.5), SV(kP3Cutoff, 0.45), SV(kP3EnvCut, 0.5), SV(kP3Attack, 0.001), SV(kP3Decay, 0.3), SV(kP3Sustain, 0), SV(kP3Release, 0.25),
+    SV(kP1Wave, 2), SV(kP1Level, 0.9), SV(kP1Attack, 0.001), SV(kP1Decay, 3.88), SV(kP1Sustain, 0), SV(kP1Release, 0.35),
+    SV(kP2Wave, 7), SV(kP2Pitch, 7), SV(kP2Fine, 10), SV(kP2Level, 0.9), SV(kP2Attack, 0.003), SV(kP2Decay, 0.5), SV(kP2Sustain, 0.04), SV(kP2Release, 0.3),
+    SV(kUStruct, 1), SV(kUAttack, 2), SV(kUAttackLvl, 0.47), SV(kUPan, -0.25),
+    SV(kP3Wave, 15), SV(kP3Level, 0.467), SV(kP3Cutoff, 0.35), SV(kP3EnvCut, 0.2), SV(kP3Attack, 0.001), SV(kP3Decay, 0.23), SV(kP3Sustain, 0.04), SV(kP3Release, 0.25),
     SV(kP4Level, 0), SV(kLPan, 0.25), SV(kChorusMode, 2), SV(kChorusMix, 0.45), SV(kVelocity, 0.55), SV(kVolume, 2.0),
+    // fitted to a D-50 reference recording
+    SV(kP1Pitch, 12), SV(kP1EnvCut, -0.15), SV(kP3Pitch, 24), SV(kLAttack, 5), SV(kBalance, 0.05),
 };
 constexpr EnginePresetValue kHarpRain[] = {
     SV(kP1Wave, 9), SV(kP1Level, 0.85), SV(kP1Attack, 0.001), SV(kP1Sustain, 1), SV(kP1Release, 1.2),
@@ -731,18 +743,22 @@ constexpr EnginePresetValue kHollowFlute[] = {
     SV(kVolume, 1.6),
 };
 constexpr EnginePresetValue kPanBreath[] = {
-    SV(kP1Wave, 12), SV(kP1Level, 0.75), SV(kP1Cutoff, 0.8), SV(kP1Attack, 0.12), SV(kP1Sustain, 0.85), SV(kP1Release, 0.6),
-    SV(kP2Wave, 3), SV(kP2Level, 0.5), SV(kP2Attack, 0.1), SV(kP2Sustain, 0.9), SV(kP2Release, 0.6),
-    SV(kUAttack, 4), SV(kUAttackLvl, 0.5),
+    SV(kP1Wave, 6), SV(kP1Level, 0.783), SV(kP1Cutoff, 0.867), SV(kP1Attack, 0.12), SV(kP1Sustain, 0.85), SV(kP1Release, 0.6),
+    SV(kP2Wave, 3), SV(kP2Level, 0.433), SV(kP2Attack, 0.051), SV(kP2Sustain, 0.62), SV(kP2Release, 0.6),
+    SV(kUAttack, 4), SV(kUAttackLvl, 0.54),
     SV(kP3Level, 0), SV(kBalance, -1), SV(kVibrato, 0.14), SV(kLfoDelay, 0.7), SV(kLfoRate, 5.2), SV(kChorusMode, 2), SV(kChorusMix, 0.4),
     SV(kVolume, 1.8),
+    // fitted to a D-50 reference recording
+    SV(kP1Pitch, 12), SV(kP1EnvCut, -0.3), SV(kP1Decay, 0.766), SV(kP2Cutoff, 0.7), SV(kP2EnvCut, -0.45), SV(kP2Decay, 11.023),
 };
 constexpr EnginePresetValue kWarmStrings[] = {
-    SV(kP1Wave, 0), SV(kP1Level, 0.6), SV(kP1Cutoff, 0.55), SV(kP1Attack, 0.6), SV(kP1Sustain, 0.9), SV(kP1Release, 1.4),
-    SV(kP2Wave, 0), SV(kP2Fine, 11), SV(kP2Level, 0.6), SV(kP2Cutoff, 0.55), SV(kP2Attack, 0.6), SV(kP2Sustain, 0.9), SV(kP2Release, 1.4), SV(kUPan, -0.5),
-    SV(kP3Wave, 0), SV(kP3Fine, -9), SV(kP3Level, 0.55), SV(kP3Cutoff, 0.5), SV(kP3Attack, 0.7), SV(kP3Sustain, 0.9), SV(kP3Release, 1.4),
-    SV(kP4Wave, 0), SV(kP4Pitch, -12), SV(kP4Level, 0.4), SV(kP4Cutoff, 0.4), SV(kP4Attack, 0.7), SV(kP4Sustain, 0.9), SV(kP4Release, 1.4),
+    SV(kP1Wave, 12), SV(kP1Level, 0.667), SV(kP1Cutoff, 0.583), SV(kP1Attack, 0.837), SV(kP1Sustain, 1), SV(kP1Release, 1.4),
+    SV(kP2Wave, 0), SV(kP2Fine, 11), SV(kP2Level, 0.567), SV(kP2Cutoff, 0.65), SV(kP2Attack, 0.6), SV(kP2Sustain, 0.78), SV(kP2Release, 1.4), SV(kUPan, -0.5),
+    SV(kP3Wave, 0), SV(kP3Fine, -9), SV(kP3Level, 0.45), SV(kP3Cutoff, 0.467), SV(kP3Attack, 0.7), SV(kP3Sustain, 0.88), SV(kP3Release, 1.4),
+    SV(kP4Wave, 0), SV(kP4Pitch, 0), SV(kP4Level, 0.433), SV(kP4Cutoff, 0.433), SV(kP4Attack, 0.977), SV(kP4Sustain, 0.62), SV(kP4Release, 1.4),
     SV(kLPan, 0.5), SV(kChorusMode, 2), SV(kChorusMix, 0.6), SV(kVolume, 0.8),
+    // fitted to a D-50 reference recording
+    SV(kP1EnvCut, 0.45), SV(kP1Decay, 2.226), SV(kP2EnvCut, 0.05), SV(kP2Decay, 0.449), SV(kP3EnvCut, -0.05), SV(kP3Decay, 4.953), SV(kP4EnvCut, 0.05), SV(kP4Decay, 2.226), SV(kBalance, 0.05),
 };
 constexpr EnginePresetValue kShimmerEnsemble[] = {
     SV(kP1Wave, 0), SV(kP1Level, 0.55), SV(kP1Cutoff, 0.62), SV(kP1Attack, 0.4), SV(kP1Sustain, 0.9), SV(kP1Release, 2.0),
@@ -751,11 +767,13 @@ constexpr EnginePresetValue kShimmerEnsemble[] = {
     SV(kP4Level, 0), SV(kLPan, 0.4), SV(kChorusMode, 2), SV(kChorusMix, 0.7), SV(kVolume, 0.9),
 };
 constexpr EnginePresetValue kChoirHalo[] = {
-    SV(kP1Wave, 13), SV(kP1Level, 0.75), SV(kP1Attack, 0.6), SV(kP1Sustain, 0.9), SV(kP1Release, 2.2),
-    SV(kP2Wave, 13), SV(kP2Pitch, 12), SV(kP2Fine, 5), SV(kP2Level, 0.35), SV(kP2Attack, 0.9), SV(kP2Sustain, 0.8), SV(kP2Release, 2.2),
-    SV(kUAttack, 2), SV(kUAttackLvl, 0.3), SV(kUPan, -0.35),
-    SV(kP3Wave, 12), SV(kP3Level, 0.6), SV(kP3Cutoff, 0.7), SV(kP3Attack, 1.0), SV(kP3Sustain, 0.8), SV(kP3Release, 2.5),
+    SV(kP1Wave, 12), SV(kP1Level, 0.95), SV(kP1Attack, 2.276), SV(kP1Sustain, 1), SV(kP1Release, 2.2),
+    SV(kP2Wave, 4), SV(kP2Pitch, 0), SV(kP2Fine, 5), SV(kP2Level, 0.517), SV(kP2Attack, 0.9), SV(kP2Sustain, 0.92), SV(kP2Release, 2.2),
+    SV(kUAttack, 7), SV(kUAttackLvl, 0.26), SV(kUPan, -0.35),
+    SV(kP3Wave, 12), SV(kP3Level, 0.7), SV(kP3Cutoff, 0.8), SV(kP3Attack, 0.513), SV(kP3Sustain, 0.88), SV(kP3Release, 2.5),
     SV(kP4Level, 0), SV(kLPan, 0.35), SV(kVibrato, 0.08), SV(kLfoDelay, 1.0), SV(kChorusMode, 2), SV(kChorusMix, 0.65),
+    // fitted to a D-50 reference recording
+    SV(kP1Cutoff, 0.833), SV(kP1EnvCut, -0.15), SV(kP1Decay, 0.449), SV(kP2EnvCut, -0.15), SV(kP3Decay, 0.202), SV(kBalance, -0.1),
 };
 constexpr EnginePresetValue kHornStab[] = {
     SV(kP1Wave, 0), SV(kP1Level, 0.75), SV(kP1Cutoff, 0.4), SV(kP1Reso, 0.2), SV(kP1EnvCut, 0.6), SV(kP1Attack, 0.02), SV(kP1Decay, 0.35), SV(kP1Sustain, 0.4), SV(kP1Release, 0.2),
