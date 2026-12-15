@@ -70,6 +70,7 @@ constexpr std::array<const char*, 2> kRimModeNames = { "Rim", "Claves" };
 constexpr std::array<float, 12> kPan = { 0.f, -0.2f, 0.f, 0.1f, -0.3f, -0.45f, 0.3f, -0.05f, 0.35f, 0.4f, 0.3f, -0.35f };
 
 // The six metal oscillators (Hz). Inharmonic ratios give the classic clangy hat/cymbal hash.
+constexpr float kMetalHash = 0.1f;
 constexpr std::array<float, 6> kMetalHz = { 211.5f, 313.5f, 380.7f, 538.4f, 556.2f, 824.0f };
 
 // 909-style metal: a brighter, less clangy set for the synthesized hats, crash and ride.
@@ -356,7 +357,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 s1 = 1.f; cs1 = timeCoef(0.03f); sweep1 = 0.025f;
                 r1 = 1.f; cr1 = timeCoef(0.0003f);
                 // Toms carry a little filtered noise ("skin"); congas are clean.
-                e2 = congas ? 0.f : 0.3f; c2 = timeToCoef(0.15f);
+                e2 = congas ? 0.f : 0.22f; c2 = timeToCoef(0.35f); // skin noise rings on quietly
                 lpA = onePoleCoef(kTomHz[congas][i] * 10.f);
                 tomShape = congas ? 0.06f : 0.15f;
                 render = rTom;
@@ -492,7 +493,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 const int i = d == kLowTom ? 0 : d == kMidTom ? 1 : 2;
                 static constexpr float kHz[3] = { 67.f, 100.f, 158.f };
                 static constexpr float kLen[3] = { 1.f, 0.7f, 0.65f };
-                render = rTom909; level = 0.5f * tomLevel;
+                render = rTom909; level = 0.9f * tomLevel;
                 inc1 = kHz[i] * t * tomTune * kInvSr;
                 inc2 = 0.65f * inc1;
                 e1 = 1.f; c1 = timeToCoef(tomDecay * kLen[i]);
@@ -524,7 +525,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 break;
             case kBell: // ride
             {
-                level = rideLevel;
+                level = 0.28f * rideLevel;
                 for (int k = 0; k < 6; ++k) metalInc[k] = kRide909Hz[k] * t * kInvSr;
                 const float tone = std::exp2((rideTone - 0.5f) * 0.6f);
                 startBank(kB909Ride, tone, t);
@@ -536,9 +537,9 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             }
             case kClosedHat: case kOpenHat:
             {
-                level = hatLevel;
-                for (int k = 0; k < 6; ++k) metalInc[k] = kMetal909Hz[k] * 1.6f * t * kInvSr;
                 const bool closed = d == kClosedHat;
+                level = (closed ? 0.4f : 0.26f) * hatLevel;
+                for (int k = 0; k < 6; ++k) metalInc[k] = kMetal909Hz[k] * 1.6f * t * kInvSr;
                 startBank(closed ? kB909Closed : kB909Open, hatTone, t);
                 const float len = closed ? hatClosed : hatOpen;
                 e1 = 1.f; c1 = timeToCoef(len);
@@ -549,7 +550,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 break;
             }
             case kCymbal: // crash
-                level = cymLevel;
+                level = 0.45f * cymLevel;
                 for (int k = 0; k < 6; ++k) metalInc[k] = kMetal909Hz[k] * t * kInvSr;
                 {
                     const float tone = std::exp2((cymTone - 0.5f) * 0.6f);
@@ -586,7 +587,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 break;
             case kSnare:
                 // One oscillator gliding from about 300 to 210 Hz, plus band-passed noise.
-                render = rSnare; level = snareLevel;
+                render = rSnare; level = 0.75f * snareLevel;
                 inc1 = 210.f * t * snareTune * kInvSr;
                 inc2 = 0.f;
                 sweep1 = 0.45f; s1 = 1.f; cs1 = timeCoef(0.012f);
@@ -602,7 +603,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 // Measured: low tom glides down slowly (about 160 to 131 Hz), high tom is steady
                 // at about 204 Hz with a second, quieter oscillator near 0.63x (like the 909's).
                 const bool low = d == kLowTom;
-                render = rTom909; level = 0.8f * tomLevel;
+                render = rTom909; level = 1.1f * tomLevel;
                 inc1 = (low ? 131.f : 204.f) * t * tomTune * kInvSr;
                 inc2 = 0.63f * inc1;
                 e1 = 1.f; c1 = timeToCoef(tomDecay * (low ? 1.f : 0.93f));
@@ -614,7 +615,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             }
             case kClosedHat: case kOpenHat:
             {
-                level = hatLevel;
+                level = 0.45f * hatLevel;
                 for (int k = 0; k < 6; ++k) metalInc[k] = kMetal606Hz[k] * t * kInvSr;
                 const bool closed = d == kClosedHat;
                 startBank(closed ? kB606Closed : kB606Open, hatTone, t);
@@ -635,7 +636,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             }
             case kCymbal:
                 // A loud bright first ~150 ms, then a long darker ring.
-                level = cymLevel;
+                level = 0.33f * cymLevel;
                 for (int k = 0; k < 6; ++k) metalInc[k] = kMetal606Hz[k] * t * kInvSr;
                 startBank(kB606Cymbal, std::exp2((cymTone - 0.5f) * 0.6f), t);
                 e1 = 1.f; c1 = timeToCoef(1.3f * cymDecay);
@@ -942,7 +943,9 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
         for (int n = 0; n < kAudioBufferSize; ++n)
         {
             float bp, hp, bp2, hp2;
-            svA.tick(metal(), sA.g, sA.k, sA.a1, bp, hp);
+            // The real 808's metal is far from clean: oscillator jitter and leakage fill the gaps
+            // between the square harmonics (measured lines only ~20 dB above the floor).
+            svA.tick(metal() + kMetalHash * noise(), sA.g, sA.k, sA.a1, bp, hp);
             svB.tick(hp, sB.g, sB.k, sB.a1, bp2, hp2);
             float env;
             if (open)
@@ -976,7 +979,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
         const float lo = 0.2f - 0.08f * cymTone, hi = 0.7f + 0.6f * cymTone;
         for (int n = 0; n < kAudioBufferSize; ++n)
         {
-            const float m = metal();
+            const float m = metal() + kMetalHash * noise();
             float bpA, hpA2, bpB, hpB, bpC, hpC;
             svC.tick(m, sC.g, sC.k, sC.a1, bpC, hpC);
             svA.tick(hpC, sA.g, sA.k, sA.a1, bpA, hpA2);
