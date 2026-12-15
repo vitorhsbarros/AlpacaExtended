@@ -174,21 +174,30 @@ class ScanSynthVoice : public sdk::CustomSynthVoice<ScanSynthVoice, ScParamId>
                         st.ph[0] -= 1.f;
                         if (s == 0) toneSub = -toneSub;
                     }
-                    float v = m1 * readWave(wa1, wb1, xf[0], st.ph[0]);
+                    // 12/8-bit: each oscillator's wave is quantized on its own, before the mix,
+                    // as when the classic wavetable synths stored and played their waves at that
+                    // resolution: the grit is harmonic (it follows the wave), not noise.
+                    float w = readWave(wa1, wb1, xf[0], st.ph[0]);
+                    if (bits > 0)
+                    {
+                        w = std::round(w * q) * invQ;
+                    }
+                    float v = m1 * w;
                     if (use2)
                     {
                         st.ph[1] += st.inc[1];
                         st.ph[1] -= static_cast<float>(st.ph[1] >= 1.f);
-                        v += m2 * readWave(wa2, wb2, xf[1], st.ph[1]);
+                        float w2 = readWave(wa2, wb2, xf[1], st.ph[1]);
+                        if (bits > 0)
+                        {
+                            w2 = std::round(w2 * q) * invQ;
+                        }
+                        v += m2 * w2;
                     }
                     if (s == 0)
                     {
                         if (ms > 0.f) v += ms * toneSub;
                         if (mn > 0.f) v += mn * randBipolar();
-                    }
-                    if (bits > 0)
-                    {
-                        v = std::round(v * q) * invQ;
                     }
                     if (stereo)
                     {

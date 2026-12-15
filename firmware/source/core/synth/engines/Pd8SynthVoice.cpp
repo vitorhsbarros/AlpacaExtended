@@ -64,25 +64,35 @@ inline int enumIdx(Patch::optional_paramvalue_t v, int maxIdx)
     return std::clamp<int>(static_cast<int>(std::lround(*v)), 0, maxIdx);
 }
 
-// One sample of wave w at phase ph (0..1) with bend d (0..1). k = narrowest knee, r = reso ratio.
-inline float pdWave(int w, float ph, float d, float k, float r)
+// One sample of wave w at phase ph (0..1) with bend d (0..1). k = narrowest knee, r = reso ratio,
+// f2 = (2k)^d and f4 = (4k)^d (worked out per chunk).
+// Saw, Square and Pulse move the knee of the phase map with the bend, as the mid-80s phase
+// distortion keyboards do: at 0 the knee sits where the map is straight (a pure cosine), and it
+// slides exponentially towards its narrowest point as the bend opens, so a sweep sounds like a
+// filter opening evenly (harmonics come in from the bottom), not like a mix of sine and full wave.
+inline float pdWave(int w, float ph, float d, float k, float r, float f2, float f4)
 {
-    float full; // phase map at full bend
+    float full; // bent phase map
     switch (w)
     {
-        case 0: // Saw
-            full = ph < k ? 0.5f * ph / k : 0.5f + 0.5f * (ph - k) / (1.f - k);
-            break;
-        case 1: // Square
+        case 0: // Saw: rise to half a cycle by the knee, then the slow rest
+        {
+            const float xk = 0.5f * f2;
+            const float m = ph < xk ? 0.5f * ph / xk : 0.5f + 0.5f * (ph - xk) / (1.f - xk);
+            return sin2pi(m + 0.25f);
+        }
+        case 1: // Square: each half rises by the knee, then holds
         {
             const float h = ph < 0.5f ? ph : ph - 0.5f;
             const float base = ph < 0.5f ? 0.f : 0.5f;
-            full = base + 0.5f * std::min(h / (2.f * k), 1.f);
-            break;
+            const float xk = 0.5f * f4;
+            return sin2pi(base + 0.5f * std::min(h / xk, 1.f) + 0.25f);
         }
-        case 2: // Pulse
-            full = std::min(ph / (4.f * k), 1.f);
-            break;
+        case 2: // Pulse: one cycle by the knee, then holds
+        {
+            const float xk = f4;
+            return sin2pi(std::min(ph / xk, 1.f) + 0.25f);
+        }
         case 3: // Double Sine: the second harmonic bends the phase (smooth, no knee)
             return sin2pi(ph + 0.25f + d * 0.35f * sin2pi(2.f * ph));
         case 4: // Saw Pulse: one bent cycle in the first half, then a flat top
@@ -205,9 +215,11 @@ class Pd8SynthVoice : public sdk::CustomSynthVoice<Pd8SynthVoice, PdParamId>
                     a.ph += a.inc;
                     if (a.ph >= 1.f) { a.ph -= 1.f; a.alt = !a.alt; }
                     a.d += a.dStep;
+                    a.f2 += a.f2Step;
+                    a.f4 += a.f4Step;
                     a.reso += a.resoStep;
                     const int w = (a.alt && a2 >= 0) ? a2 : a1;
-                    y1 = pdWave(w, a.ph, a.d, a.knee, a.reso);
+                    y1 = pdWave(w, a.ph, a.d, a.knee, a.reso, a.f2, a.f4);
                     a.amp += a.ampStep;
                 }
                 if (on2)
@@ -217,9 +229,11 @@ class Pd8SynthVoice : public sdk::CustomSynthVoice<Pd8SynthVoice, PdParamId>
                     b2.ph += inc;
                     if (b2.ph >= 1.f) { b2.ph -= 1.f; b2.alt = !b2.alt; }
                     b2.d += b2.dStep;
+                    b2.f2 += b2.f2Step;
+                    b2.f4 += b2.f4Step;
                     b2.reso += b2.resoStep;
                     const int w = (b2.alt && b2w >= 0) ? b2w : b1;
-                    y2 = pdWave(w, b2.ph, b2.d, b2.knee, b2.reso);
+                    y2 = pdWave(w, b2.ph, b2.d, b2.knee, b2.reso, b2.f2, b2.f4);
                     if (mod == 1) y2 *= y1;
                     b2.amp += b2.ampStep;
                 }
@@ -263,6 +277,7 @@ class Pd8SynthVoice : public sdk::CustomSynthVoice<Pd8SynthVoice, PdParamId>
         float ph = 0.f, inc = 0.f;
         bool alt = false;
         float d = 0.f, dStep = 0.f;
+        float f2 = 1.f, f2Step = 0.f, f4 = 1.f, f4Step = 0.f;
         float knee = 0.02f, reso = 1.f, resoStep = 0.f;
         float amp = 0.f, ampStep = 0.f;
         float velGain = 1.f;
@@ -320,6 +335,9 @@ class Pd8SynthVoice : public sdk::CustomSynthVoice<Pd8SynthVoice, PdParamId>
             l.dStep = (d - l.d) * (1.f / kChunk);
             // Keep the knee at least ~2.5 samples wide so the bend never makes a hard edge.
             l.knee = std::clamp(2.5f * l.inc, 0.01f, 0.25f);
+            const float f2T = std::pow(2.f * l.knee, d), f4T = std::pow(std::min(1.f, 4.f * l.knee), d);
+            l.f2Step = (f2T - l.f2) * (1.f / kChunk);
+            l.f4Step = (f4T - l.f4) * (1.f / kChunk);
             const float resoT = 1.f + d * std::min(15.f, std::max(0.f, 0.3f / std::max(l.inc, 1e-5f) - 1.f));
             l.resoStep = (resoT - l.reso) * (1.f / kChunk);
             const float lvl = (i == 0 ? 1.f : l2Level);
@@ -549,8 +567,8 @@ using P = PdParamId;
 #define L2(f, v) EnginePresetValue{ lineParam(1, f), static_cast<float>(v) }
 constexpr EnginePresetValue kSoftBrass[] = {
     L1(kWave1, 0),
-    L1(kShape, 0.3),
-    L1(kShapeEnv, 0.6),
+    L1(kShape, 0.657),
+    L1(kShapeEnv, 0.342),
     L1(kShapeVel, 0.4),
     L1(kSAttack, 0.08),
     L1(kSDecay, 0.6),
@@ -561,8 +579,8 @@ constexpr EnginePresetValue kSoftBrass[] = {
     L1(kASustain, 0.8),
     L1(kARelease, 0.35),
     L2(kWave1, 0),
-    L2(kShape, 0.3),
-    L2(kShapeEnv, 0.6),
+    L2(kShape, 0.657),
+    L2(kShapeEnv, 0.342),
     L2(kShapeVel, 0.4),
     L2(kSAttack, 0.08),
     L2(kSDecay, 0.6),
@@ -605,8 +623,8 @@ constexpr EnginePresetValue kDigitalPiano[] = {
     L1(kARelease, 0.8),
     L1(kAVel, 0.5),
     L2(kWave1, 0),
-    L2(kShape, 0.2),
-    L2(kShapeEnv, 0.3),
+    L2(kShape, 0.488),
+    L2(kShapeEnv, 0.387),
     L2(kSDecay, 0.7),
     L2(kSSustain, 0),
     L2(kADecay, 1.5),
@@ -621,8 +639,8 @@ constexpr EnginePresetValue kDigitalPiano[] = {
 };
 constexpr EnginePresetValue kWireStrings[] = {
     L1(kWave1, 0),
-    L1(kShape, 0.45),
-    L1(kShapeEnv, 0.2),
+    L1(kShape, 0.908),
+    L1(kShapeEnv, 0.077),
     L1(kSAttack, 0.6),
     L1(kSDecay, 2),
     L1(kSSustain, 0.6),
@@ -631,8 +649,8 @@ constexpr EnginePresetValue kWireStrings[] = {
     L1(kASustain, 0.9),
     L1(kARelease, 1.2),
     L2(kWave1, 1),
-    L2(kShape, 0.3),
-    L2(kShapeEnv, 0.2),
+    L2(kShape, 0.76),
+    L2(kShapeEnv, 0.178),
     L2(kSAttack, 0.6),
     L2(kSDecay, 2),
     L2(kSSustain, 0.6),
@@ -649,7 +667,7 @@ constexpr EnginePresetValue kWireStrings[] = {
 constexpr EnginePresetValue kHollowPad[] = {
     L1(kWave1, 1),
     L1(kWave2, 3),
-    L1(kShape, 0.5),
+    L1(kShape, 0.875),
     L1(kAAttack, 0.8),
     L1(kASustain, 0.9),
     L1(kARelease, 2),
@@ -660,6 +678,7 @@ constexpr EnginePresetValue kHollowPad[] = {
     SV(kLfoRate, 0.3),
     SV(kChorus, 2),
     SV(kChorusMix, 0.5),
+    L2(kShape, 0.875),
 };
 constexpr EnginePresetValue kResoSweepLead[] = {
     L1(kWave1, 7),
@@ -700,7 +719,7 @@ constexpr EnginePresetValue kRingBell[] = {
     L1(kASustain, 0),
     L1(kARelease, 1.5),
     L2(kWave1, 2),
-    L2(kShape, 0.4),
+    L2(kShape, 0.64),
     L2(kADecay, 2),
     L2(kASustain, 0),
     L2(kARelease, 1.2),
@@ -712,7 +731,7 @@ constexpr EnginePresetValue kRingBell[] = {
 };
 constexpr EnginePresetValue kBreathFlute[] = {
     L1(kWave1, 0),
-    L1(kShape, 0.1),
+    L1(kShape, 0.41),
     L1(kAAttack, 0.08),
     L1(kASustain, 0.9),
     L1(kARelease, 0.3),
@@ -731,8 +750,8 @@ constexpr EnginePresetValue kBreathFlute[] = {
 };
 constexpr EnginePresetValue kPulseClav[] = {
     L1(kWave1, 2),
-    L1(kShape, 0.7),
-    L1(kShapeEnv, 0.3),
+    L1(kShape, 0.91),
+    L1(kShapeEnv, 0.09),
     L1(kShapeVel, 0.5),
     L1(kSDecay, 0.2),
     L1(kSSustain, 0),
@@ -742,10 +761,11 @@ constexpr EnginePresetValue kPulseClav[] = {
     L1(kAVel, 0.6),
     SV(kLineMode, 0),
     SV(kVolume, 1.6),
+    L2(kShape, 0.75),
 };
 constexpr EnginePresetValue kOctaveOrgan[] = {
     L1(kWave1, 1),
-    L1(kShape, 0.25),
+    L1(kShape, 0.684),
     L1(kAAttack, 0.005),
     L1(kADecay, 0.1),
     L1(kASustain, 1),
@@ -754,6 +774,7 @@ constexpr EnginePresetValue kOctaveOrgan[] = {
     SV(kL2Level, 0.7),
     SV(kChorus, 3),
     SV(kChorusMix, 0.4),
+    L2(kShape, 0.938),
 };
 constexpr EnginePresetValue kResoLead[] = {
     L1(kWave1, 5),
@@ -772,19 +793,21 @@ constexpr EnginePresetValue kResoPluck[] = {
     L1(kASustain, 0), L1(kARelease, 0.3),
 };
 constexpr EnginePresetValue kPdStrings[] = {
-    L1(kWave1, 0), L2(kWave1, 0), L1(kShape, 0.35), L2(kShape, 0.35), L1(kSAttack, 0.5), L2(kSAttack, 0.5),
+    L1(kWave1, 0), L2(kWave1, 0), L1(kShape, 0.821), L2(kShape, 0.821), L1(kSAttack, 0.5), L2(kSAttack, 0.5),
     L1(kSDecay, 2), L2(kSDecay, 2), L1(kSSustain, 0.6), L2(kSSustain, 0.6), L1(kAAttack, 0.5),
     L2(kAAttack, 0.5), L1(kASustain, 1), L2(kASustain, 1), L1(kARelease, 1.5), L2(kARelease, 1.5),
     SV(kLineMode, 2), SV(kL2Detune, 12), SV(kChorus, 2), SV(kChorusMix, 0.6), SV(kVolume, 0.8),
 };
 constexpr EnginePresetValue kBrightPiano[] = {
-    L1(kWave1, 0), L1(kWave2, 4), L1(kShape, 0.3), L1(kShapeEnv, 0.6), L1(kShapeVel, 0.5), L1(kSDecay, 0.8),
+    L1(kWave1, 0), L1(kWave2, 4), L1(kShape, 0.657), L1(kShapeEnv, 0.342), L1(kShapeVel, 0.5), L1(kSDecay, 0.8),
     L1(kSSustain, 0.1), L1(kADecay, 2.5), L1(kASustain, 0), L1(kARelease, 0.5), L1(kAVel, 0.6), SV(kChorus, 1),
     SV(kChorusMix, 0.3),
+    L2(kShape, 0.875),
 };
 constexpr EnginePresetValue kSquareBass[] = {
-    L1(kWave1, 1), L1(kShape, 0.2), L1(kShapeEnv, 0.6), L1(kSDecay, 0.3), L1(kSSustain, 0.2), L1(kASustain, 1),
+    L1(kWave1, 1), L1(kShape, 0.893), L1(kShapeEnv, 0.107), L1(kSDecay, 0.3), L1(kSSustain, 0.2), L1(kASustain, 1),
     L1(kARelease, 0.1), SV(kTranspose, -12), SV(kPlayMode, 1), SV(kGlide, 0.03),
+    L2(kShape, 0.999),
 };
 constexpr EnginePresetValue kResoBass2[] = {
     L1(kWave1, 6), L1(kShape, 0.15), L1(kShapeEnv, 0.75), L1(kSDecay, 0.2), L1(kSSustain, 0.1),
@@ -806,13 +829,13 @@ constexpr EnginePresetValue kRingClang[] = {
     SV(kL2Octave, 1), SV(kL2Detune, 35), SV(kL2Level, 0.7),
 };
 constexpr EnginePresetValue kNoiseBreath[] = {
-    L1(kWave1, 0), L1(kShape, 0.1), L1(kAAttack, 0.15), L1(kASustain, 0.9), L1(kARelease, 0.4), L2(kWave1, 0),
-    L2(kShape, 0.3), L2(kAAttack, 0.2), L2(kASustain, 0.8), L2(kARelease, 0.4), SV(kLineMode, 2), SV(kMod, 2),
+    L1(kWave1, 0), L1(kShape, 0.232), L1(kAAttack, 0.15), L1(kASustain, 0.9), L1(kARelease, 0.4), L2(kWave1, 0),
+    L2(kShape, 0.59), L2(kAAttack, 0.2), L2(kASustain, 0.8), L2(kARelease, 0.4), SV(kLineMode, 2), SV(kMod, 2),
     SV(kL2Level, 0.4), SV(kLfoPitch, 0.08), SV(kLfoDelay, 0.5), SV(kLfoRate, 5),
 };
 constexpr EnginePresetValue kPulseOrgan[] = {
-    L1(kWave1, 2), L1(kShape, 0.5), L1(kAAttack, 0.005), L1(kASustain, 1), L1(kARelease, 0.08), L2(kWave1, 1),
-    L2(kShape, 0.3), L2(kAAttack, 0.005), L2(kASustain, 1), L2(kARelease, 0.08), SV(kLineMode, 3),
+    L1(kWave1, 2), L1(kShape, 0.646), L1(kAAttack, 0.005), L1(kASustain, 1), L1(kARelease, 0.08), L2(kWave1, 1),
+    L2(kShape, 0.414), L2(kAAttack, 0.005), L2(kASustain, 1), L2(kARelease, 0.08), SV(kLineMode, 3),
     SV(kL2Level, 0.6), SV(kChorus, 3), SV(kChorusMix, 0.4), SV(kVolume, 0.8),
 };
 constexpr EnginePresetValue kSyncishLead[] = {
@@ -828,15 +851,16 @@ constexpr EnginePresetValue kSawPulsePad[] = {
     SV(kVolume, 0.8),
 };
 constexpr EnginePresetValue kClavFunk[] = {
-    L1(kWave1, 2), L1(kShape, 0.6), L1(kShapeEnv, 0.4), L1(kShapeVel, 0.6), L1(kSDecay, 0.2), L1(kSSustain, 0),
+    L1(kWave1, 2), L1(kShape, 0.84), L1(kShapeEnv, 0.16), L1(kShapeVel, 0.6), L1(kSDecay, 0.2), L1(kSSustain, 0),
     L1(kADecay, 0.6), L1(kASustain, 0.2), L1(kARelease, 0.1), L1(kAVel, 0.6), SV(kTone, 2),
+    L2(kShape, 0.75),
 };
 constexpr EnginePresetValue kWahLead[] = {
     L1(kWave1, 5), L1(kShape, 0.3), SV(kLfoShape, 0.8), SV(kLfoRate, 3), SV(kLfoWave, 4), L1(kASustain, 1),
     L1(kARelease, 0.2), SV(kPlayMode, 1), SV(kGlide, 0.04),
 };
 constexpr EnginePresetValue kSoftPad[] = {
-    L1(kWave1, 0), L2(kWave1, 0), L1(kShape, 0.15), L2(kShape, 0.15), L1(kAAttack, 1.2), L2(kAAttack, 1.2),
+    L1(kWave1, 0), L2(kWave1, 0), L1(kShape, 0.478), L2(kShape, 0.478), L1(kAAttack, 1.2), L2(kAAttack, 1.2),
     L1(kASustain, 1), L2(kASustain, 1), L1(kARelease, 2.5), L2(kARelease, 2.5), SV(kLineMode, 2),
     SV(kL2Detune, -9), SV(kChorus, 2), SV(kChorusMix, 0.7), SV(kTone, -1),
 };
@@ -845,7 +869,7 @@ constexpr EnginePresetValue kHarpPluck[] = {
     L1(kASustain, 0), L1(kARelease, 0.8), L1(kAVel, 0.5), SV(kChorus, 1), SV(kChorusMix, 0.3),
 };
 constexpr EnginePresetValue kHardSawLead[] = {
-    L1(kWave1, 0), L1(kShape, 0.9), L1(kASustain, 1), L1(kARelease, 0.2), L2(kWave1, 0), L2(kShape, 0.9),
+    L1(kWave1, 0), L1(kShape, 0.968), L1(kASustain, 1), L1(kARelease, 0.2), L2(kWave1, 0), L2(kShape, 0.968),
     L2(kASustain, 1), L2(kARelease, 0.2), SV(kLineMode, 2), SV(kL2Detune, 15), SV(kPlayMode, 1),
     SV(kGlide, 0.05), SV(kVolume, 0.8),
 };
@@ -869,7 +893,7 @@ constexpr EnginePresetValue kGlassOrgan[] = {
     SV(kChorusMix, 0.4),
 };
 constexpr EnginePresetValue kBrassStab[] = {
-    L1(kWave1, 0), L2(kWave1, 0), L1(kShape, 0.2), L2(kShape, 0.2), L1(kShapeEnv, 0.7), L2(kShapeEnv, 0.7),
+    L1(kWave1, 0), L2(kWave1, 0), L1(kShape, 0.738), L2(kShape, 0.738), L1(kShapeEnv, 0.262), L2(kShapeEnv, 0.262),
     L1(kSAttack, 0.03), L2(kSAttack, 0.03), L1(kSDecay, 0.3), L2(kSDecay, 0.3), L1(kSSustain, 0.3),
     L2(kSSustain, 0.3), L1(kASustain, 0.8), L2(kASustain, 0.8), L1(kARelease, 0.2), L2(kARelease, 0.2),
     SV(kLineMode, 2), SV(kL2Detune, -10), SV(kVolume, 0.85),

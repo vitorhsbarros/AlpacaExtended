@@ -195,21 +195,138 @@ constexpr int carrierCount(const Algorithm& a)
     return n;
 }
 
-// Feedback amount (in cycles of phase) for settings 0..7.
-constexpr std::array<float, 8> kFeedbackAmt = { 0.f, 0.008f, 0.016f, 0.03f, 0.06f, 0.12f, 0.24f, 0.45f };
-// Phase deviation (in cycles) of a modulator at full level.
-constexpr float kModDepth = 1.3f;
+// Feedback for settings 0..7: phase offset (cycles) per unit of the feedback operator's last two
+// outputs summed, the outputs counted at their full modulator scale (level and envelope applied),
+// halving per step like the classic 6-op FM keyboards.
+constexpr std::array<float, 8> kFeedbackAmt = { 0.f, 1.f / 256, 1.f / 128, 1.f / 64, 1.f / 32, 1.f / 16, 1.f / 8, 1.f / 4 };
+// Phase deviation (in cycles) of a modulator at level 99: 2 cycles (4 pi rad), as on the
+// classic 6-op FM keyboards.
+constexpr float kModDepth = 2.0f;
 constexpr int kChunk = 16;
 
 constexpr std::array<const char*, 6> kLfoWaveNames = { "Tri", "Saw Down", "Saw Up", "Square", "Sine", "S&H" };
 constexpr std::array<const char*, 2> kPlayModeNames = { "Retrig", "Legato" };
 
 
+// Output level 0..99 -> gain. 0.75 dB per step from 20 up; below 20 the steps get wider, so low
+// levels fall away faster (the level curve of the classic 6-op FM keyboards).
 inline float levelToAmp(float level)
 {
-    // 0..99, about 0.75 dB per step like the classic FM keyboards; 0 is silent.
-    return level < 0.5f ? 0.f : std::exp2((level - 99.f) / 8.f);
+    static constexpr uint8_t kLowLevels[20] = { 0,  5,  9,  13, 17, 20, 23, 25, 27, 29,
+                                                31, 33, 35, 37, 39, 41, 42, 43, 45, 46 };
+    const int l = static_cast<int>(std::lround(std::clamp(level, 0.f, 99.f)));
+    if (l == 0)
+    {
+        return 0.f;
+    }
+    const int scaled = l >= 20 ? 28 + l : kLowLevels[l];
+    return std::exp2(static_cast<float>(scaled - 127) / 8.f);
 }
+
+// Velocity -> gain: the classic 6-op FM keyboards' velocity curve (in dB, steep at soft
+// velocities), scaled by Velocity (0..100 % = sensitivity 0..7). Full velocity = 0 dB.
+inline float velocityGain(float velocity, float sens)
+{
+    static constexpr uint8_t kVel[64] = { 0,   70,  86,  97,  106, 114, 121, 126, 132, 138, 142, 148, 152,
+                                          156, 160, 163, 166, 170, 173, 174, 178, 181, 184, 186, 189, 190,
+                                          194, 196, 198, 200, 202, 205, 206, 209, 211, 214, 216, 218, 220,
+                                          222, 224, 225, 227, 229, 230, 232, 233, 235, 237, 238, 240, 241,
+                                          242, 243, 244, 246, 246, 248, 249, 250, 251, 252, 253, 254 };
+    if (sens <= 0.f)
+    {
+        return 1.f;
+    }
+    const float pos = std::clamp(velocity, 0.f, 1.f) * 63.f;
+    const int i = std::min(62, static_cast<int>(pos));
+    const float v = kVel[i] + (kVel[i + 1] - kVel[i]) * (pos - static_cast<float>(i));
+    // 1 table unit = 1/16 log2 at full sensitivity (7/8 of 8 steps).
+    return std::exp2((v - 254.f) * sens * (7.f / 8.f) * (1.f / 16.f));
+}
+
+// Operator envelope in the log (dB) domain, like the classic 6-op FM keyboards: decay and
+// release fall at a constant dB rate straight to their target (Decay/Release = time for 60 dB),
+// and the attack jumps to about -50 dB, then rises along a curve that is fast in dB at first and
+// slows near the top: the typical punchy FM attack. Attack = time to full level.
+struct FmEnv
+{
+    using Stage = Adsr::Stage;
+    static constexpr float kFloor = -14.f; // log2 units (about -84 dB) = silent
+    static constexpr float kJump = -8.3f;  // attack starts here at once (about -50 dB)
+    static constexpr float k60dB = 9.966f; // 60 dB in log2 units
+    Stage stage = Stage::kIdle;
+    float level = 0.f;   // linear gain (read by the voice)
+    float lg = kFloor;   // log2 gain
+    float atkK = 1e9f;   // attack curve speed per chunk
+    float decStep = 1.f; // log2 units per chunk
+    float relStep = 1.f;
+    float sustain = 1.f; // linear
+    float susLg = 0.f;
+
+    void setAttack(float sec)
+    {
+        // dx/dt = k (2 - x) takes ln((2 - kJump) / 2) / k = 1.639 / k from kJump to 0.
+        atkK = sec <= 0.0005f ? 1e9f : 1.639f / (sec * kSr) * kEnvChunk;
+    }
+    void setDecay(float sec) { decStep = sec <= 0.0005f ? 100.f : k60dB / (sec * kSr) * kEnvChunk; }
+    void setRelease(float sec) { relStep = sec <= 0.0005f ? 100.f : k60dB / (sec * kSr) * kEnvChunk; }
+    void gateOn()
+    {
+        susLg = sustain > 0.0001f ? std::log2(sustain) : kFloor - 1.f;
+        stage = Stage::kAttack;
+    }
+    void gateOff()
+    {
+        if (stage != Stage::kIdle)
+        {
+            stage = Stage::kRelease;
+        }
+    }
+    void reset()
+    {
+        lg = kFloor;
+        level = 0.f;
+    }
+    inline float tickChunk()
+    {
+        switch (stage)
+        {
+            case Stage::kAttack:
+                lg = std::max(lg, kJump);
+                lg = atkK >= 1e8f ? 0.f : 2.f - (2.f - lg) * std::exp(-atkK);
+                if (lg >= 0.f)
+                {
+                    lg = 0.f;
+                    stage = Stage::kDecay;
+                }
+                break;
+            case Stage::kDecay:
+                lg -= decStep;
+                if (lg <= susLg)
+                {
+                    lg = susLg;
+                    stage = Stage::kSustain;
+                }
+                break;
+            case Stage::kRelease:
+                lg -= relStep;
+                break;
+            default:
+                break;
+        }
+        if (lg <= kFloor)
+        {
+            lg = kFloor;
+            level = 0.f;
+            if (stage != Stage::kAttack)
+            {
+                stage = Stage::kIdle;
+            }
+            return level;
+        }
+        level = std::exp2(lg);
+        return level;
+    }
+};
 
 inline float opRatio(float ratioIdx, float fine)
 {
@@ -238,7 +355,7 @@ class Fm6SynthVoice : public sdk::CustomSynthVoice<Fm6SynthVoice, FmParamId>
     {
         for (int i = 0; i < kOps; ++i)
         {
-            if (((algo->carriers >> i) & 1) && ops[i].env.stage != Adsr::Stage::kIdle)
+            if (((algo->carriers >> i) & 1) && ops[i].env.stage != FmEnv::Stage::kIdle)
             {
                 return true;
             }
@@ -268,12 +385,12 @@ class Fm6SynthVoice : public sdk::CustomSynthVoice<Fm6SynthVoice, FmParamId>
             const float timeScale = ks > 0.f ? std::exp2(-ks * keyAbove / 36.f) : 1.f;
             o.env.setDecay(o.decaySec * timeScale);
             o.env.setRelease(o.releaseSec * timeScale);
-            const float vel = 1.f - o.velSens * (1.f - velocity);
+            const float vel = velocityGain(velocity, o.velSens);
             o.noteGain = o.levelAmp * levelScale * vel;
             if (wasIdle)
             {
                 o.phase = 0.f;
-                o.env.level = 0.f;
+                o.env.reset();
             }
             o.env.gateOn();
         }
@@ -321,6 +438,7 @@ class Fm6SynthVoice : public sdk::CustomSynthVoice<Fm6SynthVoice, FmParamId>
         const Algorithm& a = *algo;
         const int fbOp = a.feedbackOp - 1;
         const float fbAmt = feedbackAmt;
+        const float fbScale = fbOp >= 0 ? ops[fbOp].noteGain * kModDepth : 0.f;
         // Per-operator gain: carriers at their level, modulators scaled by Brightness and depth.
         float gain[kOps];
         int order[kOps];
@@ -377,7 +495,7 @@ class Fm6SynthVoice : public sdk::CustomSynthVoice<Fm6SynthVoice, FmParamId>
                     if (i == fbOp)
                     {
                         fb2 = fb1;
-                        fb1 = y;
+                        fb1 = y * fbScale;
                     }
                     opOut[i] = y * gain[i];
                     if ((a.carriers >> i) & 1)
@@ -412,8 +530,9 @@ class Fm6SynthVoice : public sdk::CustomSynthVoice<Fm6SynthVoice, FmParamId>
         float velSens = 0.f;
         float keyScale = 0.f;
         // state
-        Adsr env;
+        FmEnv env;
         float phase = 0.f;
+
         float inc = 0.f;
         float noteGain = 0.f;
     };
@@ -823,7 +942,7 @@ constexpr EnginePresetValue kTinePiano[] = {
     SV(kOp6Ratio, 1),
     SV(kOp6Fine, 0.0),
     SV(kOp6Detune, 0),
-    SV(kOp6Level, 60),
+    SV(kOp6Level, 92),
     SV(kOp6Attack, 0),
     SV(kOp6Decay, 1.2),
     SV(kOp6Sustain, 0),
@@ -1025,7 +1144,7 @@ constexpr EnginePresetValue kBrassSection[] = {
     SV(kOp6Ratio, 1),
     SV(kOp6Fine, 0.0),
     SV(kOp6Detune, 0),
-    SV(kOp6Level, 70),
+    SV(kOp6Level, 85),
     SV(kOp6Attack, 0.12),
     SV(kOp6Decay, 0.8),
     SV(kOp6Sustain, 0.65),
@@ -1248,7 +1367,7 @@ constexpr EnginePresetValue kFMStrings[] = {
     SV(kOp2Ratio, 1),
     SV(kOp2Fine, 0.0),
     SV(kOp2Detune, 0),
-    SV(kOp2Level, 70),
+    SV(kOp2Level, 85),
     SV(kOp2Attack, 0.6),
     SV(kOp2Decay, 2.0),
     SV(kOp2Sustain, 0.75),
@@ -1427,7 +1546,7 @@ constexpr EnginePresetValue kWoodFlute[] = {
     SV(kOp6Ratio, 9),
     SV(kOp6Fine, 0.0),
     SV(kOp6Detune, 0),
-    SV(kOp6Level, 68),
+    SV(kOp6Level, 86),
     SV(kOp6Attack, 0.0),
     SV(kOp6Decay, 0.2),
     SV(kOp6Sustain, 0.6),

@@ -270,6 +270,23 @@ class LayrSynthVoice : public sdk::CustomSynthVoice<LayrSynthVoice, LyParamId>
                     buf[n] = y;
                 }
             }
+            // Output band limit like a 32 kHz-rate late-80s synth's converter: flat to about
+            // 10 kHz, -3 dB at 15 kHz, nothing left above 20 kHz (2-pole Butterworth per Tone).
+            for (int t = 0; t < 2; ++t)
+            {
+                float* buf = toneBuf[t];
+                float z1 = bandZ[t][0], z2 = bandZ[t][1];
+                for (int n = 0; n < kChunk; ++n)
+                {
+                    const float x = buf[n];
+                    const float y = kBandB0 * x + z1;
+                    z1 = kBandB1 * x - kBandA1 * y + z2;
+                    z2 = kBandB0 * x - kBandA2 * y;
+                    buf[n] = y;
+                }
+                bandZ[t][0] = z1;
+                bandZ[t][1] = z2;
+            }
             for (int n = 0; n < kChunk; ++n)
             {
                 outL[c0 + n] = toneBuf[0][n] * gainL[0] + toneBuf[1][n] * gainL[1];
@@ -287,6 +304,9 @@ class LayrSynthVoice : public sdk::CustomSynthVoice<LayrSynthVoice, LyParamId>
     static void createMetadata(const Patch& patch, Patch::Metadata& metadata);
 
   public:
+    static constexpr float kBandB0 = 0.481160f, kBandB1 = 0.962321f, kBandA1 = 0.672067f, kBandA2 = 0.252574f;
+    float bandZ[2][2] = { { 0.f, 0.f }, { 0.f, 0.f } };
+
     void controlTick()
     {
         const float dt = kChunk * kInvSr;

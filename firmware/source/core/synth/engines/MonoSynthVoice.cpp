@@ -111,6 +111,7 @@ class MonoSynthVoice : public sdk::CustomSynthVoice<MonoSynthVoice, MoParamId>
     {
         rng = 0x9E3779B9u * static_cast<uint32_t>(voiceIdx + 1);
         playMode = PlayMode::kLegato; // retrigger is decided here (Trigger param)
+        env.rcAttack = true; // RC-style attack curve, like the analog monosynths
         env.setAttack(0.003f); env.setDecay(0.4f); env.setRelease(0.15f); env.sustain = 0.3f;
         gateEnv.setAttack(0.002f); gateEnv.setDecay(0.01f); gateEnv.setRelease(0.006f); gateEnv.sustain = 1.f;
     }
