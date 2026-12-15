@@ -7,6 +7,7 @@
 #include "Pd8SynthVoice.h"
 #include "LayrSynthVoice.h"
 #include "MonoSynthVoice.h"
+#include "StrgSynthVoice.h"
 #include <chrono>
 #include <cstdio>
 #include <cstring>
@@ -39,11 +40,11 @@ void wav(const char* fn,const std::vector<float>&L,const std::vector<float>&R){ 
 
 #include <string>
 // Renders one factory preset the same way render_presets does, with optional param overrides,
-// for tuning work. SINGLE=note:hold:tail:velocity renders one note instead. Usage: render_one <swrm|fm6|scan|pd8|layr|mono> "<preset name>" out.wav [id=value ...]
+// for tuning work. SINGLE=note:hold:tail:velocity renders one note instead. Usage: render_one <swrm|fm6|scan|pd8|layr|mono|strg> "<preset name>" out.wav [id=value ...]
 int main(int argc,char**argv){
   _mm_setcsr(_mm_getcsr()|0x8040);
   struct Eng { const char* tag; std::span<const EnginePreset> presets; std::unique_ptr<InstrumentType> (*make)(); };
-  Eng engines[] = { {"swrm", swarmPresets(), &createSwarmSynth}, {"fm6", fm6Presets(), &createFm6Synth}, {"scan", scanPresets(), &createScanSynth}, {"pd8", pd8Presets(), &createPd8Synth}, {"layr", layrPresets(), &createLayrSynth}, {"mono", monoPresets(), &createMonoSynth} };
+  Eng engines[] = { {"swrm", swarmPresets(), &createSwarmSynth}, {"fm6", fm6Presets(), &createFm6Synth}, {"scan", scanPresets(), &createScanSynth}, {"pd8", pd8Presets(), &createPd8Synth}, {"layr", layrPresets(), &createLayrSynth}, {"mono", monoPresets(), &createMonoSynth}, {"strg", strgPresets(), &createStrgSynth} };
   for(auto& eng: engines){ if(std::string(eng.tag)!=argv[1]) continue; for(auto& pr: eng.presets){ if(std::string(pr.name)!=argv[2]) continue;
     std::map<int,float> p; for(int i=0;i<pr.count;i++) p[pr.values[i].paramId]=pr.values[i].value;
     for(int a=4;a<argc;a++){ int id; float v; if(sscanf(argv[a],"%d=%f",&id,&v)==2) p[id]=v; }

@@ -433,6 +433,8 @@ using P = StParamId;
 // Defaults: Violin 80 %, Viola 50 %, Cutoff 70 %, Attack 0.35 s, Release 1.2 s, Classic ensemble.
 constexpr EnginePresetValue kClassicEnsemble[] = {
     SV(kViolin, 0.8), SV(kViola, 0.5),
+    // Tone measured against Solina recordings: darker, and the same shape at every pitch.
+    SV(kCutoff, 0.5), SV(kKeyTrack, 1.0),
 };
 constexpr EnginePresetValue kPhasedStrings[] = {
     SV(kViolin, 0.85), SV(kViola, 0.6), SV(kCutoff, 0.75),
