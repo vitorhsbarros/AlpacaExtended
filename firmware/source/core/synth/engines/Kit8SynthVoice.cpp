@@ -60,7 +60,7 @@ enum Machine : uint8_t { k808 = 0, k909 = 1, k606 = 2 };
 enum Render : uint8_t
 {
     rNone, rKick808, rSnare, rTom, rClaves, rRim, rClap, rMaracas, rBell, rHat, rCymbal,
-    rKick909, rHat909, rMetal909,
+    rKick909, rHat909, rMetal909, rTom909,
 };
 
 constexpr std::array<const char*, 2> kTomModeNames = { "Toms", "Congas" };
@@ -186,6 +186,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             case rKick909: renderKick909(L); break;
             case rHat909: renderHat909(L); break;
             case rMetal909: renderMetal909(L); break;
+            case rTom909: renderTom909(L); break;
             default: std::fill(L, L + kAudioBufferSize, 0.f); e1 = e2 = e3 = 0.f; break;
         }
         // Kit output stage: drive, tone, level, pan.
@@ -235,7 +236,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
         n0 = 0;
         for (auto& p : ph) p = 0.f;
         sweep1 = sweep2 = 0.f; tomShape = 0.f; quant = 0.f; clickLeft = 0; clickLp = 0.f;
-        cymLo = 1.f; cymTail = 0.f; u = 0.f; ramp = 0.f; clapHand = 0.62f; rimMix2 = 0.9f; tomEven = 0.f;
+        cymLo = 1.f; cymTail = 0.f; u = 0.f; ramp = 0.f; clapHand = 0.62f; rimMix2 = 0.9f; tomEven = 0.f; c3k = 1.f; clapAir = 0.f;
         const float accent = 1.f - velSens * (1.f - vel);
         float level = 1.f;
         const float t = kitTune;
@@ -427,27 +428,32 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 inc1 = 230.f * t * snareTune * kInvSr;
                 inc2 = 395.f * t * snareTune * kInvSr;
                 sweep1 = 0.45f; s1 = 1.f; cs1 = timeCoef(0.008f);
-                e1 = 1.f; c1 = timeToCoef(0.32f);
-                e2 = 0.25f; c2 = timeToCoef(0.12f);
-                e3 = 1.f; c3 = timeToCoef(snareDecay);
+                e1 = 1.f; c1 = timeToCoef(0.17f);
+                e2 = 0.25f; c2 = timeToCoef(0.1f);
+                // Measured: the snares fall away like a bell curve (dB = -60 (t/T)^2), not exponentially.
+                e3 = 1.f; c3 = 1.f; c3k = std::exp(-2.f * 6.9078f / (snareDecay * snareDecay * kSr * kSr));
+                c3 = std::exp(-6.9078f / (snareDecay * snareDecay * kSr * kSr));
                 r1 = 1.f; cr1 = timeCoef(0.0002f);
-                sA.set(1800.f * t, 1.2f);
-                lpA = onePoleCoef((3000.f + 8000.f * snareTone) * t);
-                snareNoiseGain = 2.4f;
+                sA.set(2500.f * t, 1.2f);
+                lpA = onePoleCoef((2500.f + 6000.f * snareTone) * t);
+                snareNoiseGain = 1.5f;
                 break;
             case kLowTom: case kMidTom: case kHiTom:
             {
+                // Measured: two oscillators, the second about 0.65x the first and 6 dB down (their
+                // beating gives the 909 tom its wobble), both clipped (strong 3rd harmonic), a fast
+                // downward glide, a noisy attack and long decays (LT t60 0.55-1.0 s).
                 const int i = d == kLowTom ? 0 : d == kMidTom ? 1 : 2;
-                static constexpr float kHz[3] = { 80.f, 99.f, 130.f };
-                static constexpr float kLen[3] = { 1.f, 0.8f, 0.75f };
-                render = rTom; level = 0.5f * tomLevel;
+                static constexpr float kHz[3] = { 67.f, 100.f, 158.f };
+                static constexpr float kLen[3] = { 1.f, 0.7f, 0.65f };
+                render = rTom909; level = 0.5f * tomLevel;
                 inc1 = kHz[i] * t * tomTune * kInvSr;
+                inc2 = 0.65f * inc1;
                 e1 = 1.f; c1 = timeToCoef(tomDecay * kLen[i]);
-                s1 = 1.f; cs1 = timeCoef(0.04f); sweep1 = 0.35f;
+                s1 = 1.f; cs1 = timeCoef(0.015f); sweep1 = 0.8f;
                 r1 = 1.f; cr1 = timeCoef(0.0003f);
-                e2 = 0.4f; c2 = timeToCoef(0.3f * tomDecay);
-                lpA = onePoleCoef(3500.f);
-                tomShape = 0.7f; tomEven = 0.5f;
+                e2 = 0.5f; c2 = timeToCoef(0.04f);
+                lpA = onePoleCoef(5000.f);
                 break;
             }
             case kRim:
@@ -460,14 +466,14 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 break;
             case kClap:
                 render = rClap; level = clapLevel;
-                sA.set(1300.f * clapTone * t, 0.9f);
-                sB.set(1500.f * clapTone * t, 0.8f);
+                sA.set(1400.f * clapTone * t, 1.2f);
+                sB.set(750.f * clapTone * t, 0.8f);
                 clapSpace = std::max(64, static_cast<int>(clapSpreadSec * kSr));
-                clapTailAt = 2 * clapSpace + clapSpace / 2;
+                clapTailAt = 3 * clapSpace + clapSpace / 2; // four hands on the 909
                 e1 = 1.f; c1 = timeToCoef(0.04f); clapHand = 1.f;
                 c2 = timeToCoef(clapDecay);
-                c3 = timeToCoef(0.5f);
-                clapLong = 0.12f;
+                c3 = timeToCoef(1.1f);
+                clapLong = 0.25f; clapAir = 0.2f;
                 minLen = clapTailAt + 64;
                 break;
             case kBell: // ride
@@ -644,7 +650,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             f2 += lpA * (f1 - f2);
             s += snareNoiseGain * snappyAmt * f2 * e3;
             out[n] = s;
-            e1 *= c1; e2 *= c2; e3 *= c3; r1 *= cr1;
+            e1 *= c1; e2 *= c2; e3 *= c3; c3 *= c3k; r1 *= cr1;
         }
     }
 
@@ -704,14 +710,23 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             if (n0 < clapTailAt)
             {
                 if (n0 % clapSpace == 0) e1 = clapHand; // next hand
-                s = bp * e1;
+                s = (bp + clapAir * w) * e1;
                 e1 *= c1;
             }
             else
             {
                 if (n0 == clapTailAt) { e2 = 1.f; e3 = clapLong; e1 = 0.f; } // room tail
                 svB.tick(w, sB.g, sB.k, sB.a1, bp2, hp2);
-                s = 0.6f * bp * e2 + bp2 * e3;
+                if (clapAir > 0.f)
+                {
+                    // 909: bright short tail plus a dark long one
+                    f1 += 0.16f * (bp2 - f1);
+                    s = (0.6f * bp + clapAir * w) * e2 + f1 * e3;
+                }
+                else
+                {
+                    s = 0.6f * bp * e2 + bp2 * e3;
+                }
                 e2 *= c2; e3 *= c3;
             }
             out[n] = 1.7f * s;
@@ -749,6 +764,22 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             svA.tick(sq, sA.g, sA.k, sA.a1, bp, hp);
             out[n] = 0.75f * bp * (e1 + e2);
             e1 *= c1; e2 *= c2;
+        }
+    }
+
+    void renderTom909(float* out)
+    {
+        for (int n = 0; n < kAudioBufferSize; ++n)
+        {
+            const float bend = 1.f + sweep1 * s1;
+            ph[0] += inc1 * bend; if (ph[0] >= 1.f) ph[0] -= 1.f;
+            ph[1] += inc2 * bend; if (ph[1] >= 1.f) ph[1] -= 1.f;
+            const float x = fastTanh(2.2f * sin2pi(ph[0])) + 0.55f * fastTanh(2.2f * sin2pi(ph[1]));
+            float s = 0.6f * x * e1 * (1.f - r1);
+            f1 += lpA * (noise() - f1);
+            s += f1 * e2;
+            out[n] = s;
+            e1 *= c1; e2 *= c2; s1 *= cs1; r1 *= cr1;
         }
     }
 
@@ -907,7 +938,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
     std::array<float, 6> ph{}, metalInc{};
     float e1 = 0.f, e2 = 0.f, e3 = 0.f, c1 = 0.f, c2 = 0.f, c3 = 0.f;
     float s1 = 0.f, s2 = 0.f, cs1 = 0.f, cs2 = 0.f, sweep1 = 0.f, sweep2 = 0.f, r1 = 0.f, cr1 = 0.f;
-    float snareNoiseGain = 2.2f, snappyAmt = 0.6f, rimDrive = 4.f, clapLong = 0.1f, metalMix = 0.5f, noiseMix = 0.5f, bandA = 1.f, bandB = 1.f, rawMix = 0.15f, tomEven = 0.f, quant = 0.f, cymLo = 1.f, cymTail = 0.f;
+    float snareNoiseGain = 2.2f, snappyAmt = 0.6f, rimDrive = 4.f, clapLong = 0.1f, metalMix = 0.5f, noiseMix = 0.5f, bandA = 1.f, bandB = 1.f, rawMix = 0.15f, tomEven = 0.f, c3k = 1.f, clapAir = 0.f, quant = 0.f, cymLo = 1.f, cymTail = 0.f;
     int holdLeft = 0;
     float u = 0.f, tomShape = 0.f, clickAmp = 0.f, clickLp = 0.f, kickSat = 0.f, ramp = 0.f;
     float f1 = 0.f, f2 = 0.f, f3 = 0.f, f4 = 0.f, lpA = 1.f, lpB = 1.f, hpA = 0.f, clapHand = 0.62f, rimMix2 = 0.9f, hatShape = 0.f;
@@ -1060,8 +1091,8 @@ void Kit8SynthVoice::buildMetadata(Machine machine, Patch::Metadata& metadata)
     {
         // Measured 909 decays and pitch fall.
         setDef(P::kKickDecay, 0.3f); setDef(P::kKickSweep, 0.3f); setDef(P::kKickTone, 0.5f);
-        setDef(P::kSnareDecay, 0.28f); setDef(P::kSnareTone, 0.5f); setDef(P::kSnareSnappy, 0.6f);
-        setDef(P::kTomDecay, 0.55f); setDef(P::kClapDecay, 0.15f); setDef(P::kClapSpread, 0.6f);
+        setDef(P::kSnareDecay, 0.34f); setDef(P::kSnareTone, 0.5f); setDef(P::kSnareSnappy, 0.6f);
+        setDef(P::kTomDecay, 0.9f); setDef(P::kClapDecay, 0.12f); setDef(P::kClapSpread, 0.6f);
         setDef(P::kRimLevel, 0.6f);
         setDef(P::kHatClosed, 0.09f); setDef(P::kHatOpen, 0.45f);
         setDef(P::kCymDecay, 1.1f); setDef(P::kCymTone, 0.5f); setDef(P::kCymLevel, 0.55f);
