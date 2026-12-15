@@ -21,7 +21,8 @@ static const int synthModelListImages[Synth::kSynthTypes.size()] = {
     enDisplayBitmaps::kBitmapACD,  enDisplayBitmaps::kBitmapFAT,  enDisplayBitmaps::kBitmapVAP,
     enDisplayBitmaps::kBitmapWTFM, enDisplayBitmaps::kBitmapPERC, enDisplayBitmaps::kBitmapDIRT, enDisplayBitmaps::kBitmapCHIP,
     enDisplayBitmaps::kBitmapSWRM, enDisplayBitmaps::kBitmapFM6,
-    enDisplayBitmaps::kBitmapSCAN, enDisplayBitmaps::kBitmapPD8, enDisplayBitmaps::kBitmapSTRG, enDisplayBitmaps::kBitmapLAYR, enDisplayBitmaps::kBitmapMONO
+    enDisplayBitmaps::kBitmapSCAN, enDisplayBitmaps::kBitmapPD8, enDisplayBitmaps::kBitmapSTRG, enDisplayBitmaps::kBitmapLAYR, enDisplayBitmaps::kBitmapMONO,
+    enDisplayBitmaps::kBitmap808, enDisplayBitmaps::kBitmap909, enDisplayBitmaps::kBitmap606
 };
 
 static cInstrumentEditor* IE = &instrumentEditor;
@@ -1195,6 +1196,13 @@ void cInstrumentEditor::showSynthPatchSection(bool refreshList)
                     { "Tones", "Tones", kBitmapMixer },     { "Chorus", "Chorus", kBitmapFX },
                     // MONO
                     { "Mixer", "Mixer", kBitmapMixer },     { "Arp", "Arp", kBitmapMod },
+                    // 808 / 909 / 606 drum kits
+                    { "Kick", "Kick", kBitmapOsc },         { "Snare", "Snare", kBitmapOsc },
+                    { "Toms", "Toms", kBitmapOsc },         { "Clap", "Clap", kBitmapOsc },
+                    { "Rim / Maracas", "Rim/Mrc", kBitmapOsc }, { "Rim", "Rim", kBitmapOsc },
+                    { "Hats", "Hats", kBitmapOsc },         { "Cymbal", "Cymbal", kBitmapOsc },
+                    { "Cowbell", "Cowbell", kBitmapOsc },   { "Crash", "Crash", kBitmapOsc },
+                    { "Ride", "Ride", kBitmapOsc },         { "Kit", "Kit", kBitmapMixer },
                 };
                 int snakeIdx = -1;
                 for (int s = 0; s < static_cast<int>(sizeof(kSnakeSections) / sizeof(kSnakeSections[0])); ++s)

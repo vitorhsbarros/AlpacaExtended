@@ -94,6 +94,12 @@ enum enDisplayBitmaps
     kBitmapLAYR,
     kBitmapMiniMONO, // Snake Leg: MONO monosynth engine
     kBitmapMONO,
+    kBitmapMini808, // Snake Leg: 808/909/606 drum kit engine
+    kBitmap808,
+    kBitmapMini909,
+    kBitmap909,
+    kBitmapMini606,
+    kBitmap606,
 
 #endif
 

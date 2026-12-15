@@ -11,6 +11,7 @@
 #include "engines/StrgSynthVoice.h"
 #include "engines/LayrSynthVoice.h"
 #include "engines/MonoSynthVoice.h"
+#include "engines/Kit8SynthVoice.h"
 #include "engines/ScanSynthVoice.h"
 #include "PolyUtil/misc.h"
 
@@ -50,7 +51,8 @@ class Synth
                                                 polysynth::kSwarmSynth, polysynth::kFm6Synth,
                                                 polysynth::kScanSynth, polysynth::kPd8Synth,
                                                 polysynth::kStrgSynth, polysynth::kLayrSynth,
-                                                polysynth::kMonoSynth };
+                                                polysynth::kMonoSynth, polysynth::kKit8Synth,
+                                                polysynth::kKit9Synth, polysynth::kKit6Synth };
     static constexpr auto kInitPatchName = "Init";
 
     Synth();

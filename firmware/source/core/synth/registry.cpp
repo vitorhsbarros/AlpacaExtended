@@ -9,6 +9,7 @@
 #include "engines/StrgSynthVoice.h"
 #include "engines/LayrSynthVoice.h"
 #include "engines/MonoSynthVoice.h"
+#include "engines/Kit8SynthVoice.h"
 #include "engines/ScanSynthVoice.h"
 
 namespace polysynth
@@ -53,6 +54,10 @@ void InstrumentTypeRegistry::registerInstrumentTypes(
     registry.addInstrumentType(kLayrSynthTypeId, createLayrSynth());
     // Snake Leg: MONO single-oscillator monosynth
     registry.addInstrumentType(kMonoSynthTypeId, createMonoSynth());
+    // Snake Leg: 808 / 909 / 606 drum kits (one engine, three models)
+    registry.addInstrumentType(kKit8SynthTypeId, createKit8Synth());
+    registry.addInstrumentType(kKit9SynthTypeId, createKit9Synth());
+    registry.addInstrumentType(kKit6SynthTypeId, createKit6Synth());
 }
 
 } // namespace polysynth

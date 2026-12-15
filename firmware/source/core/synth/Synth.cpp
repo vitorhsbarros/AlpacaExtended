@@ -167,6 +167,9 @@ std::vector<std::string_view> Synth::getPatchList(int part)
     else if (type == polysynth::kStrgSynth) presets = polysynth::strgPresets();
     else if (type == polysynth::kLayrSynth) presets = polysynth::layrPresets();
     else if (type == polysynth::kMonoSynth) presets = polysynth::monoPresets();
+    else if (type == polysynth::kKit8Synth) presets = polysynth::kit8Presets();
+    else if (type == polysynth::kKit9Synth) presets = polysynth::kit9Presets();
+    else if (type == polysynth::kKit6Synth) presets = polysynth::kit6Presets();
     if (!presets.empty())
     {
         std::vector<polysynth::EnginePreset> missing;

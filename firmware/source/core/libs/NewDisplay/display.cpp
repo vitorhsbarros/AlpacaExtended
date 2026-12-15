@@ -89,6 +89,12 @@
 #include "images/layr_mini_nomark_80x28_L2.h"
 #include "images/mono_med_108x40_L2.h"
 #include "images/mono_mini_nomark_80x28_L2.h"
+#include "images/kit808_mini_nomark_80x28_L2.h"
+#include "images/kit808_med_108x40_L2.h"
+#include "images/kit909_mini_nomark_80x28_L2.h"
+#include "images/kit909_med_108x40_L2.h"
+#include "images/kit606_mini_nomark_80x28_L2.h"
+#include "images/kit606_med_108x40_L2.h"
 
 #endif
 
@@ -237,6 +243,12 @@ const strBitmap bitmaps[displayBitmapsCount] = {
     { layr_med_108x40_L2, 137900, 1080, 108, 40, L2, 27 },
     { mono_mini_nomark_80x28_L2, 139000, 560, 80, 28, L2, 20 },
     { mono_med_108x40_L2, 139600, 1080, 108, 40, L2, 27 },
+    { kit808_mini_nomark_80x28_L2, 140700, 560, 80, 28, L2, 20 },
+    { kit808_med_108x40_L2, 141300, 1080, 108, 40, L2, 27 },
+    { kit909_mini_nomark_80x28_L2, 142400, 560, 80, 28, L2, 20 },
+    { kit909_med_108x40_L2, 143000, 1080, 108, 40, L2, 27 },
+    { kit606_mini_nomark_80x28_L2, 144100, 560, 80, 28, L2, 20 },
+    { kit606_med_108x40_L2, 144700, 1080, 108, 40, L2, 27 },
 
 #endif
 };

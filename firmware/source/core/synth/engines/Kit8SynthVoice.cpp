@@ -403,7 +403,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
     }
 
     // ---- 909: analog kick/snare/toms/rim/clap, synthesized hats and cymbals ----
-    float trigger909(Drum d, float vel, float t)
+    float trigger909(Drum d, float /*vel*/, float t)
     {
         float level = 1.f;
         switch (d)
@@ -523,7 +523,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
     }
 
     // ---- 606: small analog kit ----
-    float trigger606(Drum d, float vel, float t)
+    float trigger606(Drum d, float /*vel*/, float t)
     {
         float level = 1.f;
         switch (d)
@@ -848,7 +848,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 e1 = 1.f - u * std::sqrt(u);
                 e2 += 0.03f * (e1 - e2);
                 env = e2 * e3;
-                if (e3 <= 0.f || u >= 1.f && e2 < 1e-4f) e1 = e2 = 0.f;
+                if (e3 <= 0.f || (u >= 1.f && e2 < 1e-4f)) e1 = e2 = 0.f;
             }
             else
             {
