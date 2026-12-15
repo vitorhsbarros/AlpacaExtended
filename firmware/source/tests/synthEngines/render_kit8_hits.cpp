@@ -1,5 +1,5 @@
 // Renders single KIT8 hits to mono WAV files for A/B checks against reference recordings.
-// Usage: kit8_hits <out.wav> <note> <seconds> [paramId=value ...]
+// Usage: [KIT=909|606] kit8_hits <out.wav> <note> <seconds> [paramId=value ...]
 #include <xmmintrin.h>
 #include "PolySynth/sdk/SynthVoiceSDK.h"
 #include "Kit8SynthVoice.h"
@@ -10,7 +10,8 @@
 using namespace polysynth;
 int main(int argc, char** argv) {
   _mm_setcsr(_mm_getcsr() | 0x8040);
-  auto t = createKit8Synth(); Patch::Metadata md; alignas(16) static char dummy[256];
+  const char* kit = std::getenv("KIT"); std::string k = kit ? kit : "808";
+  auto t = k == "909" ? createKit9Synth() : k == "606" ? createKit6Synth() : createKit8Synth(); Patch::Metadata md; alignas(16) static char dummy[256];
   t->createMetadata(*reinterpret_cast<Patch*>(dummy), md);
   auto v = t->createVoice(0);
   std::vector<float> p(md.params.size()); for (size_t i = 0; i < p.size(); i++) p[i] = *md.params[i].defaultValue;
