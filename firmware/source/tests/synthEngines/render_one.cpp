@@ -1,3 +1,4 @@
+#include <cstdlib>
 #include <xmmintrin.h>
 #include "PolySynth/sdk/SynthVoiceSDK.h"
 #include "SwarmSynthVoice.h"
@@ -36,7 +37,7 @@ void wav(const char* fn,const std::vector<float>&L,const std::vector<float>&R){ 
 
 #include <string>
 // Renders one factory preset the same way render_presets does, with optional param overrides,
-// for tuning work. Usage: render_one <swrm|fm6|scan|pd8> "<preset name>" out.wav [id=value ...]
+// for tuning work. SINGLE=note:hold:tail:velocity renders one note instead. Usage: render_one <swrm|fm6|scan|pd8> "<preset name>" out.wav [id=value ...]
 int main(int argc,char**argv){
   _mm_setcsr(_mm_getcsr()|0x8040);
   struct Eng { const char* tag; std::span<const EnginePreset> presets; std::unique_ptr<InstrumentType> (*make)(); };
@@ -45,6 +46,8 @@ int main(int argc,char**argv){
     std::map<int,float> p; for(int i=0;i<pr.count;i++) p[pr.values[i].paramId]=pr.values[i].value;
     for(int a=4;a<argc;a++){ int id; float v; if(sscanf(argv[a],"%d=%f",&id,&v)==2) p[id]=v; }
     Synthish s(8,p,eng.make()); std::vector<float> L,R; const int bpb = 44100*60/120/4/128;
+    if(const char* one=getenv("SINGLE")){ int nt=60,vel=100; float hold=1.f,tail=1.f; sscanf(one,"%d:%f:%f:%d",&nt,&hold,&tail,&vel);
+      s.on(nt,vel); s.render(L,R,(int)(hold*44100/128)); s.off(nt); s.render(L,R,(int)(tail*44100/128)); wav(argv[3],L,R); return 0; }
     int ch[4][4]={{57,60,64,69},{53,57,60,65},{55,59,62,67},{52,55,59,64}};
     for(int c=0;c<2;c++){ for(int x:ch[c]) s.on(x); s.render(L,R,bpb*12); for(int x:ch[c]) s.off(x); s.render(L,R,bpb*4);}
     s.on(48); s.render(L,R,bpb*8); s.off(48); s.render(L,R,bpb*8);
