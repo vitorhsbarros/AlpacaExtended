@@ -1419,6 +1419,7 @@ constexpr EnginePresetValue kFMStrings[] = {
     SV(kLfoDelay, 0.8),
     SV(kChorus, 2),
     SV(kChorusMix, 0.6),
+    SV(kVolume, 1.38),
 };
 constexpr EnginePresetValue kOrganTone[] = {
     SV(kAlgorithm, 31),
@@ -1708,6 +1709,7 @@ constexpr EnginePresetValue kBrightEP[] = {
     SV(kOp5Ratio, 1), SV(kOp5Fine, 0.0), SV(kOp5Detune, -3), SV(kOp5Level, 80), SV(kOp5Attack, 0), SV(kOp5Decay, 2), SV(kOp5Sustain, 0), SV(kOp5Release, 0.6), SV(kOp5Velocity, 0.0), SV(kOp5KeyScale, 0.0),
     SV(kOp6Ratio, 3), SV(kOp6Fine, 0.0), SV(kOp6Detune, 0), SV(kOp6Level, 68), SV(kOp6Attack, 0), SV(kOp6Decay, 0.6), SV(kOp6Sustain, 0), SV(kOp6Release, 0.4), SV(kOp6Velocity, 0.5), SV(kOp6KeyScale, 0.0),
     SV(kChorus, 1), SV(kChorusMix, 0.4),
+    SV(kVolume, 2.0),
 };
 constexpr EnginePresetValue kMellowEP[] = {
     SV(kAlgorithm, 4), SV(kFeedback, 0),
