@@ -172,6 +172,16 @@ inline float blep(float t, float dt)
 }
 
 // Band-limited square (+-1) with duty 0.5.
+// Pulse with duty d (0..1), DC removed.
+inline float blepPulse(float ph, float dt, float d)
+{
+    float s = ph < d ? 1.f : -1.f;
+    s += blep(ph, dt);
+    float p2 = ph + 1.f - d;
+    if (p2 >= 1.f) p2 -= 1.f;
+    s -= blep(p2, dt);
+    return s - (2.f * d - 1.f);
+}
 inline float blepSquare(float ph, float dt)
 {
     float s = ph < 0.5f ? 1.f : -1.f;
@@ -355,9 +365,11 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 inc1 = kTomHz[congas][i] * t * tomTune * kInvSr;
                 e1 = 1.f; c1 = timeToCoef(tomDecay * kTomLen[congas][i]);
                 s1 = 1.f; cs1 = timeCoef(0.03f); sweep1 = 0.025f;
-                r1 = 1.f; cr1 = timeCoef(0.0003f);
+                // Measured attack: the real toms jump to their peak within ~0.5 ms and then
+                // follow a cosine (the resonator is kicked, not faded in).
+                r1 = 1.f; cr1 = timeCoef(0.0001f); ph[0] = 0.25f;
                 // Toms carry a little filtered noise ("skin"); congas are clean.
-                e2 = congas ? 0.f : 0.22f; c2 = timeToCoef(0.35f); // skin noise rings on quietly
+                e2 = congas ? 0.f : 0.12f; c2 = timeToCoef(0.35f); // skin noise rings on quietly
                 lpA = onePoleCoef(kTomHz[congas][i] * 10.f);
                 tomShape = congas ? 0.06f : 0.15f;
                 render = rTom;
@@ -386,14 +398,15 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             case kClap:
                 // Band-passed noise; a sawtooth envelope fires three quick "hands", then a
                 // reverb-like tail with a long quiet end.
-                level = clapLevel;
+                level = 1.2f * clapLevel;
                 sA.set(1200.f * clapTone * t, 0.45f);
                 sB.set(1050.f * clapTone * t, 0.4f);
                 clapSpace = std::max(64, static_cast<int>(clapSpreadSec * kSr));
                 clapTailAt = 2 * clapSpace + clapSpace / 2;
                 e1 = 1.f; c1 = timeToCoef(0.02f); // hands
                 c2 = timeToCoef(clapDecay);       // tail
-                c3 = timeToCoef(1.f);             // long quiet end
+                c3 = timeToCoef(1.6f);           // long quiet end
+                e3 = 0.f;
                 clapLong = 0.1f;
                 minLen = clapTailAt + 64;
                 render = rClap;
@@ -407,12 +420,15 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 render = rMaracas;
                 break;
             case kBell:
-                // Two square oscillators (about 559 and 824 Hz) through a band-pass,
-                // a loud short strike and a quieter ring.
-                level = bellLevel;
-                inc1 = 559.f * t * bellTune * kInvSr;
+                // Two pulse oscillators (558 and 824 Hz) through a band-pass, a loud short strike
+                // and a quieter ring. Measured: the real ones are not square (the 558 Hz one has a
+                // strong 2nd harmonic at 1117 Hz), duties about 30 % and 45 %; level builds up
+                // over ~3 ms as the band-pass rings up.
+                level = 1.35f * bellLevel;
+                inc1 = 558.f * t * bellTune * kInvSr;
                 inc2 = 824.f * t * bellTune * kInvSr;
-                sA.set(1100.f * t * bellTune, 0.4f);
+                sA.set(1000.f * t * bellTune, 0.5f);
+                u = 0.f; ramp = 1.f / (0.0025f * kSr);
                 e1 = 0.88f; c1 = timeToCoef(0.08f);
                 e2 = 0.12f; c2 = timeToCoef(bellDecay);
                 render = rBell;
@@ -437,12 +453,14 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 render = rHat;
                 break;
             default: // cymbal
-                level = cymLevel;
+                level = 1.4f * cymLevel;
                 for (int i = 0; i < 6; ++i) metalInc[i] = kMetalHz[i] * t * kInvSr;
-                sA.set(3300.f * t, 0.7f);  // low band: long
+                // Measured: the 5-10 kHz band leads and dies in ~1.4 s; the 2.5-5 kHz band starts
+                // ~16 dB lower but rings on much longer; very little below 1 kHz.
+                sA.set(3800.f * t, 0.55f); // low band: long
                 sB.set(6800.f * t, 1.1f);  // high band: short
-                sC.set(2200.f * t, 1.3f);  // high-pass in front of both bands
-                e1 = 1.f; c1 = timeToCoef(1.3f * cymDecay);
+                sC.set(3000.f * t, 1.3f);  // high-pass in front of both bands
+                e1 = 1.f; c1 = timeToCoef(1.9f * cymDecay);
                 e2 = 1.f; c2 = timeToCoef((0.3f + 0.35f * (1.f - cymTone)) * 1.3f * cymDecay);
                 render = rCymbal;
                 break;
@@ -769,9 +787,16 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 }
                 else
                 {
-                    s = 0.6f * bp * e2 + bp2 * e3;
+                    // 808: the room tail loses its top quickly (measured), so it is low-passed
+                    f2 += 0.3f * (bp2 - f2);
+                    s = 0.6f * bp * e2 + 0.35f * f2 * e3;
                 }
                 e2 *= c2; e3 *= c3;
+            }
+            if (clapAir == 0.f)
+            {
+                f3 += 0.055f * (s - f3); // and has little below ~400 Hz
+                s -= f3;
             }
             out[n] = 1.7f * s;
         }
@@ -803,10 +828,11 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
         {
             ph[0] += d1; if (ph[0] >= 1.f) ph[0] -= 1.f;
             ph[1] += d2; if (ph[1] >= 1.f) ph[1] -= 1.f;
-            const float sq = 0.5f * (blepSquare(ph[0], d1) + blepSquare(ph[1], d2));
+            const float sq = 0.5f * (0.5f * blepPulse(ph[0], d1, 0.3f) + blepPulse(ph[1], d2, 0.45f));
             float bp, hp;
             svA.tick(sq, sA.g, sA.k, sA.a1, bp, hp);
-            out[n] = 0.75f * bp * (e1 + e2);
+            u = std::min(1.f, u + ramp);
+            out[n] = 0.75f * (bp + 0.12f * sq) * (e1 + e2) * u; // a little of the raw pulses leaks past the filter
             e1 *= c1; e2 *= c2;
         }
     }
@@ -984,7 +1010,8 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             svC.tick(m, sC.g, sC.k, sC.a1, bpC, hpC);
             svA.tick(hpC, sA.g, sA.k, sA.a1, bpA, hpA2);
             svB.tick(hpC, sB.g, sB.k, sB.a1, bpB, hpB);
-            out[n] = cymGain * (cymLo * lo * bpA * e1 + hi * hpB * (e2 + cymTail * e1));
+            f1 += 0.7f * (hpB - f1); // the top above ~10 kHz is a little softer
+            out[n] = cymGain * (cymLo * lo * bpA * e1 + hi * f1 * (e2 + cymTail * e1));
             e1 *= c1; e2 *= c2;
         }
     }
