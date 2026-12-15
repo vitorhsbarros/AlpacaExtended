@@ -25,7 +25,7 @@ static const uint16_t framesPlacesSynth[1][4] = {
 };
 
 const char* const synthModelNames[Synth::kSynthTypes.size()] = {
-    "ACD", "FAT", "VAP", "WTFM", "PERC", "DIRT", "CHIP", "SWRM", "FM6", "SCAN", "PD8", "STRG", "LAYR", "MONO",
+    "ACD", "FAT", "VAP", "WTFM", "PERC", "DIRT", "CHIP", "SWRM", "FM6", "SCAN", "PD8", "STRG", "LAYR", "MONO", "808", "909", "606",
 };
 
 static const int synthModelListImages[Synth::kSynthTypes.size()] = {
@@ -34,7 +34,8 @@ static const int synthModelListImages[Synth::kSynthTypes.size()] = {
     enDisplayBitmaps::kBitmapMiniPERC, enDisplayBitmaps::kBitmapMiniDIRT,
     enDisplayBitmaps::kBitmapMiniCHIP, enDisplayBitmaps::kBitmapMiniSWRM,
     enDisplayBitmaps::kBitmapMiniFM6, enDisplayBitmaps::kBitmapMiniSCAN, enDisplayBitmaps::kBitmapMiniPD8,
-    enDisplayBitmaps::kBitmapMiniSTRG, enDisplayBitmaps::kBitmapMiniLAYR, enDisplayBitmaps::kBitmapMiniMONO
+    enDisplayBitmaps::kBitmapMiniSTRG, enDisplayBitmaps::kBitmapMiniLAYR, enDisplayBitmaps::kBitmapMiniMONO,
+    enDisplayBitmaps::kBitmapMini808, enDisplayBitmaps::kBitmapMini909, enDisplayBitmaps::kBitmapMini606
 };
 
 static cInstrumentEditor* IE = &instrumentEditor;
