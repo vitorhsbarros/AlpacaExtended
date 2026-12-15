@@ -60,7 +60,7 @@ enum Machine : uint8_t { k808 = 0, k909 = 1, k606 = 2 };
 enum Render : uint8_t
 {
     rNone, rKick808, rSnare, rTom, rClaves, rRim, rClap, rMaracas, rBell, rHat, rCymbal,
-    rKick909, rHat909, rMetal909,
+    rKick909, rTom909, rBank,
 };
 
 constexpr std::array<const char*, 2> kTomModeNames = { "Toms", "Congas" };
@@ -70,11 +70,59 @@ constexpr std::array<const char*, 2> kRimModeNames = { "Rim", "Claves" };
 constexpr std::array<float, 12> kPan = { 0.f, -0.2f, 0.f, 0.1f, -0.3f, -0.45f, 0.3f, -0.05f, 0.35f, 0.4f, 0.3f, -0.35f };
 
 // The six metal oscillators (Hz). Inharmonic ratios give the classic clangy hat/cymbal hash.
+constexpr float kMetalHash = 0.1f;
 constexpr std::array<float, 6> kMetalHz = { 211.5f, 313.5f, 380.7f, 538.4f, 556.2f, 824.0f };
 
 // 909-style metal: a brighter, less clangy set for the synthesized hats, crash and ride.
 constexpr std::array<float, 6> kMetal909Hz = { 263.f, 400.f, 421.f, 474.f, 587.f, 845.f };
+// 606 metal: the six square oscillators found in the measured 606 cymbal/hat spectrum (odd-harmonic series).
+constexpr std::array<float, 6> kMetal606Hz = { 211.2f, 362.2f, 387.5f, 419.3f, 471.0f, 584.1f };
 constexpr std::array<float, 6> kRide909Hz = { 236.f, 349.f, 467.f, 693.f, 781.f, 1043.f };
+
+// 909 / 606 hats and cymbals: metal + noise, two high-passes, then seven band-passes whose
+// gains morph from an "early" to a "late" set. The gains were fitted (least squares, 1/3-octave
+// bands) to the measured spectra of the real instruments at the start and later in the sound.
+constexpr std::array<float, 7> kBankHz = { 500.f, 1100.f, 2300.f, 4200.f, 7000.f, 11000.f, 15500.f };
+struct BankSpec
+{
+    float hp, metal;
+    std::array<float, 7> early, late;
+};
+enum BankId : uint8_t { kB909Closed, kB909Open, kB909Crash, kB909Ride, kB606Closed, kB606Open, kB606Cymbal };
+constexpr BankSpec kBanks[] = {
+    { 300.f, 0.3f, { 0.992f, 0.398f, 0.157f, 0.469f, 1.000f, 0.289f, 0.990f }, { 0.241f, 0.141f, 0.164f, 0.029f, 1.000f, 0.139f, 0.683f } },
+    { 300.f, 0.05f, { 0.242f, 0.438f, 0.268f, 0.255f, 1.000f, 0.345f, 0.793f }, { 0.437f, 0.378f, 0.132f, 0.577f, 1.000f, 0.072f, 0.000f } },
+    { 300.f, 0.3f, { 1.800f, 0.382f, 0.572f, 0.625f, 0.214f, 0.000f, 1.004f }, { 0.169f, 0.042f, 0.000f, 1.000f, 0.000f, 0.000f, 0.083f } },
+    { 600.f, 0.15f, { 1.000f, 0.081f, 0.000f, 0.322f, 0.657f, 0.551f, 0.000f }, { 0.894f, 0.571f, 0.000f, 1.000f, 0.576f, 0.000f, 0.869f } },
+    { 5000.f, 8.f, { 1.000f, 0.000f, 0.120f, 0.000f, 0.432f, 0.000f, 0.000f }, { 1.000f, 0.000f, 0.253f, 0.000f, 0.573f, 0.059f, 0.000f } },
+    { 5000.f, 8.f, { 1.000f, 0.000f, 0.132f, 0.000f, 0.330f, 0.003f, 0.000f }, { 1.000f, 0.000f, 0.108f, 0.001f, 0.255f, 0.257f, 0.000f } },
+    { 3500.f, 8.f, { 1.000f, 0.000f, 0.000f, 0.000f, 0.762f, 0.000f, 0.000f }, { 1.000f, 0.000f, 0.000f, 0.000f, 0.102f, 0.000f, 0.030f } },
+};
+
+// 909 cymbals and hats ring with clear partials (they are recordings of real cymbals on the
+// real unit). We model them as 24 decaying modes per sound: frequency (Hz), level (dB) and
+// decay t60 (s) measured from reference recordings, at the reference length below.
+struct ModeSet
+{
+    std::array<float, 24> hz, db, t60;
+};
+enum ModeId : uint8_t { kM909Ride, kM909Crash, kM909Hat };
+constexpr ModeSet kModes[] = {
+    // ride
+    { { 1371.4f, 2399.6f, 3655.9f, 3744.8f, 3791.2f, 3841.0f, 4352.7f, 5430.1f, 5978.8f, 6274.2f, 6352.6f, 6869.8f, 7187.0f, 7251.3f, 7614.0f, 7644.6f, 7699.8f, 9282.8f, 9372.0f, 9409.3f, 9520.7f, 9821.5f, 10723.9f, 11349.0f },
+      { -8.8f, -9.7f, -8.5f, -9.3f, -0.9f, 0.0f, -8.7f, -9.6f, -8.4f, -7.8f, -5.5f, -7.6f, -3.6f, -9.4f, -6.9f, -7.3f, -1.7f, -9.3f, -4.4f, -8.0f, -9.6f, -7.6f, -9.6f, -9.2f },
+      { 3.85f, 3.97f, 2.53f, 1.36f, 1.76f, 2.29f, 2.57f, 2.96f, 1.75f, 1.27f, 2.12f, 2.46f, 1.19f, 1.63f, 2.08f, 2.03f, 1.95f, 2.40f, 1.32f, 1.41f, 1.33f, 1.46f, 1.59f, 1.14f } },
+    // crash
+    { { 1503.6f, 1773.8f, 2689.3f, 2795.3f, 2843.4f, 3172.8f, 3199.7f, 3414.7f, 3525.4f, 3985.0f, 4194.9f, 4234.6f, 4408.6f, 4487.3f, 4700.0f, 5653.8f, 5758.8f, 5974.5f, 6457.9f, 6631.6f, 7080.0f, 7744.6f, 7906.1f, 8593.1f },
+      { -9.8f, -11.8f, -7.5f, -5.8f, -7.9f, -9.2f, -0.9f, -1.8f, -0.7f, -3.2f, -8.2f, -7.8f, -8.2f, -7.8f, 0.0f, -9.6f, -12.2f, -11.3f, -10.6f, -12.6f, -7.2f, -10.4f, -11.8f, -8.9f },
+      { 2.18f, 1.98f, 1.84f, 3.16f, 3.37f, 2.61f, 2.36f, 3.17f, 4.13f, 1.60f, 3.95f, 3.35f, 2.03f, 3.06f, 2.47f, 2.18f, 3.41f, 3.89f, 2.26f, 2.13f, 3.25f, 1.95f, 2.41f, 2.15f } },
+    // oh9
+    { { 1528.2f, 2282.9f, 3351.4f, 3753.2f, 3875.3f, 3935.5f, 4050.6f, 4202.7f, 4309.0f, 4900.8f, 4937.8f, 5141.4f, 5707.6f, 5768.5f, 5810.9f, 5918.3f, 6120.1f, 6329.4f, 6680.7f, 6833.4f, 7034.3f, 7908.7f, 8175.9f, 11285.1f },
+      { -8.9f, -10.8f, -12.1f, -4.6f, -1.1f, -3.7f, -9.8f, -11.7f, -10.0f, -2.5f, 0.0f, -10.8f, -6.3f, -4.3f, -4.8f, -8.3f, -7.8f, -9.5f, -7.8f, -6.5f, -6.5f, -7.4f, -10.2f, -12.1f },
+      { 0.67f, 0.58f, 0.81f, 0.67f, 0.61f, 0.61f, 0.72f, 0.81f, 0.72f, 0.72f, 0.78f, 0.65f, 0.68f, 0.73f, 0.60f, 0.57f, 0.63f, 0.85f, 0.77f, 0.69f, 0.69f, 0.64f, 0.77f, 0.71f } },
+};
+constexpr std::array<float, 3> kModeRefLen = { 0.95f, 1.25f, 0.75f };
+constexpr float kRideModeGain = 0.45f, kCrashModeGain = 0.3f, kHatModeGain = 0.45f;
 
 // Closed hats bump this; an open hat started under an older value chokes. Shared by all
 // KIT8 voices (one counter is enough: two KIT8 kits on the same step choke each other's hats,
@@ -184,8 +232,8 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             case rHat: renderHat(L); break;
             case rCymbal: renderCymbal(L); break;
             case rKick909: renderKick909(L); break;
-            case rHat909: renderHat909(L); break;
-            case rMetal909: renderMetal909(L); break;
+            case rBank: renderBank(L); break;
+            case rTom909: renderTom909(L); break;
             default: std::fill(L, L + kAudioBufferSize, 0.f); e1 = e2 = e3 = 0.f; break;
         }
         // Kit output stage: drive, tone, level, pan.
@@ -235,7 +283,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
         n0 = 0;
         for (auto& p : ph) p = 0.f;
         sweep1 = sweep2 = 0.f; tomShape = 0.f; quant = 0.f; clickLeft = 0; clickLp = 0.f;
-        cymLo = 1.f; cymTail = 0.f; u = 0.f; ramp = 0.f; clapHand = 0.62f; rimMix2 = 0.9f; tomEven = 0.f;
+        cymLo = 1.f; cymTail = 0.f; u = 0.f; ramp = 0.f; clapHand = 0.62f; rimMix2 = 0.9f; tomEven = 0.f; c3k = 1.f; clapAir = 0.f; tomDrive = 2.2f; tom2Level = 0.55f; tomNorm = 0.6f;
         const float accent = 1.f - velSens * (1.f - vel);
         float level = 1.f;
         const float t = kitTune;
@@ -309,7 +357,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 s1 = 1.f; cs1 = timeCoef(0.03f); sweep1 = 0.025f;
                 r1 = 1.f; cr1 = timeCoef(0.0003f);
                 // Toms carry a little filtered noise ("skin"); congas are clean.
-                e2 = congas ? 0.f : 0.3f; c2 = timeToCoef(0.15f);
+                e2 = congas ? 0.f : 0.22f; c2 = timeToCoef(0.35f); // skin noise rings on quietly
                 lpA = onePoleCoef(kTomHz[congas][i] * 10.f);
                 tomShape = congas ? 0.06f : 0.15f;
                 render = rTom;
@@ -427,27 +475,32 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 inc1 = 230.f * t * snareTune * kInvSr;
                 inc2 = 395.f * t * snareTune * kInvSr;
                 sweep1 = 0.45f; s1 = 1.f; cs1 = timeCoef(0.008f);
-                e1 = 1.f; c1 = timeToCoef(0.32f);
-                e2 = 0.25f; c2 = timeToCoef(0.12f);
-                e3 = 1.f; c3 = timeToCoef(snareDecay);
+                e1 = 1.f; c1 = timeToCoef(0.17f);
+                e2 = 0.25f; c2 = timeToCoef(0.1f);
+                // Measured: the snares fall away like a bell curve (dB = -60 (t/T)^2), not exponentially.
+                e3 = 1.f; c3 = 1.f; c3k = std::exp(-2.f * 6.9078f / (snareDecay * snareDecay * kSr * kSr));
+                c3 = std::exp(-6.9078f / (snareDecay * snareDecay * kSr * kSr));
                 r1 = 1.f; cr1 = timeCoef(0.0002f);
-                sA.set(1800.f * t, 1.2f);
-                lpA = onePoleCoef((3000.f + 8000.f * snareTone) * t);
-                snareNoiseGain = 2.4f;
+                sA.set(2500.f * t, 1.2f);
+                lpA = onePoleCoef((2500.f + 6000.f * snareTone) * t);
+                snareNoiseGain = 1.5f;
                 break;
             case kLowTom: case kMidTom: case kHiTom:
             {
+                // Measured: two oscillators, the second about 0.65x the first and 6 dB down (their
+                // beating gives the 909 tom its wobble), both clipped (strong 3rd harmonic), a fast
+                // downward glide, a noisy attack and long decays (LT t60 0.55-1.0 s).
                 const int i = d == kLowTom ? 0 : d == kMidTom ? 1 : 2;
-                static constexpr float kHz[3] = { 80.f, 99.f, 130.f };
-                static constexpr float kLen[3] = { 1.f, 0.8f, 0.75f };
-                render = rTom; level = 0.5f * tomLevel;
+                static constexpr float kHz[3] = { 67.f, 100.f, 158.f };
+                static constexpr float kLen[3] = { 1.f, 0.7f, 0.65f };
+                render = rTom909; level = 0.9f * tomLevel;
                 inc1 = kHz[i] * t * tomTune * kInvSr;
+                inc2 = 0.65f * inc1;
                 e1 = 1.f; c1 = timeToCoef(tomDecay * kLen[i]);
-                s1 = 1.f; cs1 = timeCoef(0.04f); sweep1 = 0.35f;
+                s1 = 1.f; cs1 = timeCoef(0.015f); sweep1 = 0.8f;
                 r1 = 1.f; cr1 = timeCoef(0.0003f);
-                e2 = 0.4f; c2 = timeToCoef(0.3f * tomDecay);
-                lpA = onePoleCoef(3500.f);
-                tomShape = 0.7f; tomEven = 0.5f;
+                e2 = 0.5f; c2 = timeToCoef(0.04f);
+                lpA = onePoleCoef(5000.f);
                 break;
             }
             case kRim:
@@ -460,60 +513,53 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 break;
             case kClap:
                 render = rClap; level = clapLevel;
-                sA.set(1300.f * clapTone * t, 0.9f);
-                sB.set(1500.f * clapTone * t, 0.8f);
+                sA.set(1400.f * clapTone * t, 1.2f);
+                sB.set(750.f * clapTone * t, 0.8f);
                 clapSpace = std::max(64, static_cast<int>(clapSpreadSec * kSr));
-                clapTailAt = 2 * clapSpace + clapSpace / 2;
+                clapTailAt = 3 * clapSpace + clapSpace / 2; // four hands on the 909
                 e1 = 1.f; c1 = timeToCoef(0.04f); clapHand = 1.f;
                 c2 = timeToCoef(clapDecay);
-                c3 = timeToCoef(0.5f);
-                clapLong = 0.12f;
+                c3 = timeToCoef(1.1f);
+                clapLong = 0.25f; clapAir = 0.2f;
                 minLen = clapTailAt + 64;
                 break;
             case kBell: // ride
-                // On the real unit the ride and crash are short samples that end with a fade;
-                // here: metal + noise through bands, a slow decay, then a fade-out at the end.
-                render = rMetal909; level = rideLevel;
+            {
+                level = 0.28f * rideLevel;
                 for (int k = 0; k < 6; ++k) metalInc[k] = kRide909Hz[k] * t * kInvSr;
-                metalMix = 0.75f; noiseMix = 0.3f; rawMix = 0.12f;
-                sC.set(500.f * t, 1.3f);
-                sA.set((4500.f + 2000.f * rideTone) * t, 1.2f); bandA = 0.6f;
-                sB.set(7000.f * t, 1.2f); bandB = 0.9f + 0.6f * rideTone;
-                lpA = onePoleCoef(8500.f);
-                e1 = 1.f; c1 = timeToCoef(2.5f * rideDecay);
-                u = 0.f; ramp = 1.f / (rideDecay * kSr);
-                quant = 32.f;
+                const float tone = std::exp2((rideTone - 0.5f) * 0.6f);
+                startBank(kB909Ride, tone, t);
+                e1 = 1.f; c1 = timeToCoef(2.2f * rideDecay);
+                cliff = 1.f; u = 0.f; ramp = 1.f / (rideDecay * kSr);
+                cxf = timeToCoef(0.1f); bankGain = 2.2f;
+                startModes(kM909Ride, rideDecay, tone * t, kRideModeGain);
                 break;
+            }
             case kClosedHat: case kOpenHat:
-                render = rHat909; level = hatLevel;
+            {
+                const bool closed = d == kClosedHat;
+                level = (closed ? 0.4f : 0.26f) * hatLevel;
                 for (int k = 0; k < 6; ++k) metalInc[k] = kMetal909Hz[k] * 1.6f * t * kInvSr;
-                sC.set(300.f * t, 1.3f);
-                sB.set(3200.f * hatTone * t, 1.2f);
-                if (d == kClosedHat)
-                {
-                    e1 = 1.f; c1 = timeToCoef(2.f * hatClosed);
-                    u = 0.f; ramp = 1.f / (hatClosed * kSr);
-                    ++gHatChoke;
-                }
-                else
-                {
-                    e1 = 1.f; c1 = timeToCoef(2.f * hatOpen);
-                    u = 0.f; ramp = 1.f / (hatOpen * kSr);
-                }
+                startBank(closed ? kB909Closed : kB909Open, hatTone, t);
+                const float len = closed ? hatClosed : hatOpen;
+                e1 = 1.f; c1 = timeToCoef(len);
+                cxf = timeToCoef((closed ? 0.5f : 0.4f) * len); bankGain = 2.2f;
+                startModes(kM909Hat, len * (0.75f / 0.7f), hatTone * t, closed ? kHatModeGain * 0.6f : kHatModeGain);
+                if (closed) ++gHatChoke;
                 chokeTag = gHatChoke;
-                quant = 32.f;
                 break;
+            }
             case kCymbal: // crash
-                render = rMetal909; level = cymLevel;
+                level = 0.45f * cymLevel;
                 for (int k = 0; k < 6; ++k) metalInc[k] = kMetal909Hz[k] * t * kInvSr;
-                metalMix = 0.5f; noiseMix = 0.6f; rawMix = 0.45f;
-                sC.set(400.f * t, 1.3f);
-                sA.set(4500.f * t, 1.2f); bandA = 0.5f + 0.5f * (1.f - cymTone);
-                sB.set(7000.f * t, 1.2f); bandB = 0.6f + 0.6f * cymTone;
-                lpA = onePoleCoef(6500.f + 4000.f * cymTone);
-                e1 = 1.f; c1 = timeToCoef(3.f * cymDecay);
-                u = 0.f; ramp = 1.f / (cymDecay * kSr);
-                quant = 32.f;
+                {
+                    const float tone = std::exp2((cymTone - 0.5f) * 0.6f);
+                    startBank(kB909Crash, tone, t);
+                    e1 = 1.f; c1 = timeToCoef(2.4f * cymDecay);
+                    cliff = 1.f; u = 0.f; ramp = 1.f / (cymDecay * kSr);
+                    cxf = timeToCoef(0.3f); bankGain = 2.2f;
+                    startModes(kM909Crash, cymDecay, tone * t, kCrashModeGain);
+                }
                 break;
             default:
                 render = rNone;
@@ -541,7 +587,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 break;
             case kSnare:
                 // One oscillator gliding from about 300 to 210 Hz, plus band-passed noise.
-                render = rSnare; level = snareLevel;
+                render = rSnare; level = 0.75f * snareLevel;
                 inc1 = 210.f * t * snareTune * kInvSr;
                 inc2 = 0.f;
                 sweep1 = 0.45f; s1 = 1.f; cs1 = timeCoef(0.012f);
@@ -549,49 +595,53 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 e3 = 1.f; c3 = timeToCoef(snareDecay);
                 r1 = 1.f; cr1 = timeCoef(0.0002f);
                 sA.set(1500.f * t, 1.1f);
-                lpA = onePoleCoef((4500.f + 4000.f * snareTone) * t);
-                snareNoiseGain = 2.2f;
+                lpA = onePoleCoef((5500.f + 4000.f * snareTone) * t);
+                snareNoiseGain = 2.8f;
                 break;
             case kLowTom: case kHiTom:
             {
-                // Low tom glides down slowly (about 190 to 131 Hz); high tom is steady.
+                // Measured: low tom glides down slowly (about 160 to 131 Hz), high tom is steady
+                // at about 204 Hz with a second, quieter oscillator near 0.63x (like the 909's).
                 const bool low = d == kLowTom;
-                render = rTom; level = tomLevel;
-                inc1 = (low ? 131.f : 205.f) * t * tomTune * kInvSr;
+                render = rTom909; level = 1.1f * tomLevel;
+                inc1 = (low ? 131.f : 204.f) * t * tomTune * kInvSr;
+                inc2 = 0.63f * inc1;
                 e1 = 1.f; c1 = timeToCoef(tomDecay * (low ? 1.f : 0.93f));
-                s1 = 1.f; cs1 = timeCoef(low ? 0.06f : 0.01f); sweep1 = low ? 0.45f : 0.25f;
+                s1 = 1.f; cs1 = timeCoef(low ? 0.06f : 0.01f); sweep1 = low ? 0.25f : 0.03f;
                 r1 = 1.f; cr1 = timeCoef(0.0002f);
-                ph[0] = 0.5f;
-                tomShape = 0.4f;
-                e2 = 0.12f; c2 = timeToCoef(0.08f); lpA = onePoleCoef(3000.f);
+                tomDrive = 0.4f; tom2Level = low ? 0.03f : 0.15f; tomNorm = 2.6f;
+                e2 = 0.05f; c2 = timeToCoef(0.03f); lpA = onePoleCoef(3000.f);
                 break;
             }
             case kClosedHat: case kOpenHat:
-                render = rHat; level = hatLevel;
-                for (int k = 0; k < 6; ++k) metalInc[k] = kMetalHz[k] * 1.05f * t * kInvSr;
-                sA.set(6000.f * hatTone * t, 1.0f);
-                sB.set(4600.f * hatTone * t, 1.3f);
-                if (d == kClosedHat)
+            {
+                level = 0.45f * hatLevel;
+                for (int k = 0; k < 6; ++k) metalInc[k] = kMetal606Hz[k] * t * kInvSr;
+                const bool closed = d == kClosedHat;
+                startBank(closed ? kB606Closed : kB606Open, hatTone, t);
+                bankGain = 2.2f;
+                if (closed)
                 {
-                    e1 = 1.f; c1 = timeToCoef(hatClosed);
+                    e1 = 1.f; c1 = timeToCoef(hatClosed); cxf = timeToCoef(0.05f);
                     ++gHatChoke;
                 }
                 else
                 {
-                    e1 = e2 = 1.f; u = 0.f; ramp = 1.f / (hatOpen * kSr);
+                    // Measured: holds up (about -10 dB over 0.4 s), then cuts off.
+                    e1 = 1.f; c1 = timeToCoef(4.f * hatOpen); cxf = timeToCoef(0.1f);
+                    cliff = 1.f; u = 0.f; ramp = 1.f / (hatOpen * kSr);
                 }
                 chokeTag = gHatChoke;
                 break;
+            }
             case kCymbal:
-                // A loud bright first ~100 ms, then a long quiet shimmer.
-                render = rCymbal; level = cymLevel;
-                for (int k = 0; k < 6; ++k) metalInc[k] = kMetalHz[k] * 1.05f * t * kInvSr;
-                sA.set(4200.f * t, 0.8f);
-                sB.set(6200.f * t, 1.1f);
-                sC.set(2600.f * t, 1.3f);
+                // A loud bright first ~150 ms, then a long darker ring.
+                level = 0.33f * cymLevel;
+                for (int k = 0; k < 6; ++k) metalInc[k] = kMetal606Hz[k] * t * kInvSr;
+                startBank(kB606Cymbal, std::exp2((cymTone - 0.5f) * 0.6f), t);
                 e1 = 1.f; c1 = timeToCoef(1.3f * cymDecay);
-                e2 = 1.f; c2 = timeToCoef(0.25f + 0.15f * (1.f - cymTone));
-                cymLo = 0.12f; cymTail = 0.13f;
+                e2 = 1.f; c2 = timeToCoef(0.12f); aFast = 0.2f;
+                cxf = timeToCoef(0.15f); bankGain = 2.2f;
                 break;
             default:
                 render = rNone;
@@ -644,7 +694,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             f2 += lpA * (f1 - f2);
             s += snareNoiseGain * snappyAmt * f2 * e3;
             out[n] = s;
-            e1 *= c1; e2 *= c2; e3 *= c3; r1 *= cr1;
+            e1 *= c1; e2 *= c2; e3 *= c3; c3 *= c3k; r1 *= cr1;
         }
     }
 
@@ -704,14 +754,23 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             if (n0 < clapTailAt)
             {
                 if (n0 % clapSpace == 0) e1 = clapHand; // next hand
-                s = bp * e1;
+                s = (bp + clapAir * w) * e1;
                 e1 *= c1;
             }
             else
             {
                 if (n0 == clapTailAt) { e2 = 1.f; e3 = clapLong; e1 = 0.f; } // room tail
                 svB.tick(w, sB.g, sB.k, sB.a1, bp2, hp2);
-                s = 0.6f * bp * e2 + bp2 * e3;
+                if (clapAir > 0.f)
+                {
+                    // 909: bright short tail plus a dark long one
+                    f1 += 0.16f * (bp2 - f1);
+                    s = (0.6f * bp + clapAir * w) * e2 + f1 * e3;
+                }
+                else
+                {
+                    s = 0.6f * bp * e2 + bp2 * e3;
+                }
                 e2 *= c2; e3 *= c3;
             }
             out[n] = 1.7f * s;
@@ -752,6 +811,22 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
         }
     }
 
+    void renderTom909(float* out)
+    {
+        for (int n = 0; n < kAudioBufferSize; ++n)
+        {
+            const float bend = 1.f + sweep1 * s1;
+            ph[0] += inc1 * bend; if (ph[0] >= 1.f) ph[0] -= 1.f;
+            ph[1] += inc2 * bend; if (ph[1] >= 1.f) ph[1] -= 1.f;
+            const float x = fastTanh(tomDrive * sin2pi(ph[0])) + tom2Level * fastTanh(tomDrive * sin2pi(ph[1]));
+            float s = tomNorm * x * e1 * (1.f - r1);
+            f1 += lpA * (noise() - f1);
+            s += f1 * e2;
+            out[n] = s;
+            e1 *= c1; e2 *= c2; s1 *= cs1; r1 *= cr1;
+        }
+    }
+
     void renderKick909(float* out)
     {
         for (int n = 0; n < kAudioBufferSize; ++n)
@@ -770,51 +845,83 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
         }
     }
 
-    // Metal + noise through a high-pass, a mid band and a high band; quantized to a few bits
-    // like the 909's sampled cymbals.
-    void renderMetal909(float* out)
+    void startBank(BankId id, float tone, float t)
     {
-        for (int n = 0; n < kAudioBufferSize; ++n)
-        {
-            const float x = metalMix * metal() + noiseMix * noise();
-            float bp, hp, bpA2, hpA2, bpB, hpB;
-            svC.tick(x, sC.g, sC.k, sC.a1, bp, hp);
-            svA.tick(hp, sA.g, sA.k, sA.a1, bpA2, hpA2);
-            svB.tick(hp, sB.g, sB.k, sB.a1, bpB, hpB);
-            float y = rawMix * hp + bandA * bpA2 + bandB * hpB;
-            if (quant > 0.f) y = std::round(y * quant) / quant;
-            f1 += lpA * (y - f1);
-            y = f1;
-            // slow decay, then the end of the "sample" fades away (1 - u^2)
-            u = std::min(1.f, u + ramp);
-            const float end = 1.f - u * u;
-            out[n] = cymGain * 0.8f * y * e1 * end;
-            e1 *= c1;
-            if (u >= 1.f) e1 = 0.f;
-        }
-        e2 = e3 = 0.f;
+        bank = &kBanks[id];
+        render = rBank;
+        hpC.set(bank->hp * t, 1.3f);
+        for (int i = 0; i < 7; ++i) bankC[i].set(kBankHz[i] * tone * t, 0.9f);
+        for (auto& b : bankS) b.reset();
+        hp1.reset(); hp2.reset();
+        xf = 1.f; e2 = 0.f; aFast = 0.f; cliff = 0.f; modeGain = 0.f;
     }
 
-    void renderHat909(float* out)
+    void startModes(ModeId id, float len, float tune, float gain)
     {
+        const ModeSet& m = kModes[id];
+        const float scale = len / kModeRefLen[id];
+        modeGain = gain;
+        for (int i = 0; i < 24; ++i)
+        {
+            const float w = 2.f * kPi * std::min(m.hz[i] * tune, 0.45f * kSr) * kInvSr;
+            const float r = timeToCoef(m.t60[i] * scale);
+            mA1[i] = 2.f * r * std::cos(w);
+            mA2[i] = -r * r;
+            // start the mode at amplitude A with a spread of phases: y[0] = A sin(p), y[-1] = A sin(p - w) / r
+            const float amp = std::pow(10.f, m.db[i] / 20.f), phase = 2.f * kPi * static_cast<float>(i) * 0.137f;
+            mY1[i] = amp * std::sin(phase);
+            mY2[i] = amp * std::sin(phase - w) / r;
+        }
+    }
+
+    void renderBank(float* out)
+    {
+        const BankSpec& b = *bank;
         const bool open = drum == kOpenHat;
         for (int n = 0; n < kAudioBufferSize; ++n)
         {
-            const float x = 0.6f * metal() + 0.5f * noise();
-            float bp, hp, bp2, hp2;
-            svC.tick(x, sC.g, sC.k, sC.a1, bp, hp);
-            svB.tick(hp, sB.g, sB.k, sB.a1, bp2, hp2);
-            float y = 0.35f * hp + hp2;
-            y = std::round(y * quant) / quant;
-            f1 += 0.42f * (y - f1); // top end rolls off near 7 kHz
+            const float x = b.metal * metal() + noise();
+            float bp, hp, hpo;
+            hp1.tick(x, hpC.g, hpC.k, hpC.a1, bp, hp);
+            hp2.tick(hp, hpC.g, hpC.k, hpC.a1, bp, hpo);
+            float y = 0.f;
+            for (int i = 0; i < 7; ++i)
+            {
+                const float g = b.late[i] + (b.early[i] - b.late[i]) * xf;
+                if (g == 0.f) continue;
+                float bpi, hpi;
+                bankS[i].tick(hpo, bankC[i].g, bankC[i].k, bankC[i].a1, bpi, hpi);
+                y += g * bpi;
+            }
+            xf *= cxf;
+            float env = aFast * e2 + (1.f - aFast) * e1;
+            float ring = 0.f;
+            if (modeGain > 0.f)
+            {
+                for (int i = 0; i < 24; ++i)
+                {
+                    const float yn = mA1[i] * mY1[i] + mA2[i] * mY2[i];
+                    mY2[i] = mY1[i];
+                    mY1[i] = yn;
+                    ring += yn;
+                }
+            }
+            float cliffEnv = 1.f;
+            if (cliff > 0.f)
+            {
+                // flat, then a quick cut at the end (606 open hat; the 909 crash/ride samples end)
+                u = std::min(1.f, u + ramp);
+                const float u2 = u * u, u4 = u2 * u2;
+                cliffEnv = 1.f - u4 * u4;
+                if (u >= 1.f) { e1 = e2 = 0.f; modeGain = 0.f; }
+            }
             e3 = (open && choking) ? std::max(0.f, e3 - 1.f / (0.006f * kSr)) : 1.f;
-            u = std::min(1.f, u + ramp);
-            const float env = e1 * (1.f - u * u) * e3;
-            if (e3 <= 0.f || u >= 1.f) e1 = 0.f;
-            out[n] = hatGain * 0.55f * f1 * env;
-            e1 *= c1;
+            if (e3 <= 0.f) e1 = e2 = 0.f;
+            float o = bankGain * y * env + modeGain * ring;
+            if (cliff > 0.f) o *= cliffEnv;
+            out[n] = o * e3;
+            e1 *= c1; e2 *= c2;
         }
-        e2 = e3 = 0.f;
     }
 
     inline float metal()
@@ -836,7 +943,9 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
         for (int n = 0; n < kAudioBufferSize; ++n)
         {
             float bp, hp, bp2, hp2;
-            svA.tick(metal(), sA.g, sA.k, sA.a1, bp, hp);
+            // The real 808's metal is far from clean: oscillator jitter and leakage fill the gaps
+            // between the square harmonics (measured lines only ~20 dB above the floor).
+            svA.tick(metal() + kMetalHash * noise(), sA.g, sA.k, sA.a1, bp, hp);
             svB.tick(hp, sB.g, sB.k, sB.a1, bp2, hp2);
             float env;
             if (open)
@@ -870,7 +979,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
         const float lo = 0.2f - 0.08f * cymTone, hi = 0.7f + 0.6f * cymTone;
         for (int n = 0; n < kAudioBufferSize; ++n)
         {
-            const float m = metal();
+            const float m = metal() + kMetalHash * noise();
             float bpA, hpA2, bpB, hpB, bpC, hpC;
             svC.tick(m, sC.g, sC.k, sC.a1, bpC, hpC);
             svA.tick(hpC, sA.g, sA.k, sA.a1, bpA, hpA2);
@@ -907,11 +1016,17 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
     std::array<float, 6> ph{}, metalInc{};
     float e1 = 0.f, e2 = 0.f, e3 = 0.f, c1 = 0.f, c2 = 0.f, c3 = 0.f;
     float s1 = 0.f, s2 = 0.f, cs1 = 0.f, cs2 = 0.f, sweep1 = 0.f, sweep2 = 0.f, r1 = 0.f, cr1 = 0.f;
-    float snareNoiseGain = 2.2f, snappyAmt = 0.6f, rimDrive = 4.f, clapLong = 0.1f, metalMix = 0.5f, noiseMix = 0.5f, bandA = 1.f, bandB = 1.f, rawMix = 0.15f, tomEven = 0.f, quant = 0.f, cymLo = 1.f, cymTail = 0.f;
+    float snareNoiseGain = 2.2f, snappyAmt = 0.6f, rimDrive = 4.f, clapLong = 0.1f, metalMix = 0.5f, noiseMix = 0.5f, bandA = 1.f, bandB = 1.f, rawMix = 0.15f, tomEven = 0.f, c3k = 1.f, clapAir = 0.f, tomDrive = 2.2f, tom2Level = 0.55f, tomNorm = 0.6f, quant = 0.f, cymLo = 1.f, cymTail = 0.f;
     int holdLeft = 0;
     float u = 0.f, tomShape = 0.f, clickAmp = 0.f, clickLp = 0.f, kickSat = 0.f, ramp = 0.f;
     float f1 = 0.f, f2 = 0.f, f3 = 0.f, f4 = 0.f, lpA = 1.f, lpB = 1.f, hpA = 0.f, clapHand = 0.62f, rimMix2 = 0.9f, hatShape = 0.f;
-    SvfCoef sA, sB, sC;
+    SvfCoef sA, sB, sC, hpC;
+    std::array<SvfCoef, 7> bankC{};
+    std::array<Svf, 7> bankS{};
+    Svf hp1, hp2;
+    const BankSpec* bank = &kBanks[0];
+    float xf = 0.f, cxf = 0.f, aFast = 0.f, cliff = 0.f, bankGain = 1.f, modeGain = 0.f;
+    std::array<float, 24> mY1{}, mY2{}, mA1{}, mA2{};
     Svf svA, svB, svC;
     float toneZ = 0.f;
     float gainL = 1.f, gainR = 1.f;
@@ -1060,12 +1175,12 @@ void Kit8SynthVoice::buildMetadata(Machine machine, Patch::Metadata& metadata)
     {
         // Measured 909 decays and pitch fall.
         setDef(P::kKickDecay, 0.3f); setDef(P::kKickSweep, 0.3f); setDef(P::kKickTone, 0.5f);
-        setDef(P::kSnareDecay, 0.28f); setDef(P::kSnareTone, 0.5f); setDef(P::kSnareSnappy, 0.6f);
-        setDef(P::kTomDecay, 0.55f); setDef(P::kClapDecay, 0.15f); setDef(P::kClapSpread, 0.6f);
+        setDef(P::kSnareDecay, 0.34f); setDef(P::kSnareTone, 0.5f); setDef(P::kSnareSnappy, 0.6f);
+        setDef(P::kTomDecay, 0.9f); setDef(P::kClapDecay, 0.12f); setDef(P::kClapSpread, 0.6f);
         setDef(P::kRimLevel, 0.6f);
-        setDef(P::kHatClosed, 0.09f); setDef(P::kHatOpen, 0.45f);
-        setDef(P::kCymDecay, 1.1f); setDef(P::kCymTone, 0.5f); setDef(P::kCymLevel, 0.55f);
-        setDef(P::kRideDecay, 1.0f);
+        setDef(P::kHatClosed, 0.15f); setDef(P::kHatOpen, 0.55f);
+        setDef(P::kCymDecay, 1.25f); setDef(P::kCymTone, 0.5f); setDef(P::kCymLevel, 0.55f);
+        setDef(P::kRideDecay, 0.95f);
         metadata.layoutFlat = Patch::Metadata::EditorLayout{
             .sections = {
               sec("Kick", "Kick", range(P::kKickLevel, P::kKickSweep)),
@@ -1085,7 +1200,7 @@ void Kit8SynthVoice::buildMetadata(Machine machine, Patch::Metadata& metadata)
         setDef(P::kKickDecay, 0.25f); setDef(P::kKickSweep, 0.3f); setDef(P::kKickTone, 0.2f);
         setDef(P::kSnareDecay, 0.19f); setDef(P::kSnareTone, 0.4f);
         setDef(P::kTomDecay, 0.28f);
-        setDef(P::kHatClosed, 0.12f); setDef(P::kHatOpen, 0.48f);
+        setDef(P::kHatClosed, 0.11f); setDef(P::kHatOpen, 0.48f);
         setDef(P::kCymDecay, 1.4f);
         metadata.layoutFlat = Patch::Metadata::EditorLayout{
             .sections = {
