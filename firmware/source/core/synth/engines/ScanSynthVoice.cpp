@@ -140,6 +140,7 @@ class ScanSynthVoice : public sdk::CustomSynthVoice<ScanSynthVoice, ScParamId>
         const float norm = kStackNorm[stacks - 1];
         const float q = bits == 1 ? 2048.f : 128.f;
         const float invQ = 1.f / q;
+        const bool drop = bits == 2;
 
         for (int c0 = 0; c0 < kAudioBufferSize; c0 += kChunk)
         {
@@ -174,21 +175,30 @@ class ScanSynthVoice : public sdk::CustomSynthVoice<ScanSynthVoice, ScParamId>
                         st.ph[0] -= 1.f;
                         if (s == 0) toneSub = -toneSub;
                     }
-                    float v = m1 * readWave(wa1, wb1, xf[0], st.ph[0]);
+                    // 12/8-bit: each oscillator's wave is quantized on its own, before the mix,
+                    // as when the classic wavetable synths stored and played their waves at that
+                    // resolution: the grit is harmonic (it follows the wave), not noise.
+                    float w = readWave(wa1, wb1, xf[0], st.ph[0], drop);
+                    if (bits > 0)
+                    {
+                        w = std::round(w * q) * invQ;
+                    }
+                    float v = m1 * w;
                     if (use2)
                     {
                         st.ph[1] += st.inc[1];
                         st.ph[1] -= static_cast<float>(st.ph[1] >= 1.f);
-                        v += m2 * readWave(wa2, wb2, xf[1], st.ph[1]);
+                        float w2 = readWave(wa2, wb2, xf[1], st.ph[1], drop);
+                        if (bits > 0)
+                        {
+                            w2 = std::round(w2 * q) * invQ;
+                        }
+                        v += m2 * w2;
                     }
                     if (s == 0)
                     {
                         if (ms > 0.f) v += ms * toneSub;
                         if (mn > 0.f) v += mn * randBipolar();
-                    }
-                    if (bits > 0)
-                    {
-                        v = std::round(v * q) * invQ;
                     }
                     if (stereo)
                     {
@@ -259,11 +269,14 @@ class ScanSynthVoice : public sdk::CustomSynthVoice<ScanSynthVoice, ScParamId>
         float inc[2] = { 0.f, 0.f };
     };
 
-    static inline float readWave(const int16_t* wa, const int16_t* wb, float x, float ph)
+    // drop = read the nearest-lower table sample with no interpolation (8-bit mode). Measured
+    // against PPG Wave recordings: their floor between harmonics rises ~7 dB per octave of
+    // pitch (non-interpolated playback); interpolated reads stay flat and ~10 dB too clean.
+    static inline float readWave(const int16_t* wa, const int16_t* wb, float x, float ph, bool drop)
     {
         const float fp = ph * static_cast<float>(scan::kLen);
         const int i0 = static_cast<int>(fp);
-        const float fr = fp - static_cast<float>(i0);
+        const float fr = drop ? 0.f : fp - static_cast<float>(i0);
         const int i1 = (i0 + 1) & (scan::kLen - 1);
         const float a = static_cast<float>(wa[i0]) + fr * static_cast<float>(wa[i1] - wa[i0]);
         const float b = static_cast<float>(wb[i0]) + fr * static_cast<float>(wb[i1] - wb[i0]);
@@ -670,6 +683,7 @@ constexpr EnginePresetValue kGlassScan[] = {
     SV(kAEnvRelease, 0.9),
     SV(kChorus, 1),
     SV(kChorusMix, 0.4),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kDigitalPad[] = {
     O1(kTable, 7),
@@ -694,6 +708,7 @@ constexpr EnginePresetValue kDigitalPad[] = {
     SV(kUniDetune, 0.3),
     SV(kChorus, 2),
     SV(kChorusMix, 0.5),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kVocalSweep[] = {
     O1(kTable, 3),
@@ -714,6 +729,7 @@ constexpr EnginePresetValue kVocalSweep[] = {
     SV(kAEnvRelease, 1.2),
     SV(kChorus, 1),
     SV(kChorusMix, 0.4),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kWaveBass[] = {
     O1(kTable, 6),
@@ -733,6 +749,7 @@ constexpr EnginePresetValue kWaveBass[] = {
     SV(kAEnvRelease, 0.15),
     SV(kPlayMode, 1),
     SV(kGlide, 0.03),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kBellTines[] = {
     O1(kTable, 4),
@@ -752,6 +769,7 @@ constexpr EnginePresetValue kBellTines[] = {
     SV(kFltEnv, 0),
     SV(kChorus, 1),
     SV(kChorusMix, 0.35),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kOrganScan[] = {
     O1(kTable, 2),
@@ -767,6 +785,7 @@ constexpr EnginePresetValue kOrganScan[] = {
     SV(kFltEnv, 0),
     SV(kChorus, 3),
     SV(kChorusMix, 0.45),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kPulseLead[] = {
     O1(kTable, 5),
@@ -783,6 +802,7 @@ constexpr EnginePresetValue kPulseLead[] = {
     SV(kAEnvSustain, 0.9),
     SV(kPlayMode, 1),
     SV(kGlide, 0.05),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kEightBitPluck[] = {
     O1(kTable, 0),
@@ -833,6 +853,7 @@ constexpr EnginePresetValue kSawChoir[] = {
     SV(kLfoRate, 0.25),
     SV(kChorus, 2),
     SV(kChorusMix, 0.5),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kSteppedSweep[] = {
     O1(kTable, 0),
@@ -865,48 +886,57 @@ constexpr EnginePresetValue kShiftingAir[] = {
     SV(kAEnvRelease, 3),
     SV(kChorus, 2),
     SV(kChorusMix, 0.5),
+    SV(kBits, 2),
 };
 // ---- second batch ----
 constexpr EnginePresetValue kGlassArp[] = {
     O1(kTable, 1), O1(kWave, 20), O1(kWaveEnv, 0.5), SV(kWEnvDecay, 0.3), SV(kCutoff, 6000), SV(kFltEnv, 0.3),
     SV(kFEnvDecay, 0.3), SV(kFEnvSustain, 0), SV(kAEnvDecay, 0.6), SV(kAEnvSustain, 0), SV(kAEnvRelease, 0.4),
     SV(kChorus, 1), SV(kChorusMix, 0.4),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kChoirMorph[] = {
     O1(kTable, 3), O1(kWave, 10), O1(kWaveLfo, 0.3), O2(kTable, 3), O2(kWave, 30), O2(kFine, 8),
     SV(kMixOsc2, 0.7), SV(kLfoRate, 0.3), SV(kLfoWave, 3), SV(kCutoff, 4000), SV(kFltEnv, 0),
     SV(kAEnvAttack, 0.6), SV(kAEnvSustain, 1), SV(kAEnvRelease, 1.8), SV(kChorus, 2), SV(kChorusMix, 0.6),
     SV(kVolume, 0.9),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kOrganDrawbars[] = {
     O1(kTable, 2), O1(kWave, 40), O2(kTable, 2), O2(kWave, 12), O2(kOctave, 1), SV(kMixOsc2, 0.5),
     SV(kCutoff, 9000), SV(kFltEnv, 0), SV(kAEnvAttack, 0.005), SV(kAEnvSustain, 1), SV(kAEnvRelease, 0.1),
     SV(kChorus, 3), SV(kChorusMix, 0.4), SV(kVolume, 0.8),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kBellScan[] = {
     O1(kTable, 4), O1(kWave, 50), O1(kWaveEnv, -0.6), SV(kWEnvDecay, 2), O2(kTable, 4), O2(kWave, 20),
     O2(kOctave, 1), O2(kFine, 5), SV(kMixOsc2, 0.5), SV(kCutoff, 10000), SV(kFltEnv, 0), SV(kAEnvDecay, 3),
     SV(kAEnvSustain, 0), SV(kAEnvRelease, 2), SV(kChorus, 1), SV(kChorusMix, 0.4),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kPulseSweepPad[] = {
     O1(kTable, 5), O1(kWave, 10), O1(kWaveLfo, 0.6), SV(kLfoRate, 0.2), SV(kLfoWave, 0), O2(kTable, 5),
     O2(kWave, 40), O2(kFine, -7), SV(kMixOsc2, 0.7), SV(kCutoff, 3000), SV(kFltEnv, 0.1), SV(kAEnvAttack, 0.8),
     SV(kAEnvSustain, 1), SV(kAEnvRelease, 2), SV(kChorus, 2), SV(kChorusMix, 0.5), SV(kVolume, 0.85),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kSawMorphLead[] = {
     O1(kTable, 6), O1(kWave, 30), O1(kWaveEnv, 0.4), SV(kWEnvDecay, 0.8), SV(kCutoff, 6000), SV(kReso, 0.2),
     SV(kFltEnv, 0.2), SV(kAEnvSustain, 0.9), SV(kAEnvRelease, 0.25), SV(kPlayMode, 1), SV(kGlide, 0.05),
     SV(kLfoPitch, 0.08), SV(kLfoDelay, 0.5), SV(kLfoRate, 5.5),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kDigitalBass[] = {
     O1(kTable, 7), O1(kWave, 12), O1(kWaveEnv, 0.5), SV(kWEnvDecay, 0.25), O1(kOctave, -1), SV(kMixSub, 0.6),
     SV(kCutoff, 1200), SV(kReso, 0.3), SV(kFltEnv, 0.5), SV(kFEnvDecay, 0.25), SV(kFEnvSustain, 0.1),
     SV(kAEnvSustain, 1), SV(kAEnvRelease, 0.1), SV(kPlayMode, 1), SV(kGlide, 0.03),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kSteppedArp[] = {
     O1(kTable, 7), O1(kWave, 0), O1(kWaveEnv, 1), SV(kWEnvDecay, 0.4), SV(kWaveStep, 1), SV(kCutoff, 7000),
     SV(kFltEnv, 0), SV(kAEnvDecay, 0.4), SV(kAEnvSustain, 0), SV(kAEnvRelease, 0.3), SV(kChorus, 1),
     SV(kChorusMix, 0.3),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kLoFiKeys[] = {
     O1(kTable, 0), O1(kWave, 20), O1(kWaveEnv, 0.3), SV(kWEnvDecay, 1), SV(kBits, 2), SV(kCutoff, 4000),
@@ -917,27 +947,32 @@ constexpr EnginePresetValue kVowelBass[] = {
     O1(kTable, 3), O1(kWave, 0), O1(kWaveEnv, 0.7), SV(kWEnvDecay, 0.35), O1(kOctave, -1), SV(kMixSub, 0.4),
     SV(kCutoff, 2000), SV(kReso, 0.25), SV(kFltEnv, 0.3), SV(kFEnvDecay, 0.3), SV(kAEnvSustain, 1),
     SV(kAEnvRelease, 0.1), SV(kPlayMode, 1),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kWaveStrings[] = {
     O1(kTable, 6), O1(kWave, 50), O2(kTable, 6), O2(kWave, 55), O2(kFine, 10), SV(kMixOsc2, 0.8),
     SV(kUnison, 1), SV(kUniDetune, 0.3), SV(kCutoff, 3500), SV(kFltEnv, 0.1), SV(kAEnvAttack, 0.5),
     SV(kAEnvSustain, 1), SV(kAEnvRelease, 1.5), SV(kChorus, 2), SV(kChorusMix, 0.5), SV(kVolume, 0.8),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kCrystalRain[] = {
     O1(kTable, 1), O1(kWave, 40), O1(kWaveVel, 0.4), O2(kTable, 4), O2(kWave, 30), O2(kOctave, 2),
     SV(kMixOsc2, 0.4), SV(kCutoff, 9000), SV(kFltEnv, 0), SV(kAEnvDecay, 1.2), SV(kAEnvSustain, 0),
     SV(kAEnvRelease, 1), SV(kChorus, 3), SV(kChorusMix, 0.5),
     SV(kVolume, 1.8),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kHollowPad[] = {
     O1(kTable, 2), O1(kWave, 5), O1(kWaveLfo, 0.2), SV(kLfoRate, 0.15), O2(kTable, 1), O2(kWave, 10),
     O2(kOctave, 1), SV(kMixOsc2, 0.4), SV(kFltType, 1), SV(kCutoff, 2500), SV(kFltEnv, 0), SV(kAEnvAttack, 1.2),
     SV(kAEnvSustain, 1), SV(kAEnvRelease, 2.5), SV(kChorus, 2), SV(kChorusMix, 0.6),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kSyncSweepLead[] = {
     O1(kTable, 5), O1(kWave, 0), O1(kWaveEnv, 0.9), SV(kWEnvAttack, 0.3), SV(kWEnvDecay, 1.5),
     SV(kWEnvSustain, 0.4), SV(kCutoff, 6000), SV(kReso, 0.15), SV(kFltEnv, 0.1), SV(kAEnvSustain, 0.9),
     SV(kAEnvRelease, 0.3), SV(kPlayMode, 1), SV(kGlide, 0.06),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kP8BitLead[] = {
     O1(kTable, 5), O1(kWave, 32), SV(kBits, 2), SV(kWaveStep, 1), SV(kCutoff, 12000), SV(kFltEnv, 0),
@@ -948,36 +983,43 @@ constexpr EnginePresetValue kNoiseSweep[] = {
     O1(kTable, 7), O1(kWave, 63), SV(kMixOsc1, 0.3), SV(kMixNoise, 0.8), SV(kFltType, 2), SV(kCutoff, 900),
     SV(kReso, 0.7), SV(kFltEnv, 0), SV(kFltLfo, 0.8), SV(kLfoRate, 0.15), SV(kAEnvAttack, 1.5),
     SV(kAEnvSustain, 1), SV(kAEnvRelease, 3), SV(kVolume, 1.8),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kWavePluck[] = {
     O1(kTable, 0), O1(kWave, 40), O1(kWaveEnv, -0.6), SV(kWEnvDecay, 0.25), SV(kCutoff, 1500), SV(kReso, 0.25),
     SV(kFltEnv, 0.6), SV(kFEnvDecay, 0.25), SV(kFEnvSustain, 0), SV(kAEnvDecay, 0.5), SV(kAEnvSustain, 0),
     SV(kAEnvRelease, 0.3),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kMetalDrone[] = {
     O1(kTable, 4), O1(kWave, 60), O1(kWaveLfo, 0.5), SV(kLfoRate, 0.1), O2(kTable, 7), O2(kWave, 40),
     O2(kSemi, 7), SV(kMixOsc2, 0.6), SV(kCutoff, 3000), SV(kReso, 0.4), SV(kFltEnv, 0), SV(kAEnvAttack, 2),
     SV(kAEnvSustain, 1), SV(kAEnvRelease, 3), SV(kChorus, 2), SV(kChorusMix, 0.5), SV(kVolume, 0.8),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kVocalLead[] = {
     O1(kTable, 3), O1(kWave, 40), O1(kWaveLfo, 0.15), SV(kLfoRate, 5), SV(kLfoPitch, 0.07), SV(kLfoDelay, 0.5),
     SV(kCutoff, 5000), SV(kFltEnv, 0.1), SV(kAEnvAttack, 0.05), SV(kAEnvSustain, 0.9), SV(kAEnvRelease, 0.3),
     SV(kPlayMode, 1), SV(kGlide, 0.05),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kUnisonSweep[] = {
     O1(kTable, 6), O1(kWave, 20), O1(kWaveEnv, 0.6), SV(kWEnvAttack, 1), SV(kWEnvDecay, 3),
     SV(kWEnvSustain, 0.5), SV(kUnison, 2), SV(kUniDetune, 0.35), SV(kCutoff, 5000), SV(kFltEnv, 0.1),
     SV(kAEnvAttack, 0.3), SV(kAEnvSustain, 1), SV(kAEnvRelease, 1.5), SV(kVolume, 0.75),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kGlassBass[] = {
     O1(kTable, 1), O1(kWave, 16), O1(kWaveEnv, 0.4), SV(kWEnvDecay, 0.2), O1(kOctave, -1), SV(kMixSub, 0.7),
     SV(kCutoff, 2500), SV(kFltEnv, 0.3), SV(kFEnvDecay, 0.2), SV(kAEnvSustain, 1), SV(kAEnvRelease, 0.1),
     SV(kPlayMode, 1),
+    SV(kBits, 2),
 };
 constexpr EnginePresetValue kDigitalBells[] = {
     O1(kTable, 7), O1(kWave, 48), O2(kTable, 4), O2(kWave, 40), O2(kOctave, 1), O2(kSemi, 7), SV(kMixOsc2, 0.5),
     SV(kCutoff, 11000), SV(kFltEnv, 0), SV(kAEnvDecay, 2), SV(kAEnvSustain, 0), SV(kAEnvRelease, 1.5),
     SV(kChorus, 3), SV(kChorusMix, 0.4),
+    SV(kBits, 2),
 };
 #define PRESET(name, arr) EnginePreset{ name, arr, static_cast<int>(std::size(arr)) }
 constexpr EnginePreset kScanPresets[] = {

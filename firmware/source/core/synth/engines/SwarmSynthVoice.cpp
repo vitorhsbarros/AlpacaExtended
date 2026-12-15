@@ -119,9 +119,26 @@ constexpr std::array<float, 8> kLfoSyncBeats = { 0.f, 0.25f, 0.5f, 1.f, 2.f, 4.f
 constexpr std::array<const char*, 2> kPlayModeNames = { "Retrig", "Legato" };
 constexpr std::array<const char*, 4> kUnisonNames = { "Off", "2", "3", "4" };
 
-// Relative detune of the 7 swarm saws (centre = 0), slightly uneven so the beating never
-// lines up. Original values.
-constexpr std::array<float, 7> kSwarmSpread = { -1.0f, -0.63f, -0.29f, 0.0f, 0.31f, 0.61f, 0.97f };
+// Relative detune of the 7 swarm saws (centre = 0). Spacing measured from recordings of the
+// classic late-90s supersaw (A. Szabo, "How to Emulate the Super Saw", 2010): the inner pair sits
+// close to the centre, the outer pairs much further out, and the sides are slightly uneven.
+constexpr std::array<float, 7> kSwarmSpread = { -1.0f, -0.5716f, -0.1775f, 0.0f, 0.1810f, 0.5650f, 0.9766f };
+// Detune knob (0..1) -> outer saw offset, the measured curve from the same study: gentle over
+// most of the range, then steep in the last tenth. At 100 % the outer saw is 11 % off pitch.
+inline float swarmDetuneCurve(float x)
+{
+    constexpr float c[12] = { 10028.7312f, -50818.8652f, 111363.4808f, -138150.6761f,
+                              106649.6679f, -53046.9642f, 17019.9518f, -3425.0836f,
+                              404.2703f,    -24.1878f,    0.6717f,      0.0030f };
+    float y = 0.f;
+    for (float k : c)
+    {
+        y = y * x + k;
+    }
+    return 0.11002f * std::clamp(y, 0.f, 1.f);
+}
+// Output trim of the swarm stack (keeps presets at their old loudness).
+constexpr float kSwarmOutGain = 0.68f;
 // Pan of each swarm saw: -1 left, +1 right.
 constexpr std::array<float, 7> kSwarmPan = { -0.9f, 0.7f, -0.45f, 0.0f, 0.5f, -0.7f, 0.9f };
 // Unison stack offsets (in detune units) and pans for 1..4 stacks.
@@ -289,9 +306,11 @@ class SwarmSynthVoice : public sdk::CustomSynthVoice<SwarmSynthVoice, SwParamId>
                                       0.03f,
                                       0.97f);
             }
-            const float swarmAmt = 0.075f * ctrl1 * ctrl1 + 0.004f * ctrl1;
-            const float centreGain = 1.0f - 0.45f * ctrl2;
-            const float sideGain = 0.75f * ctrl2 + 0.05f;
+            // Detune and Side (mix) follow the measured supersaw curves: the centre saw drops
+            // linearly while the six side saws rise along a curve.
+            const float swarmAmt = osc1Wave == Osc1Wave::kSwarm ? swarmDetuneCurve(ctrl1) : 0.f;
+            const float centreGain = 0.99785f - 0.55366f * ctrl2;
+            const float sideGain = (-0.73764f * ctrl2 + 1.2841f) * ctrl2 + 0.044372f;
             const float brightCoef = osc1Wave == Osc1Wave::kSaw
                                        ? std::min(1.f, 0.05f + 0.95f * ctrl1 * ctrl1)
                                        : 1.f;
@@ -302,15 +321,15 @@ class SwarmSynthVoice : public sdk::CustomSynthVoice<SwarmSynthVoice, SwParamId>
             const float fbRatio = 1.0f + std::round(ctrl2 * 6.f) * 0.5f;
             const float noiseColour = ctrl1;
             const float noisePitch = ctrl2;
-            const float hpCoef = 1.0f - std::min(0.5f, 2.f * kPi * osc1Freq * 0.6f * kInvSr);
+            const float hpCoef = 1.0f - std::min(0.5f, 2.f * kPi * osc1Freq * kInvSr);
 
             const bool useOsc2 = bal2 > 0.f || crossMod > 0.f;
             float swGainL[7], swGainR[7];
             for (int i = 0; i < 7; ++i)
             {
                 const float p = kSwarmPan[i];
-                swGainL[i] = i == 3 ? centreGain : sideGain * (1.f - p) * 0.7f;
-                swGainR[i] = i == 3 ? centreGain : sideGain * (1.f + p) * 0.7f;
+                swGainL[i] = i == 3 ? centreGain : sideGain * (1.f - p);
+                swGainR[i] = i == 3 ? centreGain : sideGain * (1.f + p);
             }
             const bool useXm = crossMod > 0.f;
             if (osc1Wave == Osc1Wave::kSwarm)
@@ -410,11 +429,12 @@ class SwarmSynthVoice : public sdk::CustomSynthVoice<SwarmSynthVoice, SwParamId>
                                     o1c = saw;
                                 }
                             }
-                            // Pitch-tracked high-pass keeps the stack's low end tight.
+                            // High-pass at the played pitch, as in the measured supersaw: it removes the
+                            // rumble below the fundamental and keeps the stack's low end tight.
                             st.hpL = st.hpL * hpCoef + o1L * (1.f - hpCoef);
                             st.hpR = st.hpR * hpCoef + o1R * (1.f - hpCoef);
-                            o1L = (o1L - 0.6f * st.hpL) * 0.7f;
-                            o1R = (o1R - 0.6f * st.hpR) * 0.7f;
+                            o1L = (o1L - st.hpL) * kSwarmOutGain;
+                            o1R = (o1R - st.hpR) * kSwarmOutGain;
                             break;
                         }
                         case Osc1Wave::kSaw:
@@ -1162,24 +1182,24 @@ using P = SwParamId;
 #define SV(id, v) SwarmPresetValue{ *P::id, static_cast<float>(v) }
 
 constexpr SwarmPresetValue kSwarmLead[] = {
-    SV(kOsc1Ctrl1, 0.5), SV(kOsc1Ctrl2, 0.75), SV(kCutoff, 5200), SV(kReso, 0.15), SV(kFltEnvDepth, 0.25),
+    SV(kOsc1Ctrl1, 0.679), SV(kOsc1Ctrl2, 0.75), SV(kCutoff, 5200), SV(kReso, 0.15), SV(kFltEnvDepth, 0.25),
     SV(kFEnvDecay, 0.6), SV(kAmpAttack, 0.004), SV(kAmpDecay, 0.3), SV(kAmpSustain, 0.9),
     SV(kAmpRelease, 0.3), SV(kUnison, 1), SV(kUniDetune, 0.2), SV(kLfo1Pitch, 0.08), SV(kLfo1Fade, 0.6),
     SV(kLfo1Rate, 5.5),
 };
 constexpr SwarmPresetValue kTrancePad[] = {
-    SV(kOsc1Ctrl1, 0.55), SV(kOsc1Ctrl2, 0.85), SV(kCutoff, 2200), SV(kReso, 0.12), SV(kFltEnvDepth, 0.3),
+    SV(kOsc1Ctrl1, 0.73), SV(kOsc1Ctrl2, 0.85), SV(kCutoff, 2200), SV(kReso, 0.12), SV(kFltEnvDepth, 0.3),
     SV(kFEnvAttack, 1.5), SV(kFEnvDecay, 2.0), SV(kFEnvSustain, 0.5), SV(kFEnvRelease, 2.0),
     SV(kAmpAttack, 0.8), SV(kAmpSustain, 1.0), SV(kAmpRelease, 2.2), SV(kLfo2Rate, 0.18),
     SV(kLfo2Filter, 0.12), SV(kTone, 1.5),
 };
 constexpr SwarmPresetValue kPluckStack[] = {
-    SV(kOsc1Ctrl1, 0.4), SV(kOsc1Ctrl2, 0.6), SV(kCutoff, 900), SV(kReso, 0.25), SV(kFltEnvDepth, 0.6),
+    SV(kOsc1Ctrl1, 0.571), SV(kOsc1Ctrl2, 0.6), SV(kCutoff, 900), SV(kReso, 0.25), SV(kFltEnvDepth, 0.6),
     SV(kFEnvAttack, 0.0), SV(kFEnvDecay, 0.4), SV(kFEnvSustain, 0.0), SV(kFEnvRelease, 0.3),
     SV(kAmpAttack, 0.0), SV(kAmpDecay, 0.6), SV(kAmpSustain, 0.0), SV(kAmpRelease, 0.35),
 };
 constexpr SwarmPresetValue kGateChords[] = {
-    SV(kOsc1Ctrl1, 0.45), SV(kOsc1Ctrl2, 0.7), SV(kFltType, 1), SV(kCutoff, 3200), SV(kReso, 0.2),
+    SV(kOsc1Ctrl1, 0.627), SV(kOsc1Ctrl2, 0.7), SV(kFltType, 1), SV(kCutoff, 3200), SV(kReso, 0.2),
     SV(kFltEnvDepth, 0.1), SV(kAmpAttack, 0.002), SV(kAmpSustain, 1.0), SV(kAmpRelease, 0.12),
     SV(kLfo1Wave, 2), SV(kLfo1Sync, 1), SV(kLfo1Amp, 1.0),
 };
@@ -1217,7 +1237,7 @@ constexpr SwarmPresetValue kNoiseWind[] = {
     SV(kAmpAttack, 1.0), SV(kAmpSustain, 1.0), SV(kAmpRelease, 2.0), SV(kVolume, 0.5),
 };
 constexpr SwarmPresetValue kMegaUnison[] = {
-    SV(kOsc1Ctrl1, 0.7), SV(kOsc1Ctrl2, 0.85), SV(kCutoff, 6500), SV(kReso, 0.1), SV(kFltEnvDepth, 0.15),
+    SV(kOsc1Ctrl1, 0.91), SV(kOsc1Ctrl2, 0.85), SV(kCutoff, 6500), SV(kReso, 0.1), SV(kFltEnvDepth, 0.15),
     SV(kAmpAttack, 0.01), SV(kAmpSustain, 0.95), SV(kAmpRelease, 0.5), SV(kUnison, 3), SV(kUniDetune, 0.35),
     SV(kPlayMode, 1), SV(kGlide, 0.04),
 };
@@ -1230,16 +1250,16 @@ constexpr SwarmPresetValue kCrossGrowl[] = {
 
 // ---- second batch ----
 constexpr SwarmPresetValue kSuperChords[] = {
-    SV(kOsc1Ctrl1, 0.6), SV(kOsc1Ctrl2, 0.8), SV(kCutoff, 4500), SV(kReso, 0.1), SV(kFltEnvDepth, 0.2), SV(kFEnvDecay, 0.5),
+    SV(kOsc1Ctrl1, 0.779), SV(kOsc1Ctrl2, 0.8), SV(kCutoff, 4500), SV(kReso, 0.1), SV(kFltEnvDepth, 0.2), SV(kFEnvDecay, 0.5),
     SV(kAmpAttack, 0.005), SV(kAmpSustain, 1.0), SV(kAmpRelease, 0.4), SV(kVolume, 0.8),
 };
 constexpr SwarmPresetValue kDreamPad[] = {
-    SV(kOsc1Ctrl1, 0.35), SV(kOsc1Ctrl2, 0.9), SV(kCutoff, 1800), SV(kReso, 0.15), SV(kFltEnvDepth, 0.25),
+    SV(kOsc1Ctrl1, 0.493), SV(kOsc1Ctrl2, 0.9), SV(kCutoff, 1800), SV(kReso, 0.15), SV(kFltEnvDepth, 0.25),
     SV(kFEnvAttack, 2.0), SV(kFEnvDecay, 3.0), SV(kFEnvSustain, 0.5), SV(kFEnvRelease, 2.5),
     SV(kAmpAttack, 1.2), SV(kAmpSustain, 1.0), SV(kAmpRelease, 2.5), SV(kLfo2Rate, 0.12), SV(kLfo2Filter, 0.15), SV(kVolume, 0.85),
 };
 constexpr SwarmPresetValue kRaveStab[] = {
-    SV(kOsc1Ctrl1, 0.55), SV(kOsc1Ctrl2, 0.75), SV(kCutoff, 1200), SV(kReso, 0.25), SV(kFltEnvDepth, 0.7),
+    SV(kOsc1Ctrl1, 0.73), SV(kOsc1Ctrl2, 0.75), SV(kCutoff, 1200), SV(kReso, 0.25), SV(kFltEnvDepth, 0.7),
     SV(kFEnvAttack, 0.0), SV(kFEnvDecay, 0.25), SV(kFEnvSustain, 0.0), SV(kAmpAttack, 0.0), SV(kAmpDecay, 0.4),
     SV(kAmpSustain, 0.0), SV(kAmpRelease, 0.25),
     SV(kVolume, 0.75),
@@ -1315,12 +1335,12 @@ constexpr SwarmPresetValue kSyncBass[] = {
     SV(kAmpSustain, 1.0), SV(kAmpRelease, 0.1), SV(kPlayMode, 1),
 };
 constexpr SwarmPresetValue kSlowSweepPad[] = {
-    SV(kOsc1Ctrl1, 0.5), SV(kOsc1Ctrl2, 0.8), SV(kCutoff, 600), SV(kReso, 0.35), SV(kFltEnvDepth, 0.6),
+    SV(kOsc1Ctrl1, 0.679), SV(kOsc1Ctrl2, 0.8), SV(kCutoff, 600), SV(kReso, 0.35), SV(kFltEnvDepth, 0.6),
     SV(kFEnvAttack, 3.0), SV(kFEnvDecay, 4.0), SV(kFEnvSustain, 0.6), SV(kFEnvRelease, 3.0),
     SV(kAmpAttack, 1.5), SV(kAmpSustain, 1.0), SV(kAmpRelease, 3.0), SV(kVolume, 0.85),
 };
 constexpr SwarmPresetValue kTranceGate[] = {
-    SV(kOsc1Ctrl1, 0.6), SV(kOsc1Ctrl2, 0.85), SV(kCutoff, 3500), SV(kReso, 0.2), SV(kFltEnvDepth, 0.1),
+    SV(kOsc1Ctrl1, 0.779), SV(kOsc1Ctrl2, 0.85), SV(kCutoff, 3500), SV(kReso, 0.2), SV(kFltEnvDepth, 0.1),
     SV(kAmpAttack, 0.002), SV(kAmpSustain, 1.0), SV(kAmpRelease, 0.15), SV(kLfo1Wave, 2), SV(kLfo1Sync, 1), SV(kLfo1Amp, 1.0),
     SV(kVolume, 0.85),
 };
@@ -1334,7 +1354,7 @@ constexpr SwarmPresetValue kChipSquare[] = {
     SV(kFltEnvDepth, 0.0), SV(kAmpAttack, 0.0), SV(kAmpSustain, 1.0), SV(kAmpRelease, 0.05), SV(kVolume, 0.6),
 };
 constexpr SwarmPresetValue kAiryPad[] = {
-    SV(kOsc1Ctrl1, 0.45), SV(kOsc1Ctrl2, 0.9), SV(kFltType, 3), SV(kCutoff, 400), SV(kReso, 0.15), SV(kFltEnvDepth, 0.0),
+    SV(kOsc1Ctrl1, 0.627), SV(kOsc1Ctrl2, 0.9), SV(kFltType, 3), SV(kCutoff, 400), SV(kReso, 0.15), SV(kFltEnvDepth, 0.0),
     SV(kAmpAttack, 1.5), SV(kAmpSustain, 1.0), SV(kAmpRelease, 2.5), SV(kLfo2Rate, 0.2), SV(kLfo2Amp, 0.15), SV(kTone, 2.0),
     SV(kVolume, 0.6),
 };
