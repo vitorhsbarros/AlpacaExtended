@@ -442,7 +442,7 @@ void addPartialParams(PH& h)
     constexpr int b = I * kPartialParams;
     h.addParam(b + 0, enumParam("Wave", kWaveNames, kDefaultWave[I]),
                [](V& v, X x) { v.part[I].wave = enumIdx(x, kWaveCount - 1); });
-    h.addParam(b + 1, intParam("Pitch", 0.f, -24, 24, " st"), [](V& v, X x) { v.part[I].pitchSt = std::round(*x); });
+    h.addParam(b + 1, intParam("Pitch", 0.f, -24, 48, " st"), [](V& v, X x) { v.part[I].pitchSt = std::round(*x); });
     h.addParam(b + 2, intParam("Fine", 0.f, -50, 50, " ct"), [](V& v, X x) { v.part[I].fineSt = std::round(*x) * 0.01f; });
     h.addParam(b + 3, percentParam("Level", kDefaultLevel[I], 0, 1),
                [](V& v, X x) { const float l = std::clamp(*x, 0.f, 1.f); v.part[I].level = l * l; });
@@ -582,27 +582,22 @@ using P = LyParamId;
 
 // The signature sound: a glassy ring-modulated bell (Upper) over a breathy, slow pad (Lower).
 constexpr EnginePresetValue kCrystalHalo[] = {
-    // Upper: sine + ring-modulated sine two octaves and a bit up -> inharmonic bell.
-    SV(kP1Wave, 3), SV(kP1Level, 0.75), SV(kP1Attack, 0.002), SV(kP1Decay, 2.681), SV(kP1Sustain, 0.06), SV(kP1Release, 2.5),
-    SV(kP2Wave, 10), SV(kP2Pitch, 0), SV(kP2Fine, 14), SV(kP2Level, 0.833),
-    SV(kP2Attack, 0.002), SV(kP2Decay, 1.828), SV(kP2Sustain, 0), SV(kP2Release, 1.6),
-    SV(kUStruct, 1), SV(kUAttack, 7), SV(kUAttackLvl, 0.34), SV(kUPan, -0.35),
-    // Lower: breathy Air loop + soft filtered saw, slow swell.
-    SV(kP3Wave, 2), SV(kP3Level, 0.767), SV(kP3Cutoff, 0.52), SV(kP3Attack, 0.462), SV(kP3Decay, 0.606),
-    SV(kP3Sustain, 0.71), SV(kP3Release, 2.8),
-    SV(kP4Wave, 13), SV(kP4Fine, -8), SV(kP4Level, 0.683), SV(kP4Cutoff, 0.433), SV(kP4EnvCut, 0.05),
-    SV(kP4Attack, 0.162), SV(kP4Decay, 6.677), SV(kP4Sustain, 0.85), SV(kP4Release, 2.8),
-    SV(kLStruct, 0), SV(kLAttack, 6), SV(kLAttackLvl, 0.11), SV(kLPan, 0.35),
-    SV(kLfoRate, 4.8), SV(kVibrato, 0.12), SV(kLfoDelay, 1.2),
+    // Built from measurements of a D-50 bell pad: an inharmonic bell (partials at 5.33x and
+    // 14.3x the note, decaying ~15 dB/s) over a soft pad (sine + a quiet saw) that swells in.
+    SV(kP1Wave, 2), SV(kP1Pitch, 29), SV(kP1Level, 0.8), SV(kP1Attack, 0.001), SV(kP1Decay, 4.0), SV(kP1Sustain, 0), SV(kP1Release, 2.5),
+    SV(kP2Wave, 2), SV(kP2Pitch, 46), SV(kP2Level, 0.35), SV(kP2Attack, 0.001), SV(kP2Decay, 4.0), SV(kP2Sustain, 0), SV(kP2Release, 2.0),
+    SV(kUStruct, 0), SV(kUAttack, 4), SV(kUAttackLvl, 0.75), SV(kUPan, -0.3),
+    SV(kP3Wave, 2), SV(kP3Level, 0.9), SV(kP3Attack, 0.3), SV(kP3Decay, 6), SV(kP3Sustain, 1), SV(kP3Release, 2.8),
+    SV(kP4Wave, 0), SV(kP4Pitch, 0), SV(kP4Fine, 6), SV(kP4Level, 0.72), SV(kP4Cutoff, 0.52), SV(kP4Attack, 0.6), SV(kP4Decay, 6), SV(kP4Sustain, 1), SV(kP4Release, 2.8),
+    SV(kLStruct, 0), SV(kLAttack, 0), SV(kLPan, 0.3),
+    SV(kLfoRate, 4.8), SV(kVibrato, 0.06), SV(kLfoDelay, 1.2),
     SV(kChorusMode, 2), SV(kChorusMix, 0.6), SV(kVelocity, 0.35),
-    // fitted to a D-50 reference recording
-    SV(kP1Cutoff, 0.8), SV(kP1EnvCut, -0.3), SV(kP2Cutoff, 0.9), SV(kBalance, 0.2),
-    SV(kVolume, 1.01),
+    SV(kVolume, 1.0),
 };
 constexpr EnginePresetValue kGlassPad[] = {
     SV(kP1Wave, 14), SV(kP1Level, 0.6), SV(kP1Attack, 0.4), SV(kP1Decay, 4), SV(kP1Sustain, 0.6), SV(kP1Release, 2.5),
     SV(kP2Wave, 3), SV(kP2Pitch, 12), SV(kP2Level, 0.4), SV(kP2Attack, 0.6), SV(kP2Sustain, 0.8), SV(kP2Release, 2.5),
-    SV(kUAttack, 2), SV(kUAttackLvl, 0.4), SV(kUPan, -0.4),
+    SV(kUAttack, 4), SV(kUAttackLvl, 0.75), SV(kUPan, -0.4),
     SV(kP3Wave, 0), SV(kP3Level, 0.6), SV(kP3Cutoff, 0.55), SV(kP3Attack, 0.8), SV(kP3Sustain, 0.9), SV(kP3Release, 2.5),
     SV(kP4Wave, 0), SV(kP4Fine, 9), SV(kP4Level, 0.6), SV(kP4Cutoff, 0.55), SV(kP4Attack, 0.8), SV(kP4Sustain, 0.9), SV(kP4Release, 2.5),
     SV(kLPan, 0.4), SV(kChorusMode, 2), SV(kChorusMix, 0.7),
