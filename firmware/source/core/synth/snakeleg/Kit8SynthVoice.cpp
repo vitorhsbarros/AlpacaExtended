@@ -70,7 +70,7 @@ enum Machine : uint8_t { k808 = 0, k909 = 1, k606 = 2 };
 enum Render : uint8_t
 {
     rNone, rKick808, rSnare, rTom, rClaves, rRim, rClap, rMaracas, rBell, rHat, rCymbal,
-    rKick909, rTom909, rBank, rSample,
+    rKick909, rTom909, rBank, rSample, rRim909,
 };
 
 constexpr std::array<const char*, 2> kTomModeNames = { "Toms", "Congas" };
@@ -266,6 +266,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             case rTom: renderTom(L); break;
             case rClaves: renderClaves(L); break;
             case rRim: renderRim(L); break;
+            case rRim909: renderRim909(L); break;
             case rClap: renderClap(L); break;
             case rMaracas: renderMaracas(L); break;
             case rBell: renderBell(L); break;
@@ -584,13 +585,18 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 break;
             }
             case kRim:
-                render = rRim; level = rimLevel;
-                inc1 = 220.f * t * rimTune * kInvSr;
-                inc2 = 505.f * t * rimTune * kInvSr;
-                e1 = 1.f; c1 = timeToCoef(0.06f); gateAt = static_cast<int>(0.032f * kSr);
-                hpA = onePoleCoef(300.f);
-                rimDrive = 8.f; rimMix2 = 0.35f;
+            {
+                // Measured (2026-12-16): three rings, 1050 Hz loud at the hit and gone in ~15 ms,
+                // 487 Hz and 224 Hz swelling in over 3 ms / 0.5 ms, all clipped hard into an
+                // almost square wave (that is the sharp transient).
+                render = rRim909; level = 0.5f * rimLevel;
+                const float k = t * rimTune * kInvSr;
+                metalInc[0] = 1050.f * k; metalInc[1] = 487.f * k; metalInc[2] = 224.f * k;
+                e1 = 1.f; c1 = timeToCoef(0.0144f);
+                e2 = 1.f; c2 = timeToCoef(0.0276f); r1 = 1.f; cr1 = timeCoef(0.0032f);
+                e3 = 1.f; c3 = timeToCoef(0.048f); s1 = 1.f; cs1 = timeCoef(0.0005f);
                 break;
+            }
             case kClap:
                 render = rClap; level = clapLevel;
                 sA.set(1400.f * clapTone * t, 1.2f);
@@ -806,6 +812,18 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             ph[0] += inc1; if (ph[0] >= 1.f) ph[0] -= 1.f;
             out[n] = 0.8f * sin2pi(ph[0]) * e1;
             e1 *= (n0++ < gateAt) ? c1 : 0.8f;
+        }
+    }
+
+    void renderRim909(float* out)
+    {
+        for (int n = 0; n < kAudioBufferSize; ++n)
+        {
+            const float y = 3.13f * e1 * sin2pi(ph[0]) + 1.06f * (1.f - r1) * e2 * sin2pi(ph[1]) +
+                            0.52f * (1.f - s1) * e3 * sin2pi(ph[2]);
+            out[n] = fastTanh(5.3f * y);
+            for (int i = 0; i < 3; ++i) { ph[i] += metalInc[i]; if (ph[i] >= 1.f) ph[i] -= 1.f; }
+            e1 *= c1; e2 *= c2; e3 *= c3; r1 *= cr1; s1 *= cs1;
         }
     }
 
