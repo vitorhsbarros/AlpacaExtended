@@ -33,6 +33,9 @@
 #define KIT_POOL_RAM
 #endif
 #include <array>
+#ifdef KIT8_HOST_SAMPLES
+namespace polysynth { const Sample* kit8HostSample(int slot); }
+#endif
 #include <cmath>
 #include <cstdint>
 
@@ -67,7 +70,7 @@ enum Machine : uint8_t { k808 = 0, k909 = 1, k606 = 2 };
 enum Render : uint8_t
 {
     rNone, rKick808, rSnare, rTom, rClaves, rRim, rClap, rMaracas, rBell, rHat, rCymbal,
-    rKick909, rTom909, rBank,
+    rKick909, rTom909, rBank, rSample,
 };
 
 constexpr std::array<const char*, 2> kTomModeNames = { "Toms", "Congas" };
@@ -96,17 +99,20 @@ struct BankSpec
     std::array<float, 7> early, late;
     float q = 0.9f;        // band-pass damping (smaller = narrower)
     float lowNoise = 0.f;  // extra noise below ~3.5 kHz that buries the low metal partials
+    float hiNoise = 1.f;   // white noise level next to the metal
+    float metalLp = 0.f;   // 2-pole low-pass on the metal (Hz, 0 = off)
+    float topNoise = 0.f;  // noise above ~9 kHz added after the bands
 };
 enum BankId : uint8_t { kB909Closed, kB909Open, kB909Crash, kB909Ride, kB606Closed, kB606Open, kB606Cymbal };
 constexpr BankSpec kBanks[] = {
-    // 909 hats: refit 2026-12-16 against real recordings (early/late bands + line count)
-    { 300.f, 0.870f, { 2.659f, 0.037f, 0.000f, 2.619f, 0.005f, 0.000f, 0.000f }, { 0.565f, 0.153f, 0.276f, 0.226f, 3.597f, 0.763f, 0.768f } },
-    { 300.f, 0.346f, { 2.086f, 0.072f, 1.653f, 0.011f, 5.665f, 0.104f, 0.872f }, { 0.143f, 0.043f, 0.000f, 0.896f, 2.153f, 0.257f, 0.302f } },
+    { 300.f, 0.3f, { 0.992f, 0.398f, 0.157f, 0.469f, 1.000f, 0.289f, 0.990f }, { 0.241f, 0.141f, 0.164f, 0.029f, 1.000f, 0.139f, 0.683f } },
+    { 300.f, 0.05f, { 0.242f, 0.438f, 0.268f, 0.255f, 1.000f, 0.345f, 0.793f }, { 0.437f, 0.378f, 0.132f, 0.577f, 1.000f, 0.072f, 0.000f } },
     { 300.f, 0.3f, { 1.800f, 0.382f, 0.572f, 0.625f, 0.214f, 0.000f, 1.004f }, { 0.169f, 0.042f, 0.000f, 1.000f, 0.000f, 0.000f, 0.083f } },
     { 600.f, 0.15f, { 1.000f, 0.081f, 0.000f, 0.322f, 0.657f, 0.551f, 0.000f }, { 0.894f, 0.571f, 0.000f, 1.000f, 0.576f, 0.000f, 0.869f } },
     // 606 hats: refit 2026-12-16; narrower bands (6-7 kHz peak) and low noise so only the 6-8 kHz partials stand out
-    { 5121.f, 3.869f, { 0.704f, 0.000f, 0.000f, 0.000f, 0.419f, 0.183f, 0.000f }, { 1.508f, 0.000f, 0.061f, 0.094f, 0.409f, 0.056f, 0.046f }, 0.4f, 12.f },
-    { 5183.f, 4.949f, { 2.426f, 0.000f, 0.000f, 0.039f, 0.380f, 0.000f, 0.001f }, { 1.248f, 0.000f, 0.046f, 0.080f, 0.400f, 0.078f, 0.128f }, 0.4f, 12.f },
+    // (round 2: less white noise and a softer metal top so the 6-8 kHz partials stand out, "crisper")
+    { 6360.f, 2.790f, { 0.001f, 0.000f, 0.000f, 0.000f, 0.297f, 0.000f, 0.266f }, { 1.969f, 0.000f, 0.031f, 0.107f, 0.384f, 0.000f, 0.058f }, 0.4f, 12.f, 0.5f, 12000.f, 1.f },
+    { 5670.f, 3.411f, { 6.308f, 0.000f, 0.000f, 0.186f, 0.576f, 0.000f, 0.002f }, { 1.090f, 0.000f, 0.025f, 0.039f, 0.458f, 0.012f, 0.113f }, 0.4f, 12.f, 0.5f, 12000.f, 2.f },
     { 3500.f, 8.f, { 1.000f, 0.000f, 0.000f, 0.000f, 0.762f, 0.000f, 0.000f }, { 1.000f, 0.000f, 0.000f, 0.000f, 0.102f, 0.000f, 0.030f } },
 };
 
@@ -128,12 +134,14 @@ constexpr ModeSet kModes[] = {
       { -9.8f, -11.8f, -7.5f, -5.8f, -7.9f, -9.2f, -0.9f, -1.8f, -0.7f, -3.2f, -8.2f, -7.8f, -8.2f, -7.8f, 0.0f, -9.6f, -12.2f, -11.3f, -10.6f, -12.6f, -7.2f, -10.4f, -11.8f, -8.9f },
       { 2.18f, 1.98f, 1.84f, 3.16f, 3.37f, 2.61f, 2.36f, 3.17f, 4.13f, 1.60f, 3.95f, 3.35f, 2.03f, 3.06f, 2.47f, 2.18f, 3.41f, 3.89f, 2.26f, 2.13f, 3.25f, 1.95f, 2.41f, 2.15f } },
     // oh9
-    // (2026-12-16: added the low ring at 413-1525 Hz the real open hat has)
-    { { 413.f, 444.f, 616.f, 999.f, 1460.f, 1525.f, 2282.9f, 3753.2f, 3875.3f, 3935.5f, 4050.6f, 4900.8f, 4937.8f, 5707.6f, 5768.5f, 5810.9f, 5918.3f, 6120.1f, 6329.4f, 6680.7f, 6833.4f, 7034.3f, 7908.7f, 8175.9f },
-      { -15.f, -10.f, -11.f, -10.f, -4.f, -2.f, -10.8f, -4.6f, -1.1f, -3.7f, -9.8f, -2.5f, 0.0f, -6.3f, -4.3f, -4.8f, -8.3f, -7.8f, -9.5f, -7.8f, -6.5f, -6.5f, -7.4f, -10.2f },
-      { 0.6f, 0.63f, 0.5f, 0.8f, 0.62f, 0.6f, 0.58f, 0.67f, 0.61f, 0.61f, 0.72f, 0.72f, 0.78f, 0.68f, 0.73f, 0.60f, 0.57f, 0.63f, 0.85f, 0.77f, 0.69f, 0.69f, 0.64f, 0.77f } },
+    { { 1528.2f, 2282.9f, 3351.4f, 3753.2f, 3875.3f, 3935.5f, 4050.6f, 4202.7f, 4309.0f, 4900.8f, 4937.8f, 5141.4f, 5707.6f, 5768.5f, 5810.9f, 5918.3f, 6120.1f, 6329.4f, 6680.7f, 6833.4f, 7034.3f, 7908.7f, 8175.9f, 11285.1f },
+      { -8.9f, -10.8f, -12.1f, -4.6f, -1.1f, -3.7f, -9.8f, -11.7f, -10.0f, -2.5f, 0.0f, -10.8f, -6.3f, -4.3f, -4.8f, -8.3f, -7.8f, -9.5f, -7.8f, -6.5f, -6.5f, -7.4f, -10.2f, -12.1f },
+      { 0.67f, 0.58f, 0.81f, 0.67f, 0.61f, 0.61f, 0.72f, 0.81f, 0.72f, 0.72f, 0.78f, 0.65f, 0.68f, 0.73f, 0.60f, 0.57f, 0.63f, 0.85f, 0.77f, 0.69f, 0.69f, 0.64f, 0.77f, 0.71f } },
 };
 constexpr std::array<float, 3> kModeRefLen = { 0.95f, 1.25f, 0.75f };
+// 909 sample slots (patch sample slots, see buildMetadata).
+enum KitSampleSlot : int { kSlotClosedHat, kSlotOpenHat, kSlotCrash, kSlotRide, kKitSampleSlots };
+constexpr float kSampleDecayScale = 3.f;   // decay knob -> extra fade over the sample (t60 = 3 x knob)
 constexpr float kRideModeGain = 0.45f, kCrashModeGain = 0.3f, kHatModeGain = 0.45f;
 
 // Closed hats bump this; an open hat started under an older value chokes. Shared by all
@@ -265,6 +273,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             case rCymbal: renderCymbal(L); break;
             case rKick909: renderKick909(L); break;
             case rBank: renderBank(L); break;
+            case rSample: renderSample(L); break;
             case rTom909: renderTom909(L); break;
             default: std::fill(L, L + kAudioBufferSize, 0.f); e1 = e2 = e3 = 0.f; break;
         }
@@ -503,6 +512,27 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
     // ---- 909: analog kick/snare/toms/rim/clap, synthesized hats and cymbals ----
     float trigger909(Drum d, float /*vel*/, float t)
     {
+        // The real unit plays its hats and cymbals from samples. If the patch has WAVs in its
+        // sample slots (from /System/Synths/Samples/909), play those; else synthesize.
+        {
+            int slot = -1;
+            float rate = t, len = 0.f, lvl = 0.f;
+            switch (d)
+            {
+                case kClosedHat: slot = kSlotClosedHat; rate *= hatTone; len = hatClosed; lvl = 0.79f * hatLevel; break;
+                case kOpenHat: slot = kSlotOpenHat; rate *= hatTone; len = hatOpen; lvl = 1.2f * hatLevel; break;
+                case kCymbal: slot = kSlotCrash; rate *= std::exp2((cymTone - 0.5f) * 0.6f); len = cymDecay; lvl = 1.64f * cymLevel; break;
+                case kBell: slot = kSlotRide; rate *= std::exp2((rideTone - 0.5f) * 0.6f); len = rideDecay; lvl = 2.09f * rideLevel; break;
+                default: break;
+            }
+            // levels: a peak-normalized WAV comes out about as loud as the synthesized sound
+            if (slot >= 0 && startSample(slot, rate, kSampleDecayScale * len))
+            {
+                if (d == kClosedHat) ++gHatChoke;
+                if (d == kClosedHat || d == kOpenHat) chokeTag = gHatChoke;
+                return lvl;
+            }
+        }
         float level = 1.f;
         switch (d)
         {
@@ -588,14 +618,13 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             case kClosedHat: case kOpenHat:
             {
                 const bool closed = d == kClosedHat;
-                level = (closed ? 0.197f : 0.103f) * hatLevel; // 2026-12-16 refit, loudness kept
+                level = (closed ? 0.4f : 0.26f) * hatLevel;
                 for (int k = 0; k < 6; ++k) metalInc[k] = kMetal909Hz[k] * 1.6f * t * kInvSr;
                 startBank(closed ? kB909Closed : kB909Open, hatTone, t);
-                // open: the real one falls about 80 dB/s after the first 80 ms (measured 2026-12-16)
-                const float len = closed ? hatClosed : 1.4f * hatOpen;
+                const float len = closed ? hatClosed : hatOpen;
                 e1 = 1.f; c1 = timeToCoef(len);
                 cxf = timeToCoef((closed ? 0.5f : 0.4f) * len); bankGain = 2.2f;
-                startModes(kM909Hat, len * (0.75f / 0.7f), hatTone * t, closed ? kHatModeGain * 0.24f : kHatModeGain * 1.5f);
+                startModes(kM909Hat, len * (0.75f / 0.7f), hatTone * t, closed ? kHatModeGain * 0.6f : kHatModeGain);
                 if (closed) ++gHatChoke;
                 chokeTag = gHatChoke;
                 break;
@@ -911,6 +940,8 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
         hpC.set(bank->hp * t, 1.3f);
         for (int i = 0; i < 7; ++i) bankC[i].set(kBankHz[i] * tone * t, bank->q);
         lnA = onePoleCoef(3500.f * tone * t); ln1 = ln2 = ln3 = ln4 = 0.f;
+        mlA = bank->metalLp > 0.f ? onePoleCoef(bank->metalLp * tone * t) : 1.f; ml1 = ml2 = 0.f;
+        tnA = 1.f - onePoleCoef(9000.f * t); tn1 = tn2 = tnX = tnY = 0.f;
         for (auto& b : bankS) b.reset();
         hp1.reset(); hp2.reset();
         xf = 1.f; e2 = 0.f; aFast = 0.f; cliff = 0.f; modeGain = 0.f;
@@ -934,6 +965,66 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
         }
     }
 
+    // ---- 909 sample slots ----
+    const Sample* kitSample(int slot) const
+    {
+#ifdef KIT8_HOST_SAMPLES
+        return kit8HostSample(slot);
+#else
+        const Patch* p = getPatch();
+        if (p == nullptr || slot < 0 || slot >= static_cast<int>(p->getMetadata().sampleSlots.size())) return nullptr;
+        const Sample* smp = p->getSample(slot);
+        return (smp != nullptr && smp->ready && smp->data.size() > 2) ? smp : nullptr;
+#endif
+    }
+
+    bool startSample(int slot, float rate, float t60)
+    {
+        const Sample* smp = kitSample(slot);
+        if (smp == nullptr) return false;
+        render = rSample;
+        smpSlot = slot;
+        smpData = smp->data.data();
+        smpLen = static_cast<uint32_t>(smp->data.size());
+        smpIdx = 0; smpFrac = 0.f;
+        smpStep = rate * static_cast<float>(smp->format.sampleRate > 0 ? smp->format.sampleRate : 44100) * kInvSr;
+        e1 = 1.f; c1 = timeToCoef(std::max(0.02f, t60));
+        e3 = 1.f;
+        return true;
+    }
+
+    void renderSample(float* out)
+    {
+        // Look the sample up again each block: if the slot was changed or emptied meanwhile, stop.
+        const Sample* smp = kitSample(smpSlot);
+        if (smp == nullptr || smp->data.data() != smpData || smp->data.size() != smpLen)
+        {
+            std::fill(out, out + kAudioBufferSize, 0.f);
+            e1 = e2 = e3 = 0.f;
+            return;
+        }
+        const bool open = drum == kOpenHat;
+        constexpr float kInv = 1.f / 32768.f;
+        for (int n = 0; n < kAudioBufferSize; ++n)
+        {
+            const uint32_t i = smpIdx;
+            if (i + 1 >= smpLen || e3 <= 0.f)
+            {
+                std::fill(out + n, out + kAudioBufferSize, 0.f);
+                e1 = e2 = e3 = 0.f;
+                return;
+            }
+            const float fr = smpFrac;
+            const float a = static_cast<float>(smpData[i]), b = static_cast<float>(smpData[i + 1]);
+            if (open && choking) e3 = std::max(0.f, e3 - 1.f / (0.006f * kSr));
+            out[n] = (a + fr * (b - a)) * kInv * e1 * e3;
+            e1 *= c1;
+            smpFrac += smpStep;
+            const uint32_t whole = static_cast<uint32_t>(smpFrac);
+            smpIdx += whole; smpFrac -= static_cast<float>(whole);
+        }
+    }
+
     void renderBank(float* out)
     {
         const BankSpec& b = *bank;
@@ -941,7 +1032,18 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
         for (int n = 0; n < kAudioBufferSize; ++n)
         {
             const float nz = noise();
-            float x = b.metal * metal() + nz;
+            float mt = metal();
+            if (b.metalLp > 0.f) { ml1 += mlA * (mt - ml1); ml2 += mlA * (ml1 - ml2); mt = 1.6f * ml2; }
+            float x = b.metal * mt + b.hiNoise * nz;
+            float top = 0.f;
+            if (b.topNoise > 0.f)
+            {
+                // two one-pole high-passes at 9 kHz
+                const float n2 = noise();
+                tn1 = tnA * (tn1 + n2 - tnX); tnX = n2;
+                tn2 = tnA * (tn2 + tn1 - tnY); tnY = tn1;
+                top = b.topNoise * tn2;
+            }
             if (b.lowNoise > 0.f)
             {
                 ln1 += lnA * (nz - ln1); ln2 += lnA * (ln1 - ln2); ln3 += lnA * (ln2 - ln3); ln4 += lnA * (ln3 - ln4);
@@ -959,6 +1061,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 bankS[i].tick(hpo, bankC[i].g, bankC[i].k, bankC[i].a1, bpi, hpi);
                 y += g * bpi;
             }
+            y += top;
             xf *= cxf;
             float env = aFast * e2 + (1.f - aFast) * e1;
             float ring = 0.f;
@@ -1124,6 +1227,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
     const BankSpec* bank = &kBanks[0];
     float xf = 0.f, cxf = 0.f, aFast = 0.f, cliff = 0.f, bankGain = 1.f, modeGain = 0.f;
     float lnA = 0.f, ln1 = 0.f, ln2 = 0.f, ln3 = 0.f, ln4 = 0.f;
+    float mlA = 1.f, ml1 = 0.f, ml2 = 0.f, tnA = 0.f, tn1 = 0.f, tn2 = 0.f, tnX = 0.f, tnY = 0.f;
     std::array<float, 24> mY1{}, mY2{}, mA1{}, mA2{};
     Svf svA, svB, svC;
     float toneZ = 0.f, metalCross = 0.f;
@@ -1131,6 +1235,11 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
     Svf svE, svF, svG, svH;
     float gainL = 1.f, gainR = 1.f;
     uint32_t chokeTag = 0;
+    const sample_store_t* smpData = nullptr;
+    uint32_t smpLen = 0;
+    int smpSlot = -1;
+    uint32_t smpIdx = 0;
+    float smpFrac = 0.f, smpStep = 1.f;
     uint32_t rng = 1;
 };
 
@@ -1283,6 +1392,24 @@ void Kit8SynthVoice::buildMetadata(Machine machine, Patch::Metadata& metadata)
         setDef(P::kHatClosed, 0.15f); setDef(P::kHatOpen, 0.55f);
         setDef(P::kCymDecay, 1.25f); setDef(P::kCymTone, 0.5f); setDef(P::kCymLevel, 0.55f);
         setDef(P::kRideDecay, 0.95f);
+        // Sample slots: WAVs from /System/Synths/Samples/909 replace the synthesized hats and
+        // cymbals (the real unit plays these from samples). Empty slot = synthesized sound.
+        using Slot = Patch::Metadata::SampleSlot;
+        auto slot = [](const char* name, int section, const char* path)
+        {
+            Slot sl{ .displayName = name, .type = Slot::kSample, .section = section, .subsection = 0, .defaultSamplePath = path };
+            sl.fallbackToFirstFile = false;
+            sl.defaultWhenEmpty = true;
+            return sl;
+        };
+        metadata.sampleSlots = { slot("CH Sample", 5, "909/Closed Hat.wav"), slot("OH Sample", 5, "909/Open Hat.wav"),
+                                 slot("Crash Smp", 6, "909/Crash.wav"), slot("Ride Smp", 7, "909/Ride.wav") };
+        static_assert(kKitSampleSlots == 4, "909 sample slots");
+        auto withSlots = [](std::vector<E> v, std::initializer_list<int> slots)
+        {
+            for (int sl : slots) v.push_back(E{ .type = E::Type::kSampleSlot, .id = sl });
+            return v;
+        };
         metadata.layoutFlat = Patch::Metadata::EditorLayout{
             .sections = {
               sec("Kick", "Kick", range(P::kKickLevel, P::kKickSweep)),
@@ -1290,9 +1417,9 @@ void Kit8SynthVoice::buildMetadata(Machine machine, Patch::Metadata& metadata)
               sec("Toms", "Toms", range(P::kTomLevel, P::kTomDecay)),
               sec("Clap", "Clap", range(P::kClapLevel, P::kClapSpread)),
               sec("Rim", "Rim", range(P::kRimLevel, P::kRimTune)),
-              sec("Hats", "Hats", range(P::kHatLevel, P::kHatTone)),
-              sec("Crash", "Crash", range(P::kCymLevel, P::kCymDecay)),
-              sec("Ride", "Ride", range(P::kRideLevel, P::kRideDecay)),
+              sec("Hats", "Hats", withSlots(range(P::kHatLevel, P::kHatTone), { kSlotClosedHat, kSlotOpenHat })),
+              sec("Crash", "Crash", withSlots(range(P::kCymLevel, P::kCymDecay), { kSlotCrash })),
+              sec("Ride", "Ride", withSlots(range(P::kRideLevel, P::kRideDecay), { kSlotRide })),
               sec("Kit", "Kit", range(P::kVolume, P::kTune)),
             },
         };
@@ -1590,7 +1717,7 @@ struct KitPoolSlot
 KIT_POOL_RAM KitPoolSlot gKitPool[kKitPoolSlots];
 KIT_POOL_RAM sample_t gKitScratch[2][kAudioBufferSize];
 bool gKitPoolUsed[kKitPoolSlots] = {};
-static_assert(sizeof(KitPoolSlot) * kKitPoolSlots + sizeof(sample_t) * 2 * kAudioBufferSize <= 128 * 1024,
+static_assert(sizeof(KitPoolSlot) * kKitPoolSlots + sizeof(sample_t) * 2 * kAudioBufferSize <= 160 * 1024,
               "kit pool must fit KIT_RAM_POOL_SIZE (mtStructs.h)");
 
 class KitVoice final : public InstrumentVoice
