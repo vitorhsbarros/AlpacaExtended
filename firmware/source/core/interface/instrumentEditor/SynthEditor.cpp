@@ -9,6 +9,7 @@
 
 #include "PolySynth/Patch.h"
 #include "snakeleg/MonoSynthVoice.h"
+#include "snakeleg/Kit8SynthVoice.h"
 #ifdef TRACKER_MINI
 #include "ndlrPanel/ndlrPanel.h"
 #endif
@@ -546,34 +547,47 @@ void cInstrumentEditor::commitPendingSynthModel()
     }
 
     const auto previousType = synthTypes.at(synth->getInstrumentTypeIdx(syntPartIdx));
+    const int32_t voicesBefore = mtProject.values.synthPart[syntPartIdx].voiceCount;
     sequencer.stopManualNotes();
     const uint32_t commitStartMs = TrackerImpl::getInstance()->getPlatform()->getTimer()->millis();
     synth->setInstrumentType(syntPartIdx, synthTypes.at(targetIdx));
     synth->savePatchToWorkspace(syntPartIdx);
+    uint32_t commitMs = 0;
     {
         const uint32_t now = TrackerImpl::getInstance()->getPlatform()->getTimer()->millis();
+        commitMs = now - commitStartMs;
         if (now - commitStartMs > kSlowSynthModelCommitMs)
         {
             synthModelInputBlockUntilMs = now + kSynthModelInputBlockMs;
         }
     }
 
-    // Snake Leg: MONO is a monosynth (its arp and glide work on one voice), so picking it sets
-    // Polyphony to 1; leaving it again restores the Polyphony the part had before.
+    // Snake Leg: MONO is a monosynth (its arp and glide work on one voice) and the drum kits
+    // (808/909/606) play every drum from one kit voice, so picking one of them sets Polyphony
+    // to 1; leaving them again restores the Polyphony the part had before (passing through
+    // the kits while scrolling no longer leaves the next synth on one voice).
     {
-        static int32_t polyBeforeMono[kSynthInstrumentsCount] = {};
-        auto& voices = mtProject.values.synthPart[syntPartIdx].voiceCount;
-        const bool toMono = synthTypes.at(targetIdx) == polysynth::kMonoSynth;
-        const bool fromMono = previousType == polysynth::kMonoSynth;
-        if (toMono)
+        static int32_t polyBeforeOneVoice[kSynthInstrumentsCount] = {};
+        auto isOneVoice = [](polysynth::InstrumentTypeId t)
         {
-            polyBeforeMono[syntPartIdx] = voices;
+            return t == polysynth::kMonoSynth || t == polysynth::kKit8Synth ||
+                   t == polysynth::kKit9Synth || t == polysynth::kKit6Synth;
+        };
+        auto& voices = mtProject.values.synthPart[syntPartIdx].voiceCount;
+        const bool toOne = isOneVoice(synthTypes.at(targetIdx));
+        const bool fromOne = isOneVoice(previousType);
+        if (toOne)
+        {
+            if (!fromOne || polyBeforeOneVoice[syntPartIdx] <= 0)
+            {
+                polyBeforeOneVoice[syntPartIdx] = voicesBefore;
+            }
             voices = 1;
         }
-        else if (fromMono && polyBeforeMono[syntPartIdx] > 0)
+        else if (fromOne && polyBeforeOneVoice[syntPartIdx] > 0)
         {
-            voices = polyBeforeMono[syntPartIdx];
-            polyBeforeMono[syntPartIdx] = 0;
+            voices = polyBeforeOneVoice[syntPartIdx];
+            polyBeforeOneVoice[syntPartIdx] = 0;
         }
     }
 
@@ -587,7 +601,15 @@ void cInstrumentEditor::commitPendingSynthModel()
                 sizeof(SynthPartSettings::patchName));
 
     newFileManager.setProjectStructChanged();
-    mtPopups.show(0, "Init patch loaded");
+    {
+        // Snake Leg test builds: name the engine that was loaded and how long it took.
+        static char line2[40];
+        snprintf(line2, sizeof(line2), "%s  %u ms  %d voices",
+                 synth->getInstrumentTypeName(synth->getInstrumentTypeIdx(syntPartIdx)).c_str(),
+                 static_cast<unsigned>(commitMs),
+                 static_cast<int>(mtProject.values.synthPart[syntPartIdx].voiceCount));
+        mtPopups.show(0, "Init patch loaded", line2);
+    }
 
     showSynthPatchName(syntPartIdx);
     lightUpPadBoard();
