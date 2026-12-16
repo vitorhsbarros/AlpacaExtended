@@ -469,6 +469,9 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                     // Tone fitted to a real 808 open hat (2026-12-16): a narrow resonance at
                     // ~6.5 kHz carries the sound, the top above ~13 kHz falls away.
                     sC.set(6500.f * hatTone * t, 0.08f);
+                    mlC.set(9500.f * hatTone * t, 1.0f);
+                    nhC.set(8000.f * hatTone * t, 1.2f);
+                    svE.reset(); svF.reset(); svG.reset(); svH.reset();
                     hpC.set(13000.f * hatTone * t, 1.3f);
                     svC.reset();
                     hp1.reset();
@@ -977,12 +980,19 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
     inline float metal()
     {
         float s = 0.f;
+        float q[6];
         for (int i = 0; i < 6; ++i)
         {
             const float dt = metalInc[i];
             ph[i] += dt;
             if (ph[i] >= 1.f) ph[i] -= 1.f;
-            s += blepSquare(ph[i], dt);
+            q[i] = blepSquare(ph[i], dt);
+            s += q[i];
+        }
+        if (drum == kOpenHat)
+        {
+            metalCross = (q[0] * q[3] + q[1] * q[4] + q[2] * q[5] + q[0] * q[5] + q[1] * q[2] + q[3] * q[4]) *
+                         (1.f / 6.f);
         }
         return s * (1.f / 6.f);
     }
@@ -997,15 +1007,23 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             // between the square harmonics (measured lines only ~20 dB above the floor).
             float msrc = metal();
             float hash = kMetalHash;
+            float topNoise = 0.f;
             if (open)
             {
-                // Open hat fitted to a real 808 (2026-12-16): the real metal is not six clean
-                // squares. A soft clip mixes them (dense partials around 6-8 kHz), softer
-                // edges take the comb off the very top and more noise fills the gaps.
-                msrc = fastTanh(4.f * msrc);
-                metalZ += 0.6f * (msrc - metalZ);
-                msrc = metalZ;
-                hash = 0.2f;
+                // Open hat fitted to a real 808 (2026-12-16, partial-by-partial): the real metal
+                // is dense with partials at 4-8 kHz (the oscillators cross-modulate) but almost
+                // pure noise above ~8 kHz. So: cross products of the squares for the extra
+                // partials, a steep 9.5 kHz low-pass on the metal, and high-passed noise on top.
+                msrc += 0.4f * metalCross;
+                float b, h;
+                msrc = svE.tick(msrc, mlC.g, mlC.k, mlC.a1, b, h);
+                msrc = svF.tick(msrc, mlC.g, mlC.k, mlC.a1, b, h);
+                hash = 0.1f;
+                const float n = noise();
+                float h1, h2;
+                svG.tick(n, nhC.g, nhC.k, nhC.a1, b, h1);
+                svH.tick(h1, nhC.g, nhC.k, nhC.a1, b, h2);
+                topNoise = 0.15f * h2;
             }
             svA.tick(msrc + hash * noise(), sA.g, sA.k, sA.a1, bp, hp);
             svB.tick(hp, sB.g, sB.k, sB.a1, bp2, hp2);
@@ -1026,14 +1044,14 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 env = e1;
                 e1 *= c1;
             }
-            float y = hatGain * hp2 * env;
+            float y = hatGain * (hp2 + topNoise) * env;
             if (open)
             {
                 float pb, ph2, lb, lh;
                 svC.tick(y, sC.g, sC.k, sC.a1, pb, ph2);
                 y += 2.f * sC.k * pb; // +6 dB peak (bp gain is 1/k at the centre)
                 y = hp1.tick(y, hpC.g, hpC.k, hpC.a1, lb, lh);
-                y *= 0.43f; // same loudness as before the tone fit
+                y *= 0.494f; // same loudness as before the tone fit
             }
             out[n] = y;
         }
@@ -1094,7 +1112,9 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
     float xf = 0.f, cxf = 0.f, aFast = 0.f, cliff = 0.f, bankGain = 1.f, modeGain = 0.f;
     std::array<float, 24> mY1{}, mY2{}, mA1{}, mA2{};
     Svf svA, svB, svC;
-    float toneZ = 0.f, metalZ = 0.f;
+    float toneZ = 0.f, metalCross = 0.f;
+    SvfCoef mlC, nhC;
+    Svf svE, svF, svG, svH;
     float gainL = 1.f, gainR = 1.f;
     uint32_t chokeTag = 0;
     uint32_t rng = 1;
