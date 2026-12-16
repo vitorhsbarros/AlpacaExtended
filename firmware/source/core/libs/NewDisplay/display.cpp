@@ -1,9 +1,11 @@
 #include <string.h>
 
+#include "DisplayList.h"
 #include "FT812.h"
 
 #include "DisplayDriver.h"
 #include "Platform.h"
+#include "SdTextFile.h"
 #include "Themes.h"
 #include "TrackerImpl.h"
 #include "display.h"
@@ -17,12 +19,6 @@
 #include "RobotoMono-Light_17_L4.h"
 #include "RobotoMono-Regular_12_L4.h"
 #include "RobotoMono-Regular_14_L4.h"
-
-#include "LiberationSans-Bold_14_L4.h"
-#include "LiberationSans-Bold_17_L4.h"
-#include "LiberationSans-Regular_12_L4.h"
-#include "LiberationSans-Regular_14_L4.h"
-#include "LiberationSans-Regular_17_L4.h"
 
 // BITMAPS
 #ifndef TRACKER_MINI
@@ -39,20 +35,6 @@
 #include <cr_section_macros.h>
 
 #ifdef FEATURE_SYNTH
-#include "images/acd_mini_nomark_80x29_L2.h"
-#include "images/fat_mini_nomark_80x29_L2.h"
-#include "images/perc_mini_nomark_80x29_L2.h"
-#include "images/phz_mini_nomark_80x29_L2.h"
-#include "images/vap_mini_nomark_80x29_L2.h"
-#include "images/wtfm_mini_nomark_80x29_L2.h"
-
-#include "images/acd_med_108x40_L2.h"
-#include "images/fat_med_108x40_L2.h"
-#include "images/perc_med_108x40_L2.h"
-#include "images/phz_med_108x40_L2.h"
-#include "images/vap_med_108x40_L2.h"
-#include "images/wtfm_med_108x40_L2.h"
-
 #include "images/synth_env_18x14_L4.h"
 #include "images/synth_filter_18x13_L4.h"
 #include "images/synth_gear_18x18_L4.h"
@@ -70,32 +52,7 @@
 #include "images/synth_snare_20x16_L4.h"
 #include "images/synth_tom_20x16_L4.h"
 
-#include "images/dirt_med_108x40_L2.h"
-#include "images/dirt_mini_nomark_80x28_L2.h"
 #include "images/synth_shaper_18x18_L4.h"
-#include "images/chip_med_108x40_L2.h"
-#include "images/chip_mini_nomark_80x28_L2.h"
-#include "images/swrm_med_108x40_L2.h"
-#include "images/swrm_mini_nomark_80x28_L2.h"
-#include "images/fm6_med_108x40_L2.h"
-#include "images/fm6_mini_nomark_80x28_L2.h"
-#include "images/scan_med_108x40_L2.h"
-#include "images/scan_mini_nomark_80x28_L2.h"
-#include "images/pd8_med_108x40_L2.h"
-#include "images/pd8_mini_nomark_80x28_L2.h"
-#include "images/strg_med_108x40_L2.h"
-#include "images/strg_mini_nomark_80x28_L2.h"
-#include "images/layr_med_108x40_L2.h"
-#include "images/layr_mini_nomark_80x28_L2.h"
-#include "images/mono_med_108x40_L2.h"
-#include "images/mono_mini_nomark_80x28_L2.h"
-#include "images/kit808_mini_nomark_80x28_L2.h"
-#include "images/kit808_med_108x40_L2.h"
-#include "images/kit909_mini_nomark_80x28_L2.h"
-#include "images/kit909_med_108x40_L2.h"
-#include "images/kit606_mini_nomark_80x28_L2.h"
-#include "images/kit606_med_108x40_L2.h"
-
 #endif
 
 static constexpr int kMaxFontBufferSize = 22396;
@@ -105,30 +62,6 @@ __NOINIT(EXTERNAL_RAM) uint8_t decompressedFontsCommonBuffer[kMaxFontBufferSize]
 const uint8_t displayFontCount = 5;
 
 // clang-format off
-
-const CompressedFontData fontsData2[displayFontCount] =
-{
-    {
-      LiberationSans_Regular_14_L4_compressed,
-      sizeof(LiberationSans_Regular_14_L4_compressed) / sizeof(LiberationSans_Regular_14_L4_compressed[0])
-    },
-    {
-      LiberationSans_Regular_17_L4_compressed,
-      sizeof(LiberationSans_Regular_17_L4_compressed) / sizeof(LiberationSans_Regular_17_L4_compressed[0])
-    },
-    {
-      LiberationSans_Bold_14_L4_compressed,
-      sizeof(LiberationSans_Bold_14_L4_compressed) / sizeof(LiberationSans_Bold_14_L4_compressed[0])
-    },
-    {
-      LiberationSans_Bold_17_L4_compressed,
-      sizeof(LiberationSans_Bold_17_L4_compressed) / sizeof(LiberationSans_Bold_17_L4_compressed[0])
-    },
-    {
-      LiberationSans_Regular_12_L4_compressed,
-      sizeof(LiberationSans_Regular_12_L4_compressed) / sizeof(LiberationSans_Regular_12_L4_compressed[0])
-    },
-};
 
 const CompressedFontData fontsData1[displayFontCount] =
 {
@@ -192,68 +125,176 @@ const strBitmap bitmaps[displayBitmapsCount] = {
     { battery_ch_28x19_L4, 111700, 266, 28, 19, L4, 14 },
 
 #ifdef FEATURE_SYNTH
-    { acd_mini_nomark_80x29_L2, 112000, 580, 80, 29, L2, 20 },
-    { fat_mini_nomark_80x29_L2, 112600, 580, 80, 29, L2, 20 },
-    { vap_mini_nomark_80x29_L2, 113200, 580, 80, 29, L2, 20 },
-    { wtfm_mini_nomark_80x29_L2, 113800, 580, 80, 29, L2, 20 },
+    { synth_env_18x14_L4, 112000, 126, 18, 14, L4, 9 },
+    { synth_filter_18x13_L4, 112200, 117, 18, 13, L4, 9 },
+    { synth_gear_18x18_L4, 112400, 162, 18, 18, L4, 9 },
+    { synth_lfo_20x13_L4, 112600, 130, 20, 13, L4, 10 },
+    { synth_macro_14x14_L4, 112800, 98, 14, 14, L4, 7 },
+    { synth_mod_22x12_L4, 113000, 132, 22, 12, L4, 11 },
+    { synth_osc_20x12_L4, 113200, 120, 20, 12, L4, 10 },
 
-    { acd_med_108x40_L2, 114400, 1080, 108, 40, L2, 27 },
-    { fat_med_108x40_L2, 115500, 1080, 108, 40, L2, 27 },
-    { vap_med_108x40_L2, 116600, 1080, 108, 40, L2, 27 },
-    { wtfm_med_108x40_L2, 117700, 1080, 108, 40, L2, 27 },
+    { synth_FX_20x18_L4, 113400, 180, 20, 18, L4, 10 },
+    { synth_cymbal_20x16_L4, 113600, 160, 20, 16, L4, 10 },
+    { synth_hihat_20x16_L4, 113800, 160, 20, 16, L4, 10 },
+    { synth_kick_16x19_L4, 114000, 152, 16, 19, L4, 8 },
+    { synth_mixer_16x14_L4, 114200, 112, 16, 14, L4, 8 },
+    { synth_percussion_16x16_L4, 114400, 128, 16, 16, L4, 8 },
+    { synth_snare_20x16_L4, 114600, 160, 20, 16, L4, 10 },
+    { synth_tom_20x16_L4, 114800, 160, 20, 16, L4, 10 },
 
-    { synth_env_18x14_L4, 118800, 126, 18, 14, L4, 9 },
-    { synth_filter_18x13_L4, 119000, 117, 18, 13, L4, 9 },
-    { synth_gear_18x18_L4, 119200, 162, 18, 18, L4, 9 },
-    { synth_lfo_20x13_L4, 119400, 130, 20, 13, L4, 10 },
-    { synth_macro_14x14_L4, 119600, 98, 14, 14, L4, 7 },
-    { synth_mod_22x12_L4, 119800, 132, 22, 12, L4, 11 },
-    { synth_osc_20x12_L4, 120000, 120, 20, 12, L4, 10 },
-
-    { perc_mini_nomark_80x29_L2, 120200, 580, 80, 29, L2, 20 },
-    { phz_mini_nomark_80x29_L2, 120800, 580, 80, 29, L2, 20 },
-    { perc_med_108x40_L2, 121400, 1080, 108, 40, L2, 27 },
-    { phz_med_108x40_L2, 122500, 1080, 108, 40, L2, 27 },
-
-    { synth_FX_20x18_L4, 123600, 180, 20, 18, L4, 10 },
-    { synth_cymbal_20x16_L4, 123800, 160, 20, 16, L4, 10 },
-    { synth_hihat_20x16_L4, 124000, 160, 20, 16, L4, 10 },
-    { synth_kick_16x19_L4, 124200, 152, 16, 19, L4, 8 },
-    { synth_mixer_16x14_L4, 124400, 112, 16, 14, L4, 8 },
-    { synth_percussion_16x16_L4, 124600, 128, 16, 16, L4, 8 },
-    { synth_snare_20x16_L4, 124800, 160, 20, 16, L4, 10 },
-    { synth_tom_20x16_L4, 125000, 160, 20, 16, L4, 10 },
-
-    { dirt_mini_nomark_80x28_L2, 125200, 560, 80, 28, L2, 20 },
-    { dirt_med_108x40_L2, 125800, 1080, 108, 40, L2, 27 },
-    { synth_shaper_18x18_L4, 126900, 162, 18, 18, L4, 9 },
-    { chip_mini_nomark_80x28_L2, 127100, 560, 80, 28, L2, 20 },
-    { chip_med_108x40_L2, 127700, 1080, 108, 40, L2, 27 },
-    { swrm_mini_nomark_80x28_L2, 128800, 560, 80, 28, L2, 20 },
-    { swrm_med_108x40_L2, 129400, 1080, 108, 40, L2, 27 },
-    { fm6_mini_nomark_80x28_L2, 130500, 560, 80, 28, L2, 20 },
-    { fm6_med_108x40_L2, 131100, 1080, 108, 40, L2, 27 },
-    { scan_mini_nomark_80x28_L2, 132200, 560, 80, 28, L2, 20 },
-    { scan_med_108x40_L2, 132800, 1080, 108, 40, L2, 27 },
-    { pd8_mini_nomark_80x28_L2, 133900, 560, 80, 28, L2, 20 },
-    { pd8_med_108x40_L2, 134500, 1080, 108, 40, L2, 27 },
-    { strg_mini_nomark_80x28_L2, 135600, 560, 80, 28, L2, 20 },
-    { strg_med_108x40_L2, 136200, 1080, 108, 40, L2, 27 },
-    { layr_mini_nomark_80x28_L2, 137300, 560, 80, 28, L2, 20 },
-    { layr_med_108x40_L2, 137900, 1080, 108, 40, L2, 27 },
-    { mono_mini_nomark_80x28_L2, 139000, 560, 80, 28, L2, 20 },
-    { mono_med_108x40_L2, 139600, 1080, 108, 40, L2, 27 },
-    { kit808_mini_nomark_80x28_L2, 140700, 560, 80, 28, L2, 20 },
-    { kit808_med_108x40_L2, 141300, 1080, 108, 40, L2, 27 },
-    { kit909_mini_nomark_80x28_L2, 142400, 560, 80, 28, L2, 20 },
-    { kit909_med_108x40_L2, 143000, 1080, 108, 40, L2, 27 },
-    { kit606_mini_nomark_80x28_L2, 144100, 560, 80, 28, L2, 20 },
-    { kit606_med_108x40_L2, 144700, 1080, 108, 40, L2, 27 },
-
+    { synth_shaper_18x18_L4, 115000, 162, 18, 18, L4, 9 },
 #endif
 };
 
-uint32_t ImageViewerJpegAddress = 350000;
+uint32_t InfoViewerJpegAddress = 350000;
+
+namespace
+{
+constexpr uint32_t kFragmentWords = 2048;
+constexpr uint32_t kFrameWords = 2048;
+// The most the controls of one frame may take, as before: the chip's list
+// holds 8192 bytes and the frame adds four words of its own.
+constexpr uint32_t kFrameControlBytes = 8172;
+// Limits on what one pass of the main loop spends on the display: under
+// half a millisecond of sending, or no new control build once a millisecond
+// has gone into building.
+constexpr uint32_t kUploadWordsPerPass = 320;
+constexpr uint32_t kBuildBudgetUs = 1000;
+// A stretch of at least this many words is worth sending in the background
+// where the driver can do that.
+constexpr uint32_t kBackgroundWords = 48;
+constexpr uint8_t kFirstRomFont = 16;
+constexpr uint8_t kLastRomFont = 31;
+constexpr uint8_t kRomFontsKept = 2;
+constexpr uint32_t kRomFontTablePointer = 0x2FFFFC;
+constexpr uint32_t kRomFontBlockSize = 148;
+// Room for the display lists of all controls that exist at one time, shown
+// or not. A full frame is at most 2043 words; the rest is for hidden controls
+// and for the holes that lists leave behind when they grow.
+#ifndef DISPLAY_ARENA_WORDS
+#define DISPLAY_ARENA_WORDS 14336
+#endif
+constexpr uint32_t kArenaWords = DISPLAY_ARENA_WORDS;
+
+// External RAM because DTC RAM is full; all of this is only touched from the
+// main loop.
+__NOINIT(EXTERNAL_RAM) uint32_t arenaWords[kArenaWords];
+__NOINIT(EXTERNAL_RAM) uint32_t buildWords[kFragmentWords];
+__NOINIT(EXTERNAL_RAM) uint32_t frameWords[kFrameWords];
+// What the chip's two display-list buffers hold. It keeps both, shows one
+// and lets the other be written, so a new frame only has to send what
+// differs from the frame before the one on screen.
+__NOINIT(EXTERNAL_RAM) uint32_t chipLists[2][kFrameWords];
+uint8_t romFontMetrics[kRomFontsKept][displayList::kFontMetricsSize];
+uint8_t romFontKept[kRomFontsKept];
+uint8_t romFontNext = 0;
+
+// The display lists of the controls, packed into one block of memory. A list
+// that grows beyond its place moves to the end; when the end is reached, the
+// lists are packed again.
+class FragmentArena
+{
+  public:
+    int8_t take()
+    {
+        for (uint8_t i = 0; i < controlsCount; i++)
+        {
+            if (!taken[i])
+            {
+                taken[i] = true;
+                size[i] = 0;
+                capacity[i] = 0;
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    void release(int8_t slot)
+    {
+        if (slot >= 0)
+        {
+            taken[slot] = false;
+            size[slot] = 0;
+            capacity[slot] = 0;
+        }
+    }
+
+    // Returns false when the list cannot be kept; the slot is then empty.
+    bool store(int8_t slot, const uint32_t* words, uint16_t count)
+    {
+        if (slot < 0)
+        {
+            return false;
+        }
+        if (count > capacity[slot])
+        {
+            capacity[slot] = 0;
+            size[slot] = 0;
+            // Lists that grew once tend to grow again, by a little.
+            uint32_t wanted = count + count / 8;
+            if (used + wanted > kArenaWords)
+            {
+                pack();
+            }
+            if (used + wanted > kArenaWords)
+            {
+                wanted = count;
+            }
+            if (used + wanted > kArenaWords)
+            {
+                return false;
+            }
+            offset[slot] = used;
+            capacity[slot] = wanted;
+            used += wanted;
+        }
+        memcpy(&arenaWords[offset[slot]], words, count * sizeof(uint32_t));
+        size[slot] = count;
+        return true;
+    }
+
+    const uint32_t* words(int8_t slot) const { return &arenaWords[offset[slot]]; }
+    uint16_t count(int8_t slot) const { return slot >= 0 ? size[slot] : 0; }
+
+  private:
+    void pack()
+    {
+        uint32_t packed = 0;
+        uint32_t from = 0;
+        while (true)
+        {
+            int8_t next = -1;
+            for (uint8_t i = 0; i < controlsCount; i++)
+            {
+                bool live = taken[i] && capacity[i] != 0 && offset[i] >= from;
+                if (live && (next < 0 || offset[i] < offset[next]))
+                {
+                    next = i;
+                }
+            }
+            if (next < 0)
+            {
+                break;
+            }
+            from = offset[next] + capacity[next];
+            memmove(&arenaWords[packed], &arenaWords[offset[next]], size[next] * sizeof(uint32_t));
+            offset[next] = packed;
+            capacity[next] = size[next];
+            packed += size[next];
+        }
+        used = packed;
+    }
+
+    uint32_t used = 0;
+    bool taken[controlsCount] = {};
+    uint16_t offset[controlsCount] = {};
+    uint16_t size[controlsCount] = {};
+    uint16_t capacity[controlsCount] = {};
+};
+
+FragmentArena fragments;
+} // namespace
 
 strGetProps getProps;
 cDisplay display;
@@ -266,13 +307,6 @@ cDisplay::cDisplay()
 
 void cDisplay::loadFont(const CompressedFontData* fontsData, uint8_t fontCount)
 {
-    displayDriver->beginCoProList();
-    API_CMD_DLSTART();
-    API_CLEAR_COLOR(0x000000);
-    API_CLEAR(1, 1, 1);
-    API_DISPLAY();
-    displayDriver->endCoProList();
-
     uint16_t char_num;
     for (uint8_t i = 0; i < fontCount; i++)
     {
@@ -287,7 +321,7 @@ void cDisplay::loadFont(const CompressedFontData* fontsData, uint8_t fontCount)
             }
         }
 
-        memcpy(fonts[i].data, decompressedFontData, 148);
+        memcpy(fonts[i].data, decompressedFontData, sizeof(fonts[i].data));
         fonts[i].format = decompressedFontData[128];
         fonts[i].linestride = decompressedFontData[132];
         fonts[i].width = decompressedFontData[136];
@@ -305,30 +339,107 @@ void cDisplay::loadFont(const CompressedFontData* fontsData, uint8_t fontCount)
         displayDriver->writeFontRAMG(decompressedFontData, fonts[i].size, fonts[i].address);
     }
 
-    displayDriver->beginCoProList();
-    API_CMD_DLSTART();
+    bindFonts();
+}
+
+// Points the bitmap handles of the fonts at their glyphs. The chip keeps
+// what a displayed list sets for a handle, so one blank frame does it.
+void cDisplay::bindFonts()
+{
+    beginScreen();
 
     API_CLEAR_COLOR(0x000000);
     API_CLEAR(1, 1, 1);
 
-    uint8_t first_char;
     for (uint8_t i = 0; i < displayFontCount; i++)
     {
-        first_char = 0;
+        uint8_t firstCharacter = 0;
+        while (!fonts[i].data[firstCharacter] && firstCharacter < 127)
+        {
+            firstCharacter++;
+        }
 
-        while (!fonts[i].data[first_char])
-            first_char++;
-
+        // The same words as the coprocessor's CMD_SETFONT2 writes: the
+        // source is moved back by the glyphs the font leaves out at its
+        // start, so that a cell number is a character code.
+        const int32_t source =
+          fonts[i].source - firstCharacter * fonts[i].linestride * fonts[i].height;
         API_BITMAP_HANDLE(fonts[i].handle);
-        API_BITMAP_SOURCE(fonts[i].source);
-        API_BITMAP_LAYOUT(L4, fonts[i].linestride, fonts[i].height);
+        API_BITMAP_SOURCE((uint32_t)source);
+        API_BITMAP_LAYOUT_H(0, 0);
+        API_BITMAP_LAYOUT(fonts[i].format, fonts[i].linestride, fonts[i].height);
+        API_BITMAP_SIZE_H(0, 0);
         API_BITMAP_SIZE(NEAREST, BORDER, BORDER, fonts[i].width, fonts[i].height);
-        API_CMD_SETFONT2(fonts[i].handle, fonts[i].address, first_char);
     }
 
-    API_DISPLAY();
-    API_CMD_SWAP();
-    displayDriver->endCoProList();
+    showScreen();
+
+    for (hControl handle = 0; handle < controlsCount; handle++)
+    {
+        if (controlsTable[handle] != nullptr && controlsTable[handle]->refresh)
+        {
+            refreshControl(handle);
+        }
+    }
+}
+
+void cDisplay::beginScreen()
+{
+    while (!displayDriver->isDisplayListWriteDone())
+    {
+    }
+    if (uploadSwaps)
+    {
+        // A frame of the controls was on its way. Part of it may have
+        // reached the chip, so what its list holds is no longer known.
+        uploadSwaps = false;
+        uploadRun = uploadRunCount;
+        forgetChipLists();
+        composePending = true;
+    }
+    displayList::capture(frameWords, kFrameWords - 1);
+}
+
+void cDisplay::showScreen()
+{
+    uint32_t count = displayList::finish();
+    frameWords[count++] = FT_DISPLAY();
+    composedWords = count;
+
+    waitForChip();
+    displayDriver->writeDisplayList(0, frameWords, count);
+    memcpy(chipLists[backList], frameWords, count * 4);
+    if (count > chipListWords[backList])
+    {
+        chipListWords[backList] = count;
+    }
+    displayDriver->swapDisplayList();
+    swapInFlight = true;
+    swapPolledAt = timer->millis();
+    backList ^= 1;
+}
+
+// Blocks until the list memory may be written: the coprocessor is done with
+// any list of its own and the last swap has happened.
+void cDisplay::waitForChip()
+{
+    // A swap happens at the panel's next frame. With the panel switched off
+    // there is none; do not hang then.
+    constexpr uint32_t kSwapTimeoutMs = 100;
+
+    if (displayList::coprocessorDrew)
+    {
+        displayDriver->awaitCoProEmpty();
+        displayList::coprocessorDrew = false;
+        forgetChipLists();
+        swapInFlight = true;
+    }
+    const uint32_t startedMs = timer->millis();
+    while (swapInFlight && displayDriver->isDisplayListSwapPending() &&
+           timer->millis() - startedMs < kSwapTimeoutMs)
+    {
+    }
+    swapInFlight = false;
 }
 
 void cDisplay::begin(DisplayDriver* displayDriver, Timer* timer)
@@ -337,6 +448,22 @@ void cDisplay::begin(DisplayDriver* displayDriver, Timer* timer)
     cDisplayControl::setDisplayDriver(displayDriver);
 
     this->timer = timer;
+
+    refreshQueueTop = 0;
+    refreshQueueBott = 0;
+    composePending = false;
+    frameBuilding = false;
+    uploadNext = 0;
+    uploadRun = 0;
+    uploadRunCount = 0;
+    uploadSwaps = false;
+    swapInFlight = false;
+    swapPolledAt = 0;
+    backList = 0;
+    forgetChipLists();
+    displayList::setFontMetrics(fontMetrics);
+    setTheme(0);
+
     // ####################################
 #ifndef TRACKER_MINI
     decompress(poly_logo_160x172_l8_compressed,
@@ -353,10 +480,7 @@ void cDisplay::begin(DisplayDriver* displayDriver, Timer* timer)
 
     // ####################################
 
-    // displayDriver->beginCoProListNoCheck();
-    displayDriver->beginCoProList();
-
-    API_CMD_DLSTART();
+    beginScreen();
 
     API_CLEAR_COLOR(0x000000);
     API_CLEAR(1, 1, 1);
@@ -383,20 +507,7 @@ void cDisplay::begin(DisplayDriver* displayDriver, Timer* timer)
 
     API_RESTORE_CONTEXT();
 
-    API_DISPLAY();
-    API_CMD_SWAP();
-
-    displayDriver->endCoProList();
-    displayDriver->awaitCoProEmpty();
-
-    stopAppend = false;
-    synchQueuePosition = 0;
-    refreshQueueTop = 0;
-    refreshQueueBott = 0;
-    updateStep = 0;
-    actualUpdatingStage = 0;
-    freshControl = true;
-    setTheme(0);
+    showScreen();
 }
 
 //=================================================================================================
@@ -446,6 +557,15 @@ void cDisplay::update()
                 int32_t readBytes = 0;
                 uint8_t currentBuffer[imgBufforSize];
                 readBytes = fileSystem->readFile(currentBuffer, imgBufforSize, imgFile);
+
+                if (readBytes < 0)
+                {
+                    fileSystem->closeFile(imgFile, false);
+                    img.status = 0;
+                    img.loadProgress = 0;
+                    loadImage = 0;
+                    return;
+                }
 
                 if (img.loadProgress == 0)
                 {
@@ -501,241 +621,338 @@ void cDisplay::update()
     //=================================================================================================
     //=================================================================================================
 
-    if (!displayDriver->isCoProEmpty())
+
+    if (uploadSwaps)
+    {
+        continueUpload(kUploadWordsPerPass);
+        return;
+    }
+    // Nothing to draw: leave the chip alone.
+    if (!frameBuilding && refreshQueueTop == refreshQueueBott && !composePending)
     {
         return;
     }
-
-    switch (updateStep)
+    if (!frameBuilding && !readyForFrame())
     {
-        case 0: step1(); break; // jesli jakas kontrolka w kolejce odswiezania, odswieza ja
-        case 1: step2(); break; // zapisz DL z porzedniego kroku do ramu ukladu graficznego
-        case 2: step3(); break; // oswiez cały ekran
-        default: updateStep = 0; break;
+        return;
     }
+    // Sending starts on the next pass, so that this one is not held up by
+    // both building and sending.
+    renderFrame(kBuildBudgetUs, 0);
 }
 
-void cDisplay::step1()
+const uint8_t* cDisplay::fontMetrics(uint8_t handle)
 {
-    // check if refresh queue is not empty
-    if (refreshQueueTop == refreshQueueBott)
+    if (handle >= 1 && handle <= displayFontCount)
     {
-        if (stopAppend)
-        {
-            // if refresh queue is empty but 'stopAppend' flag is still set, process screen
-            // update
-            stopAppend = false;
-            updateStep = 2;
-        }
-        return;
+        return fonts[handle - 1].data;
     }
-    if (refreshQueue[refreshQueueBott] < 0 || refreshQueue[refreshQueueBott] >= controlsCount ||
-        controlsTable[refreshQueue[refreshQueueBott]] == nullptr)
+    if (handle < kFirstRomFont || handle > kLastRomFont)
     {
-        return;
+        return nullptr;
     }
-
-    if (actualUpdatingStage > 0 && !validateCurrentUpdateData())
+    for (uint8_t i = 0; i < kRomFontsKept; i++)
     {
-        return;
+        if (romFontKept[i] == handle)
+        {
+            return romFontMetrics[i];
+        }
     }
-
-    displayDriver->beginCoProListNoCheck();
-    API_CMD_DLSTART();
-
-    switch (actualUpdatingStage)
-    {
-        case 0:
-        {
-            actualUpdatingIndex = refreshQueue[refreshQueueBott];
-            actualUpdating = controlsTable[actualUpdatingIndex];
-            actualUpdating->update();
-            break;
-        }
-        case 1:
-        {
-            actualUpdating->update2();
-            break;
-        }
-        case 2:
-        {
-            actualUpdating->update3();
-            break;
-        }
-        case 3:
-        {
-            actualUpdating->update4();
-            break;
-        }
-        case 4:
-        {
-            actualUpdating->update5();
-            break;
-        }
-        default: break;
-    }
-
-    displayDriver->endCoProList();
-
-    updateStep = 1;
+    uint8_t kept = romFontNext;
+    romFontNext = (romFontNext + 1) % kRomFontsKept;
+    uint8_t pointer[4];
+    display.displayDriver->readDataRAMG(pointer, sizeof(pointer), kRomFontTablePointer);
+    uint32_t table =
+      pointer[0] | (pointer[1] << 8) | (pointer[2] << 16) | ((uint32_t)pointer[3] << 24);
+    display.displayDriver->readDataRAMG(romFontMetrics[kept],
+                                        sizeof(romFontMetrics[kept]),
+                                        table + (handle - kFirstRomFont) * kRomFontBlockSize);
+    romFontKept[kept] = handle;
+    return romFontMetrics[kept];
 }
 
-void cDisplay::step2()
+
+const uint32_t* cDisplay::composedFrame(uint32_t& words) const
 {
-    if (!validateCurrentUpdateData())
-    {
-        return;
-    }
-    // ------------
-    uint32_t ramAddress = controlsRamStartAddress + (actualUpdatingIndex * controlsRamAddressStep);
-    uint32_t dlSize = display.getDisplayDriver()->getDisplayListOffset();
-
-    if (actualUpdatingStage == 0)
-    {
-        actualUpdating->ramSize = 0;
-    }
-
-    displayDriver->beginCoProListNoCheck();
-    API_CMD_MEMCPY(ramAddress + actualUpdating->ramSize, RAM_DL, dlSize);
-    displayDriver->endCoProList();
-
-    actualUpdating->ramSize += dlSize;
-
-    actualUpdatingStage++;
-
-    if (actualUpdatingStage < actualUpdating->stagesCount)
-    {
-        updateStep = 0; // jesli obslugiwana kontrolka potrzebuje odswiezenia wiekszej ilosci blokow
-        // step1();
-        return;
-    }
-
-    // ------------
-
-    if (actualUpdating->highPrioRefresh) // high priority control - odswieza tylko ją
-    {
-        actualUpdating->refresh = 1;
-        actualUpdating = nullptr;
-        actualUpdatingIndex = -1;
-        actualUpdatingStage = 0;
-        updateStep = 2;
-        // step2();
-        return;
-    }
-
-    // przesun kolejke odswieznania
-    refreshQueueBott++;
-    if (refreshQueueBott >= controlsRefreshQueueSize)
-    {
-        refreshQueueBott = 0;
-    }
-
-    // jesli bottom kolejki dogonil zapisana pozycje synch refreschu
-    if (stopAppend && synchQueuePosition == refreshQueueBott)
-    {
-        stopAppend = false;
-    }
-
-    // jesli kontrolka jest animowana i potzebuje sie automatycznie dalej odswiezac
-    // dodawana jest automatycznie na koniec kolejki
-    if (actualUpdating->autoRefresh && (actualUpdating->style & controlStyleShow) != 0)
-    {
-        refreshControl(actualUpdatingIndex);
-    }
-
-    actualUpdating->refresh = 1;
-    actualUpdating = nullptr;
-    actualUpdatingIndex = -1;
-    actualUpdatingStage = 0;
-
-    updateStep = 2;
-    // step3();
+    words = composedWords;
+    return frameWords;
 }
 
-void cDisplay::step3()
+void cDisplay::forgetChipLists()
 {
-    if (stopAppend)
-    {
-        updateStep = 0;
-        step1();
-        return;
-    }
-
-    displayDriver->beginCoProListNoCheck();
-    API_CMD_DLSTART();
-
-    API_CLEAR_COLOR(theme->backgroundColor);
-    API_CLEAR(1, 1, 1);
-
-    API_VERTEX_FORMAT(0);
-
-    // wczytaj elementy w odwrotnej kolejnosci niz w jakiej byly tworzone
-    for (int8_t i = controlsCount - 1; i >= 0; i--)
-    {
-        cDisplayControl* p = controlsTable[i];
-        if (p == nullptr)
-        {
-            continue;
-        }
-        if ((p->style & controlStyleShow) && p->refresh)
-        {
-            uint32_t controlMemoryUsed = p->ramSize;
-            if (controlMemoryUsed + memoryUsed < 8172)
-            {
-                memoryUsed += controlMemoryUsed;
-
-                uint32_t controlRamAddress = controlsRamStartAddress + (i * controlsRamAddressStep);
-                API_CMD_APPEND(controlRamAddress, controlMemoryUsed);
-            }
-            else
-            {
-                break;
-            }
-        }
-    }
-
-    API_DISPLAY();
-    API_CMD_SWAP();
-
-    displayDriver->endCoProList();
-
-#if DEBUG
-    if (memoryUsed > 0)
-    {
-        lastMemoryUsed = memoryUsed;
-    }
-#endif
-
-    memoryUsed = 0;
-    updateStep = 0;
+    chipListWords[0] = 0;
+    chipListWords[1] = 0;
 }
 
-bool cDisplay::validateCurrentUpdateData()
+// The list memory may be written once the coprocessor is done with any list
+// of its own and the previous swap has happened.
+bool cDisplay::readyForFrame()
 {
-    if (actualUpdatingIndex < 0 || actualUpdatingIndex >= controlsCount ||
-        actualUpdating == nullptr || actualUpdatingStage >= actualUpdating->stagesCount)
+    if (displayList::coprocessorDrew)
     {
-        // safety check
-        // if something is wrong with current updating control, for example it was deleted
-        // between processing steps, then move to next control
-
-        if (refreshQueueTop != refreshQueueBott)
+        if (!displayDriver->isCoProEmpty())
         {
-            refreshQueueBott++;
-            if (refreshQueueBott >= controlsRefreshQueueSize)
-            {
-                refreshQueueBott = 0;
-            }
+            return false;
         }
-        updateStep = 0;
-        actualUpdatingStage = 0;
-        return false;
+        displayList::coprocessorDrew = false;
+        forgetChipLists();
+        swapInFlight = true;
+    }
+    if (swapInFlight)
+    {
+        // A swap waits for the panel's next frame, up to 20 ms away; asking
+        // the chip on every pass of the main loop would cost more than the
+        // rest of the loop.
+        uint32_t nowMs = timer->millis();
+        if (nowMs == swapPolledAt)
+        {
+            return false;
+        }
+        swapPolledAt = nowMs;
+        bool pending = displayDriver->isDisplayListSwapPending();
+        if (pending)
+        {
+            return false;
+        }
+        swapInFlight = false;
     }
     return true;
 }
-//--------------------------------------------------------------------------------
-//--------------------------------------------------------------------------------
-//--------------------------------------------------------------------------------
+
+// Builds the controls that wait in the queue, composes the frame and starts
+// to send it. The work is spread over passes of the main loop so that no pass
+// is held up for long; pass no limits to do it all at once.
+void cDisplay::renderFrame(uint32_t buildBudgetUs, uint32_t uploadWords)
+{
+    if (!frameBuilding)
+    {
+        // A control that asks to be refreshed again while it is built (an
+        // animation) waits for the next frame.
+        frameQueueEnd = refreshQueueTop;
+        frameBuilding = true;
+    }
+    const uint32_t startedUs = timer->micros();
+    while (refreshQueueBott != frameQueueEnd)
+    {
+        if (timer->micros() - startedUs >= buildBudgetUs)
+        {
+            return;
+        }
+        hControl handle = refreshQueue[refreshQueueBott];
+        refreshQueueBott++;
+        if (refreshQueueBott >= controlsRefreshQueueSize)
+        {
+            refreshQueueBott = 0;
+        }
+        if (handle >= 0 && handle < controlsCount && controlsTable[handle] != nullptr)
+        {
+            buildControl(handle);
+        }
+    }
+    frameBuilding = false;
+    composePending = false;
+
+    // The chip may have become busy while the controls were built.
+    if (displayList::coprocessorDrew)
+    {
+        composePending = true;
+        return;
+    }
+
+    uint32_t words = composeFrame();
+    showFrame(words, uploadWords);
+}
+
+void cDisplay::buildControl(hControl handle)
+{
+    cDisplayControl* control = controlsTable[handle];
+
+    displayList::capture(buildWords, kFragmentWords);
+    control->update();
+    if (control->stagesCount > 1)
+    {
+        control->update2();
+    }
+    if (control->stagesCount > 2)
+    {
+        control->update3();
+    }
+    if (control->stagesCount > 3)
+    {
+        control->update4();
+    }
+    if (control->stagesCount > 4)
+    {
+        control->update5();
+    }
+    uint16_t words = displayList::finish();
+    if (!fragments.store(control->fragment, buildWords, words))
+    {
+        displayList::overflows++;
+        words = 0;
+    }
+    control->ramSize = words * 4;
+    control->refresh = 1;
+
+    bool shown = (control->style & controlStyleShow) != 0;
+    if (control->highPrioRefresh || (control->autoRefresh && shown))
+    {
+        refreshControl(handle);
+    }
+}
+
+uint32_t cDisplay::composeFrame()
+{
+    uint32_t count = 0;
+    frameWords[count++] = (2UL << 24) | (theme->backgroundColor & 0xFFFFFF); // CLEAR_COLOR_RGB
+    frameWords[count++] = CLEAR(1, 1, 1);
+    frameWords[count++] = VERTEX_FORMAT(0);
+
+    // Controls are drawn in the reverse of the order they were created in.
+    uint32_t controlBytes = 0;
+    for (int8_t i = controlsCount - 1; i >= 0; i--)
+    {
+        cDisplayControl* control = controlsTable[i];
+        if (control == nullptr || !(control->style & controlStyleShow) || !control->refresh)
+        {
+            continue;
+        }
+        if (controlBytes + control->ramSize > kFrameControlBytes)
+        {
+            // Left out, as before; smaller controls after it may still fit.
+            displayList::overflows++;
+            continue;
+        }
+        memcpy(&frameWords[count], fragments.words(control->fragment), control->ramSize);
+        count += control->ramSize / 4;
+        controlBytes += control->ramSize;
+    }
+
+    frameWords[count++] = FT_DISPLAY();
+    composedWords = count;
+    return count;
+}
+
+void cDisplay::showFrame(uint32_t count, uint32_t uploadWords)
+{
+    const uint8_t frontList = backList ^ 1;
+    if (chipListWords[frontList] >= count &&
+        memcmp(frameWords, chipLists[frontList], count * 4) == 0)
+    {
+        // Already on screen. Animated controls often rebuild to the same
+        // picture.
+        return;
+    }
+
+    findChangedRuns(count);
+    uploadRun = 0;
+    uploadNext = uploadRunCount > 0 ? uploadRuns[0].start : 0;
+    uploadSwaps = true;
+    continueUpload(uploadWords);
+}
+
+// Lists the stretches of the frame that differ from what the chip's back
+// list holds, and brings the record of that list up to date. Stretches with
+// only a few equal words between them are sent as one: starting another
+// costs about as much as sending four words.
+void cDisplay::findChangedRuns(uint32_t count)
+{
+    constexpr uint32_t kJoinGap = 6;
+    uint32_t* known = chipLists[backList];
+    const uint32_t knownWords = chipListWords[backList];
+
+    uploadRunCount = 0;
+    uint32_t i = 0;
+    while (i < count)
+    {
+        if (i < knownWords && frameWords[i] == known[i])
+        {
+            i++;
+            continue;
+        }
+        uint32_t end = i + 1;
+        uint32_t equalWords = 0;
+        const bool lastRun = uploadRunCount == kMaxUploadRuns - 1;
+        for (uint32_t j = end; j < count && (lastRun || equalWords < kJoinGap); j++)
+        {
+            if (j < knownWords && frameWords[j] == known[j])
+            {
+                equalWords++;
+            }
+            else
+            {
+                equalWords = 0;
+                end = j + 1;
+            }
+        }
+        uploadRuns[uploadRunCount].start = i;
+        uploadRuns[uploadRunCount].end = end;
+        uploadRunCount++;
+        memcpy(&known[i], &frameWords[i], (end - i) * 4);
+        i = end;
+    }
+    if (count > knownWords)
+    {
+        chipListWords[backList] = count;
+    }
+}
+
+// Sends the next part of the frame to the list the chip does not show, and
+// swaps the lists after the last part.
+void cDisplay::continueUpload(uint32_t maxWords)
+{
+    if (displayList::coprocessorDrew)
+    {
+        // The coprocessor has written to the same list in the meantime.
+        // Start over once it is done.
+        uploadRun = uploadRunCount;
+        uploadSwaps = false;
+        forgetChipLists();
+        composePending = true;
+        return;
+    }
+
+    if (!displayDriver->isDisplayListWriteDone())
+    {
+        return;
+    }
+
+    bool background = displayDriver->writesDisplayListInBackground();
+    while (uploadRun < uploadRunCount && maxWords > 0)
+    {
+        const uint32_t end = uploadRuns[uploadRun].end;
+        uint32_t words = end - uploadNext;
+        if (background && words >= kBackgroundWords)
+        {
+            // Goes out on its own; the next pass looks whether it is done.
+            displayDriver->startDisplayListWrite(uploadNext * 4, &frameWords[uploadNext], words);
+            maxWords = 0;
+        }
+        else
+        {
+            if (words > maxWords)
+            {
+                words = maxWords;
+            }
+            displayDriver->writeDisplayList(uploadNext * 4, &frameWords[uploadNext], words);
+            maxWords -= words;
+        }
+        uploadNext += words;
+        if (uploadNext == end)
+        {
+            uploadRun++;
+            uploadNext = uploadRun < uploadRunCount ? uploadRuns[uploadRun].start : 0;
+        }
+    }
+    if (uploadRun == uploadRunCount && uploadSwaps && displayDriver->isDisplayListWriteDone())
+    {
+        uploadSwaps = false;
+        displayDriver->swapDisplayList();
+        swapInFlight = true;
+        swapPolledAt = timer->millis();
+        backList ^= 1;
+    }
+}
 
 void cDisplay::setControlPosition(hControl handle, int16_t x, int16_t y)
 {
@@ -890,6 +1107,7 @@ void cDisplay::destroyModulesControls()
 
     for (uint8_t i = destroyPoint; i < controlsCount; i++)
     {
+        releaseFragment(controlsTable[i]);
         delete controlsTable[i];
         controlsTable[i] = nullptr;
     }
@@ -900,6 +1118,8 @@ void cDisplay::freeControlResources(int8_t controlsTableIndex)
     if (controlsTableIndex < 0 || controlsTableIndex > controlsCount - 1)
         return;
 
+    // The controls above this one move down a place.
+    releaseFragment(controlsTable[controlsTableIndex]);
     delete controlsTable[controlsTableIndex];
     controlsTable[controlsTableIndex] = nullptr;
 
@@ -911,6 +1131,19 @@ void cDisplay::freeControlResources(int8_t controlsTableIndex)
 
     controlsTable[controlsCount - 1] = nullptr; // ostatnia pozycja tablicy moze byc zerowana
 }
+int8_t cDisplay::takeFragment()
+{
+    return fragments.take();
+}
+
+void cDisplay::releaseFragment(cDisplayControl* control)
+{
+    if (control != nullptr)
+    {
+        fragments.release(control->fragment);
+    }
+}
+
 //--------------------------------------------------------------------------------
 //--------------------------------------------------------------------------------
 //--------------------------------------------------------------------------------
@@ -964,18 +1197,9 @@ void cDisplay::refreshControl(hControl handle)
     }
 }
 
-void cDisplay::synchronizeRefresh()
-{
-    if (refreshQueueTop == refreshQueueBott)
-    {
-        stopAppend = false;
-        // synchQueuePosition = -1;
-        return;
-    }
-
-    synchQueuePosition = refreshQueueTop;
-    stopAppend = true;
-}
+// All queued controls are built before a frame is composed, so there is no
+// partial state for callers to hold back any more.
+void cDisplay::synchronizeRefresh() {}
 
 void cDisplay::setClearRefreshFlag(hControl handle)
 {
@@ -987,47 +1211,49 @@ void cDisplay::setClearRefreshFlag(hControl handle)
 
 void cDisplay::resetControlQueue()
 {
-    stopAppend = false;
     refreshQueueTop = 0;
     refreshQueueBott = 0;
-
-    updateStep = 0;
-    actualUpdating = nullptr;
+    frameBuilding = false;
 }
 
 uint8_t cDisplay::isIdle()
 {
-    return (updateStep == 0) && (refreshQueueTop == refreshQueueBott);
+    return isControlsRefreshProcessIdle();
 }
 
 void cDisplay::forceAppedStage()
 {
-    updateStep = 2;
+    composePending = true;
 }
 
+// Puts everything that is waiting on screen before returning, for callers
+// that are about to keep the main loop busy for a while.
 void cDisplay::processDisplayUpdateImmediate()
 {
-    if (isControlsRefreshProcessIdle())
+    if (!state || isControlsRefreshProcessIdle())
     {
         return;
     }
-
-    if (refreshQueueTop == refreshQueueBott)
+    while (uploadSwaps)
+    {
+        continueUpload(kFrameWords);
+    }
+    if (!frameBuilding && refreshQueueTop == refreshQueueBott && !composePending)
     {
         return;
     }
-
-    uint8_t queuePosition = refreshQueueTop;
-
-    while (refreshQueueBott != queuePosition && refreshQueueTop != refreshQueueBott)
+    waitForChip();
+    renderFrame(UINT32_MAX, kFrameWords);
+    while (uploadSwaps)
     {
-        update();
+        continueUpload(kFrameWords);
     }
 }
 
 bool cDisplay::isControlsRefreshProcessIdle()
 {
-    return (updateStep == 0) && (refreshQueueTop == refreshQueueBott);
+    return refreshQueueTop == refreshQueueBott && !composePending && !frameBuilding &&
+           !uploadSwaps;
 }
 //=====================================================================================================
 // jpg/png
@@ -1071,6 +1297,12 @@ uint8_t cDisplay::readImgFromSd(char* path, uint32_t address, int16_t max_w, int
     int32_t readBytes = 0;
     uint8_t currentBuffer[5000];
     readBytes = fileSystem->readFile(currentBuffer, 5000, imgFile);
+
+    if (readBytes < 0)
+    {
+        fileSystem->closeFile(imgFile, false);
+        return 1;
+    }
 
     uint16_t width = 0;
     uint16_t height = 0;
@@ -1136,17 +1368,12 @@ void cDisplay::hideAllControls()
 
 void cDisplay::clear()
 {
-    displayDriver->beginCoProList();
-
-    API_CMD_DLSTART();
+    beginScreen();
 
     API_CLEAR_COLOR(0x000000);
     API_CLEAR(1, 1, 1);
 
-    API_DISPLAY();
-    API_CMD_SWAP();
-
-    displayDriver->endCoProList();
+    showScreen();
 }
 //=====================================================================================================
 // debug
@@ -1292,17 +1519,12 @@ bool cDisplay::loadCustomFontFromSD(FileSystem* fs, const char* fontFilePath)
     if (!fs || !fontFilePath)
         return false;
 
-    auto [isOpen, file] = fs->openFile(fontFilePath, FileSystem::FileOpenMode::kRead);
-    if (!isOpen || !file)
-    {
-        const char* alt = (fontFilePath[0] == '/') ? fontFilePath + 1 : fontFilePath;
-        std::tie(isOpen, file) = fs->openFile(alt, FileSystem::FileOpenMode::kRead);
-    }
+    auto [isOpen, file] = SdTextFile::openWithFallback(fs, fontFilePath, FileSystem::FileOpenMode::kRead);
     if (!isOpen || !file)
         return false;
 
     PtFontHeader header;
-    if (fs->readFile(&header, sizeof(header), file) != sizeof(header))
+    if (fs->readFile(&header, sizeof(header), file) != static_cast<int32_t>(sizeof(header)))
     {
         fs->closeFile(file);
         return false;
@@ -1315,29 +1537,27 @@ bool cDisplay::loadCustomFontFromSD(FileSystem* fs, const char* fontFilePath)
     }
 
     PtFontEntry entries[displayFontCount];
-    if (fs->readFile(entries, sizeof(entries), file) != sizeof(entries))
+    if (fs->readFile(entries, sizeof(entries), file) != static_cast<int32_t>(sizeof(entries)))
     {
         fs->closeFile(file);
         return false;
     }
 
-    displayDriver->beginCoProList();
-    API_CMD_DLSTART();
-    API_CLEAR_COLOR(0x000000);
-    API_CLEAR(1, 1, 1);
-    API_DISPLAY();
-    displayDriver->endCoProList();
-
     for (uint8_t i = 0; i < displayFontCount; i++)
     {
-        if (entries[i].size > kMaxFontBufferSize)
+        if (entries[i].size < 148 || entries[i].size > kMaxFontBufferSize)
         {
             fs->closeFile(file);
             return false;
         }
+        if (entries[i].size < sizeof(fonts[i].data))
+        {
+            memset(decompressedFontsCommonBuffer, 0, sizeof(fonts[i].data));
+        }
 
         fs->seekFile(entries[i].offset, file);
-        if (fs->readFile(decompressedFontsCommonBuffer, entries[i].size, file) != entries[i].size)
+        if (fs->readFile(decompressedFontsCommonBuffer, entries[i].size, file) !=
+            static_cast<int32_t>(entries[i].size))
         {
             fs->closeFile(file);
             return false;
@@ -1352,7 +1572,7 @@ bool cDisplay::loadCustomFontFromSD(FileSystem* fs, const char* fontFilePath)
             }
         }
 
-        memcpy(fonts[i].data, decompressedFontsCommonBuffer, 148);
+        memcpy(fonts[i].data, decompressedFontsCommonBuffer, sizeof(fonts[i].data));
         fonts[i].format = decompressedFontsCommonBuffer[128];
         fonts[i].linestride = decompressedFontsCommonBuffer[132];
         fonts[i].width = decompressedFontsCommonBuffer[136];
@@ -1375,49 +1595,20 @@ bool cDisplay::loadCustomFontFromSD(FileSystem* fs, const char* fontFilePath)
 
     fs->closeFile(file);
 
-    displayDriver->beginCoProList();
-    API_CMD_DLSTART();
-
-    API_CLEAR_COLOR(0x000000);
-    API_CLEAR(1, 1, 1);
-
-    uint8_t first_char;
-    for (uint8_t i = 0; i < displayFontCount; i++)
-    {
-        first_char = 0;
-
-        while (!fonts[i].data[first_char] && first_char < 127)
-            first_char++;
-
-        API_BITMAP_HANDLE(fonts[i].handle);
-        API_BITMAP_SOURCE(fonts[i].source);
-        API_BITMAP_LAYOUT(L4, fonts[i].linestride, fonts[i].height);
-        API_BITMAP_SIZE(NEAREST, BORDER, BORDER, fonts[i].width, fonts[i].height);
-        API_CMD_SETFONT2(fonts[i].handle, fonts[i].address, first_char);
-    }
-
-    API_DISPLAY();
-    API_CMD_SWAP();
-    displayDriver->endCoProList();
+    bindFonts();
 
     return true;
 }
 
 void cDisplay::setFont(uint8_t index)
 {
-    switch (index)
-    {
-        case 0: loadFont(fontsData1, displayFontCount); break;
-        case 1: loadFont(fontsData2, displayFontCount); break;
-        default: loadFont(fontsData1, displayFontCount); break;
-    }
+    (void)index;
+    loadFont(fontsData1, displayFontCount);
 }
 
 void cDisplay::showBatteryScreen(bool empty, bool charging, int8_t level, float voltage)
 {
-    displayDriver->beginCoProList();
-
-    API_CMD_DLSTART();
+    beginScreen();
 
     API_CLEAR_COLOR(0x000000);
     API_CLEAR(1, 1, 1);
@@ -1468,12 +1659,7 @@ void cDisplay::showBatteryScreen(bool empty, bool charging, int8_t level, float 
     API_VERTEX2F(batX + batW + (batH / 6), batY + batH - (batH / 3));
     API_END();
 
-    API_DISPLAY();
-    API_CMD_SWAP();
-
-    displayDriver->endCoProList();
-
-    displayDriver->awaitCoProEmpty();
+    showScreen();
 }
 
 uint8_t* cDisplay::decompressFont(const CompressedFontData* compressedFontData)

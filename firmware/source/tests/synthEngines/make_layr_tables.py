@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Snake Leg: generates the LAYR attack transients and loops (core/synth/engines/LayrTables.h).
+# Snake Leg: generates the LAYR attack transients and loops (core/synth/snakeleg/LayrTables.h).
 # Every sound here is original and synthesized from scratch in this script (additive partials,
 # filtered noise, a plucked-string model). No sampled or ROM data is used.
 #

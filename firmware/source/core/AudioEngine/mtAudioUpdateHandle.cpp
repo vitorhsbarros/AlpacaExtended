@@ -293,14 +293,14 @@ inline void playerEngine::handleUpdateRefreshTune()
 
         int8_t localTune;
         if (trackControlParameter[(int)controlType::performanceMode]
-                                 [(int)parameterList::wavetablePosition])
+                                 [(int)parameterList::tune])
         {
             localTune = currentPerformanceValues.tune;
         }
         else if (trackControlParameter[(int)controlType::sequencerMode]
-                                      [(int)parameterList::wavetablePosition] ||
+                                      [(int)parameterList::tune] ||
                  trackControlParameter[(int)controlType::sequencerMode2]
-                                      [(int)parameterList::wavetablePosition])
+                                      [(int)parameterList::tune])
         {
             localTune = currentSeqModValues.tune;
         }
@@ -439,7 +439,7 @@ void playerEngine::handleUpdateRefreshDelay()
         }
 
         if (((muteState == MUTE_DISABLE) && (onlyDelayMuteState == MUTE_DISABLE)) ||
-            ((engine.forceDelaySend == 1) && !mtProject.values.trackMute[nChannel]))
+            ((engine.forceDelaySend == 1) && !isSampleTrackMutedOrHidden(nChannel)))
         {
             modDelaySend(localDelaySend);
         }
@@ -477,7 +477,7 @@ void playerEngine::handleUpdateRefreshReverb()
         }
 
         if (((muteState == 0) && (onlyReverbMuteState == 0)) ||
-            ((engine.forceReverbSend == 1) && !mtProject.values.trackMute[nChannel]))
+            ((engine.forceReverbSend == 1) && !isSampleTrackMutedOrHidden(nChannel)))
         {
             modReverbSend(localReverbSend);
         }

@@ -169,6 +169,13 @@ void WorkspaceProjectLoad::loadProjectFromWorkspaceFinish()
     newFileManager.getPatternsMetadata()->loadPatternsMetadata();
 
 #if FILEMANAGER_HANDLE_SYNTH == 1
+    // updateToSettings() hands the voice count from the project file to the synth as it is,
+    // and loadProjectValues() below validates the synth settings only after that.
+    for (int part = 0; part < kSynthParts; part++)
+    {
+        newFileManager.getSynth()->validateSynthPartSettings(part,
+                                                             mtProject.values.synthPart[part]);
+    }
     newFileManager.getSynth()->updateToSettings(mtProject.values, true);
     for (int part = 0; part < kSynthParts; part++)
     {
@@ -224,7 +231,7 @@ bool WorkspaceProjectLoad::openProjectFromWorkspace()
 //=================================================================================================
 void WorkspaceProjectLoad::loadProjectFileFromWorkspace()
 {
-    strProjectFile* fileManagerProjectBuffer = new strProjectFile;
+    strProjectFile* fileManagerProjectBuffer = new strProjectFile{};
 
     uint8_t loadStatus = fileTransfer.loadFileToMemory(cProjectFileNameInWorkspace,
                                                        (uint8_t*)fileManagerProjectBuffer,
@@ -286,6 +293,7 @@ bool WorkspaceProjectLoad::loadInstrStruct(int idx, uint32_t& instrumentFileData
     }
 
     strInstrumentFile fileManagerInstrumentBuffer;
+    uint32_t instrumentFileSize = fileSystem->getFileSize(instrumentToLoad);
 
     uint8_t loadStatus = fileTransfer.loadFileToMemory(instrumentToLoad,
                                                        (uint8_t*)&fileManagerInstrumentBuffer,
@@ -296,17 +304,12 @@ bool WorkspaceProjectLoad::loadInstrStruct(int idx, uint32_t& instrumentFileData
     {
         if (newFileManager.loadInstrumentFormFileStruct(&mtProject.instrument[idx],
                                                         &fileManagerInstrumentBuffer,
+                                                        instrumentFileSize,
                                                         instrumentFileDataOffsetOut))
         {
-            uint32_t instrumentFileSize = fileSystem->getFileSize(instrumentToLoad);
-
-            if (instrumentFileSize >= instrumentFileDataOffsetOut)
-            {
-                newFileManager.removeWavExtensionFromName(
-                  mtProject.instrument[idx].sample.file_name);
-                mtProject.instrument[idx].isActive = 1;
-                return true;
-            }
+            newFileManager.removeWavExtensionFromName(mtProject.instrument[idx].sample.file_name);
+            mtProject.instrument[idx].isActive = 1;
+            return true;
         }
     }
 

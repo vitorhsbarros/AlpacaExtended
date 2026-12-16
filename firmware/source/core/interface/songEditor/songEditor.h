@@ -72,6 +72,7 @@ class cSongEditor : public ModuleBase
     void setDefaultScreenFunct();
 
     void changeSongPositionSelection(int16_t value);
+    void goToSongTop();
     void changeSelectedPlayListPattern(int value);
 
     // Snake Leg: Repeat column (selectedPlace 3, between the list and Tempo)
@@ -141,6 +142,7 @@ class cSongEditor : public ModuleBase
     void startSongPlayer();
     void stopSongPlayer();
     void refreshSongPlayer(uint8_t source);
+    void onMaxTracksChanged(uint8_t maxTracks);
 
     void stopPlayingSelection();
 

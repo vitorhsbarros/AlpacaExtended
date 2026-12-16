@@ -27,6 +27,102 @@
 #include "mixer.h"
 #include "dspApplyGain.h"
 
+#ifdef AUDIO_NULL_IS_SILENCE
+AUDIO_CORE_RAM void AudioMixerBase::mix(int size,
+                                        int32_t* multiplier,
+                                        int32_t* previousMultiplier,
+                                        SaturationType saturationType)
+{
+    constexpr int kMaxMixerInputs = 22; // Snake Leg: 22 on the Mini (4th synth part)
+    audio_block_t* in[kMaxMixerInputs];
+    int first = -1;
+    int contributors = 0;
+
+    for (int channel = 0; channel < size; channel++)
+    {
+        audio_block_t* block = receiveReadOnly(channel);
+        if (block == nullptr)
+        {
+            previousMultiplier[channel] = multiplier[channel];
+        }
+        else if (multiplier[channel] == 0 && previousMultiplier[channel] == 0)
+        {
+            release(block);
+            block = nullptr;
+        }
+        else
+        {
+            if (first < 0)
+                first = channel;
+            contributors++;
+        }
+        in[channel] = block;
+    }
+    if (contributors == 0)
+        return;
+
+    audio_block_t* out = in[first];
+    if (contributors == 1 && saturationType == SaturationType::kHardClip)
+    {
+        if (multiplier[first] != MULTI_UNITYGAIN || previousMultiplier[first] != MULTI_UNITYGAIN)
+        {
+            if (out->ref_count > 1)
+            {
+                audio_block_t* copy = allocate();
+                if (copy)
+                    memcpy(copy->data, out->data, sizeof(copy->data));
+                release(out);
+                out = copy;
+                if (out == nullptr)
+                    return;
+            }
+            applyGain(out->data, multiplier[first], previousMultiplier[first]);
+        }
+        transmit(out);
+        release(out);
+        return;
+    }
+
+    int32_t mixedBuffer[AUDIO_BLOCK_SAMPLES];
+    if (out->ref_count > 1)
+    {
+        out = allocate();
+        if (out == nullptr)
+        {
+            for (int channel = first; channel < size; channel++)
+            {
+                if (in[channel])
+                    release(in[channel]);
+            }
+            return;
+        }
+        applyGainAndCopy(mixedBuffer, in[first]->data, multiplier[first], previousMultiplier[first]);
+        release(in[first]);
+    }
+    else
+    {
+        applyGainAndCopy(mixedBuffer, out->data, multiplier[first], previousMultiplier[first]);
+    }
+    for (int channel = first + 1; channel < size; channel++)
+    {
+        if (in[channel] != nullptr)
+        {
+            applyGainThenAdd(mixedBuffer, in[channel]->data, multiplier[channel], previousMultiplier[channel]);
+            release(in[channel]);
+        }
+    }
+    saturate(out->data, mixedBuffer, saturationType);
+    transmit(out);
+    release(out);
+}
+
+template<int mixerSize>
+AUDIO_CORE_RAM void AudioMixer<mixerSize>::update(void)
+{
+    static_assert(mixerSize <= 22, "AudioMixerBase::mix has room for 22 inputs");
+    this->mix(mixerSize, multiplier, previousMultiplier, saturationType);
+}
+#else
 template<int mixerSize>
 AUDIO_CORE_RAM void AudioMixer<mixerSize>::update(void)
 {
@@ -65,6 +161,7 @@ AUDIO_CORE_RAM void AudioMixer<mixerSize>::update(void)
         release(out);
     }
 }
+#endif
 
 // if you use this template with other value you should add it in this place to force compilation
 // for every class in one .cpp file (to avoid symbol visibility issues)
@@ -73,13 +170,12 @@ template class AudioMixer<4>;
 template class AudioMixer<7>;
 template class AudioMixer<8>;
 template class AudioMixer<10>;
-#ifdef PLATFORM_IMX
 template class AudioMixer<18>;
-#ifdef TRACKER_MINI
-template class AudioMixer<12>;
-template class AudioMixer<22>;
-#else
+#ifdef PLATFORM_IMX
 template class AudioMixer<11>;
 template class AudioMixer<21>;
+#ifdef TRACKER_MINI
+template class AudioMixer<12>; // Snake Leg
+template class AudioMixer<22>; // Snake Leg
 #endif
 #endif

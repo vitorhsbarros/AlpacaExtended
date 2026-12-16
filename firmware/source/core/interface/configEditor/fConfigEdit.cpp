@@ -69,8 +69,6 @@ static void functEncoder(int16_t value);
 
 static void functSwitchModule(uint8_t button);
 
-static void functCloseCreditsButton();
-
 static void functMiniMiddle();
 
 //##########################################################################################
@@ -331,6 +329,10 @@ static void functActionButton(uint8_t button, uint8_t state)
             }
             case 2:
             {
+                if (CE->inlineInfoShown)
+                {
+                    break;
+                }
                 if (CE->selectedPlace == 1)
                 {
                     if (CE->itemEditorShown)
@@ -350,6 +352,10 @@ static void functActionButton(uint8_t button, uint8_t state)
             }
             case 3:
             {
+                if (CE->inlineInfoShown)
+                {
+                    break;
+                }
                 if (CE->selectedPlace == 0)
                 {
 
@@ -359,6 +365,10 @@ static void functActionButton(uint8_t button, uint8_t state)
             }
             case 4:
             {
+                if (CE->inlineInfoShown)
+                {
+                    break;
+                }
                 if (CE->selectedPlace == 0)
                 {
 
@@ -368,6 +378,10 @@ static void functActionButton(uint8_t button, uint8_t state)
             }
             case 5:
             {
+                if (CE->inlineInfoShown)
+                {
+                    break;
+                }
                 if (CE->selectedPlace == 1)
                 {
                     if (CE->itemEditorShown)
@@ -387,6 +401,10 @@ static void functActionButton(uint8_t button, uint8_t state)
             }
             case 6:
             {
+                if (CE->inlineInfoShown)
+                {
+                    break;
+                }
                 if (CE->updatePopupShown)
                 {
                     CE->updateFirmware(false);
@@ -414,6 +432,10 @@ static void functActionButton(uint8_t button, uint8_t state)
             }
             case 7:
             {
+                if (CE->inlineInfoShown)
+                {
+                    break;
+                }
                 if (CE->updatePopupShown)
                 {
                     CE->updateFirmware(true);
@@ -922,7 +944,10 @@ void cConfigEditor::updateFirmware(bool yes)
         processUpdate = 1;
     }
 
+    CE->hidePopout();
     CE->hideConfigList();
+    CE->hideConfigItemLabel();
+    CE->hideConfigItemDesctription();
 
     CE->itemEditorShown = 0;
 
@@ -954,50 +979,6 @@ void cConfigEditor::resetTrackerConfig(bool yes)
     CE->ip->unblockAllInputs();
 
     resetConfigPopupShown = 0;
-}
-
-//==============================================================================================================
-// credits
-
-void cConfigEditor::openCredits()
-{
-    // funkcje
-    ip->clearButtonsRange(interfaceButton0, interfaceButton7);
-    ip->clearAllPots();
-
-    ip->clearButton(interfaceButtonLeft);
-    ip->clearButton(interfaceButtonRight);
-    ip->clearButton(interfaceButtonUp);
-    ip->clearButton(interfaceButtonDown);
-
-    ip->setButtonObj(interfaceButton7, buttonPress, functCloseCreditsButton);
-    ip->setButtonObj(interfaceButtonMiniMiddle, buttonPress, functCloseCreditsButton);
-
-    ip->setPadsGlobal(functPads);
-
-    songTimer.hide();
-
-    hideConfigMenu();
-    showCreditsControls();
-}
-
-void cConfigEditor::closeCredits()
-{
-
-    songTimer.show();
-
-    hideCreditsControls();
-    start(0);
-}
-
-static void functCloseCreditsButton()
-{
-    CE->closeCredits();
-}
-
-void openCreditsAction()
-{
-    CE->openCredits();
 }
 
 void startFileTransferMode()
@@ -1040,28 +1021,10 @@ void cConfigEditor::saveConfigToEeprom()
 
 //==============================================================================================================
 
-void openManual1Action()
-{
-    uint8_t folderIndex = 0;
-    CE->eventFunct(eventActivateImageViewer, CE, &folderIndex, 0);
-}
-
-void openManual2Action()
-{
-    uint8_t folderIndex = 1;
-    CE->eventFunct(eventActivateImageViewer, CE, &folderIndex, 0);
-}
-
 #ifdef TRACKER_MINI
 void openNdlrPanelAction()
 {
     CE->eventFunct(eventActivateNdlrPanel, CE, nullptr, 0);
 }
 #endif
-
-void openManual3Action()
-{
-    uint8_t folderIndex = 2;
-    CE->eventFunct(eventActivateImageViewer, CE, &folderIndex, 0);
-}
 
