@@ -995,7 +995,19 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             float bp, hp, bp2, hp2;
             // The real 808's metal is far from clean: oscillator jitter and leakage fill the gaps
             // between the square harmonics (measured lines only ~20 dB above the floor).
-            svA.tick(metal() + kMetalHash * noise(), sA.g, sA.k, sA.a1, bp, hp);
+            float msrc = metal();
+            float hash = kMetalHash;
+            if (open)
+            {
+                // Open hat fitted to a real 808 (2026-12-16): the real metal is not six clean
+                // squares. A soft clip mixes them (dense partials around 6-8 kHz), softer
+                // edges take the comb off the very top and more noise fills the gaps.
+                msrc = fastTanh(4.f * msrc);
+                metalZ += 0.6f * (msrc - metalZ);
+                msrc = metalZ;
+                hash = 0.2f;
+            }
+            svA.tick(msrc + hash * noise(), sA.g, sA.k, sA.a1, bp, hp);
             svB.tick(hp, sB.g, sB.k, sB.a1, bp2, hp2);
             float env;
             if (open)
@@ -1021,7 +1033,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 svC.tick(y, sC.g, sC.k, sC.a1, pb, ph2);
                 y += 2.f * sC.k * pb; // +6 dB peak (bp gain is 1/k at the centre)
                 y = hp1.tick(y, hpC.g, hpC.k, hpC.a1, lb, lh);
-                y *= 0.72f; // same loudness as before the tone fit
+                y *= 0.43f; // same loudness as before the tone fit
             }
             out[n] = y;
         }
@@ -1082,7 +1094,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
     float xf = 0.f, cxf = 0.f, aFast = 0.f, cliff = 0.f, bankGain = 1.f, modeGain = 0.f;
     std::array<float, 24> mY1{}, mY2{}, mA1{}, mA2{};
     Svf svA, svB, svC;
-    float toneZ = 0.f;
+    float toneZ = 0.f, metalZ = 0.f;
     float gainL = 1.f, gainR = 1.f;
     uint32_t chokeTag = 0;
     uint32_t rng = 1;
