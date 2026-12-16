@@ -1160,6 +1160,17 @@ std::string Synth::getEnginePatchFolder(int part)
     {
         return base;
     }
+    // Snake Leg: CE 1.1's patch browser lists the folder directly, so make sure a built-in
+    // engine's factory presets are written there (once per engine per boot).
+    {
+        static uint32_t presetsChecked = 0;
+        const int typeId = *parts[part].instrumentTypeId;
+        if (typeId >= 0 && typeId < 32 && !(presetsChecked & (1u << typeId)))
+        {
+            presetsChecked |= 1u << typeId;
+            getPatchList(part);
+        }
+    }
     std::string engineName = synth->getInstrumentName(*parts[part].instrumentTypeId);
     if (engineName.empty())
     {
