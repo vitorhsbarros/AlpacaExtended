@@ -47,6 +47,9 @@ class Interface
 
     void activateModule(hModule module, uint32_t options);
     void deactivateModule(hModule module, hModule destination = nullptr);
+    hModule getPreviousModule() const;
+    uint32_t getPreviousModuleOptions() const;
+    void setPreviousModule(hModule module, uint32_t options);
     void switchModuleByButton(hModule module, uint8_t button, uint32_t options);
     void switchModuleToPrevious(hModule module, uint8_t options);
     int8_t getButtonIndex(uint8_t button);
@@ -61,6 +64,8 @@ class Interface
     void handleCardSlotAction(bool state);
     void handlePowerButtonAction(uint8_t state);
     void handleFileTransferMode(uint8_t state);
+    // Enters or leaves USB storage mode without the UI; returns the resulting state.
+    bool setFileTransferMode(bool enable);
 
     void refreshInterfaceControlsColors();
 
@@ -150,6 +155,9 @@ class Interface
     hModule previousModule = nullptr;
     uint32_t previousModuleOptions = 0;
 
+    hModule moduleBeforeToggle = nullptr;
+    uint32_t moduleBeforeToggleOptions = 0;
+
     SpecialScreensMode specialScreenMode = specialScreenModeDisabled;
 
     // interfaceMisc.cpp -----------------------------
@@ -175,6 +183,7 @@ class Interface
     uint8_t fileManagerPopupState = 0;
     int8_t fileManagerLastProgress;
     uint8_t noProgressChangeCounter = 0;
+    bool lastUsbAudioInputActive = false;
     Platform* platform;
     FileSystem* fileSystem;
 

@@ -72,6 +72,12 @@ struct Adsr
     float decayCoefChunk = 0.f;
     float releaseCoefChunk = 0.f;
     float sustain = 1.f;
+    // Analog-style attack (opt-in): the level charges like a capacitor towards 1.3 and the
+    // attack ends at 1.0, so it rises fast at first and bends over near the top, as the RC
+    // envelopes of early-80s monosynths do. Off = straight line (the default for all engines).
+    bool rcAttack = false;
+    float rcCoef = 0.f, rcCoefChunk = 0.f;
+    static constexpr float kRcTarget = 1.3f;
 
     void gateOn() { stage = Stage::kAttack; }
     void gateOff()
@@ -81,7 +87,13 @@ struct Adsr
             stage = Stage::kRelease;
         }
     }
-    void setAttack(float sec) { attackInc = sec <= 0.0005f ? 1.f : 1.f / (sec * kSr); }
+    void setAttack(float sec)
+    {
+        attackInc = sec <= 0.0005f ? 1.f : 1.f / (sec * kSr);
+        // 0 -> 1 towards 1.3 takes ln(1.3 / 0.3) = 1.466 time constants.
+        rcCoef = sec <= 0.0005f ? 0.f : std::exp(-1.466f / (sec * kSr));
+        rcCoefChunk = std::pow(rcCoef, static_cast<float>(kEnvChunk));
+    }
     void setDecay(float sec)
     {
         decayCoef = timeToCoef(sec);
@@ -99,7 +111,14 @@ struct Adsr
         switch (stage)
         {
             case Stage::kAttack:
-                level += attackInc * kEnvChunk;
+                if (rcAttack)
+                {
+                    level = kRcTarget - (kRcTarget - level) * rcCoefChunk;
+                }
+                else
+                {
+                    level += attackInc * kEnvChunk;
+                }
                 if (level >= 1.f)
                 {
                     level = 1.f;
@@ -136,7 +155,14 @@ struct Adsr
         switch (stage)
         {
             case Stage::kAttack:
-                level += attackInc;
+                if (rcAttack)
+                {
+                    level = kRcTarget - (kRcTarget - level) * rcCoef;
+                }
+                else
+                {
+                    level += attackInc;
+                }
                 if (level >= 1.f)
                 {
                     level = 1.f;

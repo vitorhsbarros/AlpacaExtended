@@ -1,5 +1,6 @@
 #include "interfaceMenuPopup.h"
 #include "core/interface.h"
+#include "mtStructs.h"
 
 InterfaceMenuPopup mtMenuPopup;
 
@@ -37,7 +38,7 @@ const InterfaceMenuPopup::ModuleRef InterfaceMenuPopup::modules[kMenuModulesCoun
     { mtInterface.modules[9], interfaceButtonPerformance, 0, &performModes },
     { mtInterface.modules[6], interfaceButtonSampleEdit, 0, nullptr },
     { mtInterface.modules[8], interfaceButtonSampleRec, 0, nullptr },
-    { mtInterface.modules[11], interfaceButtonNdlr, 0, nullptr },
+    { mtInterface.modules[14], interfaceButtonNdlr, 0, nullptr },
 
 };
 
@@ -79,6 +80,10 @@ void InterfaceMenuPopup::showModulePopup(ModuleBase* sourceModule,
     constexpr int boxesCount = kMenuRowsCount * kMenuColumnsCount;
 
     InterfaceMenuPopup::switchModuleCallback = switchModuleCallback;
+
+    const uint8_t perfPages = (getProjectMaxTracks() > kSampleTracks) ? 2 : 1;
+    performModes.count = perfPages;
+    performModes.modes.count = perfPages;
 
     for (int box = 0; box < boxesCount; box++)
     {
@@ -125,7 +130,9 @@ void InterfaceMenuPopup::showModulePopup(ModuleBase* sourceModule,
         {
             modules[menuFunctions[box]].modes->modes.current =
               modules[menuFunctions[box]].module->getCurrentModeIdx();
-            modulesMenuModes[box] = &modules[menuFunctions[box]].modes->modes;
+            modulesMenuModes[box] = (modules[menuFunctions[box]].modes->modes.count > 1)
+                                      ? &modules[menuFunctions[box]].modes->modes
+                                      : nullptr;
         }
         else
         {

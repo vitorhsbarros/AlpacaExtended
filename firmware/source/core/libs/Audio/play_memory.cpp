@@ -18,6 +18,13 @@ float AudioPlayMemory::wt2048Note[NOTE_LOOKUP_SIZE];
 bool AudioPlayMemory::isHeadroomEnabled = false;
 bool AudioPlayMemory::isSnapToZeroEnabled = false;
 
+// Keep note + tune lookups inside the note table across note-on, glide, tune, and fine tune
+// paths, computing in int before clamping so sums >= 128 do not wrap in int8_t.
+static int tunedNoteIdx(int note, int tune)
+{
+    return clamp<int>(note + tune, MIN_NOTE, MAX_NOTE - 1);
+}
+
 void AudioPlayMemory::initNotesLookup(bool applyClockCorrection)
 {
     constexpr int kMiddleNoteIdx = 60; // C5
@@ -186,6 +193,10 @@ void AudioPlayMemory::init(Timer* timer, int channel, int voiceIdx)
 AUDIO_CORE_FLASH uint8_t AudioPlayMemory::play(uint8_t instrIdx, int8_t note)
 {
     previewLoop = false;
+    // The play functions limit the note at the top only, and index the note table with it.
+    if (note < MIN_NOTE)
+        note = MIN_NOTE;
+
     switch (mtProject.instrument[instrIdx].playMode)
     {
         case playModeSingleShot: playSingleShot(instrIdx, note); break;
@@ -600,8 +611,9 @@ void AudioPlayMemory::setLP2(
 void AudioPlayMemory::setGlide(uint16_t value, int8_t currentNote, uint8_t instr_idx)
 {
     uint32_t localSampleConstrainsGlide = (uint32_t)(value * 44.1);
-    float localGlideControl = ((float)notes[currentNote + mtProject.instrument[instr_idx].tune] -
-                               (float)notes[lastNote + mtProject.instrument[instr_idx].tune]) /
+    int8_t tune = mtProject.instrument[instr_idx].tune;
+    float localGlideControl = ((float)notes[tunedNoteIdx(currentNote, tune)] -
+                               (float)notes[tunedNoteIdx(lastNote, tune)]) /
                               localSampleConstrainsGlide;
     AudioNoInterrupts();
     constrainsInSamples.pitchSmoothing = localSampleConstrainsGlide;
@@ -621,18 +633,18 @@ void AudioPlayMemory::setFineTune(int8_t value, int8_t currentNote)
     float localFinetunePitchControl = finetunePitchControl;
     const float* localNoteTable =
       (mtProject.instrument[currentInstrIdx].playMode == playModeWavetable) ? wt_notes : notes;
-    int8_t tunedNoteIdx = currentNote + currentTune;
+    int noteAndTuneIdx = tunedNoteIdx(currentNote, currentTune);
 
     localPitchControl -= localFinetunePitchControl;
 
     if (value >= 0)
     {
-        bool isNotExceedUpperNoteRange = ((tunedNoteIdx + 1) < MAX_NOTE);
+        bool isNotExceedUpperNoteRange = ((noteAndTuneIdx + 1) < MAX_NOTE);
 
         if (isNotExceedUpperNoteRange)
         {
-            float maxFinetuneShiftPitch = localNoteTable[tunedNoteIdx + 1];
-            float currentNotePitch = localNoteTable[tunedNoteIdx];
+            float maxFinetuneShiftPitch = localNoteTable[noteAndTuneIdx + 1];
+            float currentNotePitch = localNoteTable[noteAndTuneIdx];
 
             localFinetunePitchControl =
               value * ((maxFinetuneShiftPitch - currentNotePitch) / MAX_INSTRUMENT_FINETUNE);
@@ -642,12 +654,12 @@ void AudioPlayMemory::setFineTune(int8_t value, int8_t currentNote)
     }
     else
     {
-        bool isNotExceedLowerNoteRange = ((tunedNoteIdx - 1) >= MIN_NOTE);
+        bool isNotExceedLowerNoteRange = ((noteAndTuneIdx - 1) >= MIN_NOTE);
 
         if (isNotExceedLowerNoteRange)
         {
-            float maxFinetuneShiftPitch = localNoteTable[tunedNoteIdx - 1];
-            float currentNotePitch = localNoteTable[tunedNoteIdx];
+            float maxFinetuneShiftPitch = localNoteTable[noteAndTuneIdx - 1];
+            float currentNotePitch = localNoteTable[noteAndTuneIdx];
 
             localFinetunePitchControl =
               (-value) * ((maxFinetuneShiftPitch - currentNotePitch) / MAX_INSTRUMENT_FINETUNE);
@@ -709,9 +721,19 @@ std::tuple<uint16_t, uint16_t, uint16_t, uint16_t> AudioPlayMemory::calculateGra
   uint16_t grainLength,
   uint32_t sampleLength)
 {
+    // An empty instrument has no sample to measure the grain against.
+    // Keep the quotient in uint32_t before clamping so grainLength > sampleLength (e.g. a sample
+    // shorter than MIN_GRANULAR_LENGTH) saturates at uint16_t::max() instead of wrapping.
+    // The loop points lie one unit inside the zone on either side. A zone of fewer than four
+    // units, which is all that a short grain of a long sample comes to, leaves a loop without
+    // length or with its points swapped.
+    constexpr uint32_t kMinGranularLength = 4;
+    constexpr uint32_t kMaxGranularLength = std::numeric_limits<uint16_t>::max();
+    uint32_t rawGranularLength =
+      sampleLength > 0 ? ((uint32_t)grainLength * kMaxGranularLength) / sampleLength : 0;
     uint16_t granularLength =
-      ((uint32_t)((uint32_t)grainLength * (uint32_t)std::numeric_limits<uint16_t>::max())) /
-      sampleLength;
+      (uint16_t)clamp<uint32_t>(rawGranularLength, kMinGranularLength, kMaxGranularLength);
+
     int upperZoneLength = granularLength / 2 + (granularLength / 2 - std::min((int)granularPosition,
                                                                               granularLength / 2));
     int lowerZoneLength =
@@ -919,11 +941,7 @@ void AudioPlayMemory::setTune(int8_t value, int8_t currentNote)
 
     float localPitchControl = pitchControl;
 
-    int8_t lastNoteAndTuneIdx = currentNote + currentTune;
-    if (lastNoteAndTuneIdx < 0)
-        lastNoteAndTuneIdx = 0;
-    else if (lastNoteAndTuneIdx >= MAX_NOTE)
-        lastNoteAndTuneIdx = MAX_NOTE;
+    int lastNoteAndTuneIdx = tunedNoteIdx(currentNote, currentTune);
 
     const float* local_notes = (localPlaymode != playModeWavetable) ? notes : wt_notes;
 
@@ -1216,16 +1234,16 @@ void AudioPlayMemory::setStartPitch(uint8_t note)
     if (currentPlayMode == playModeWavetable)
     {
         if ((lastNote >= 0) && (currentGlide != 0))
-            pitchControl = (float)wt_notes[lastNote + currentTune];
+            pitchControl = (float)wt_notes[tunedNoteIdx(lastNote, currentTune)];
         else
-            pitchControl = (float)wt_notes[note + currentTune];
+            pitchControl = (float)wt_notes[tunedNoteIdx(note, currentTune)];
     }
     else
     {
         if ((lastNote >= 0) && (currentGlide != 0))
-            pitchControl = (float)notes[lastNote + currentTune];
+            pitchControl = (float)notes[tunedNoteIdx(lastNote, currentTune)];
         else
-            pitchControl = (float)notes[note + currentTune];
+            pitchControl = (float)notes[tunedNoteIdx(note, currentTune)];
     }
 }
 void AudioPlayMemory::applyFinetuneOnPitch(uint8_t note)
@@ -1301,8 +1319,8 @@ void AudioPlayMemory::calculateGlidePitch(uint8_t note)
         {
             constrainsInSamples.pitchSmoothing = (uint32_t)((float)currentGlide * 44.1);
 
-            float localPitch1 = (float)wt_notes[note + currentTune];
-            float localPitch2 = (float)wt_notes[lastNote + currentTune];
+            float localPitch1 = (float)wt_notes[tunedNoteIdx(note, currentTune)];
+            float localPitch2 = (float)wt_notes[tunedNoteIdx(lastNote, currentTune)];
             if ((lastNote >= 0) && (lastNote != note))
                 pitchSmoothingControl =
                   (localPitch1 - localPitch2) / constrainsInSamples.pitchSmoothing;
@@ -1321,8 +1339,8 @@ void AudioPlayMemory::calculateGlidePitch(uint8_t note)
         {
             constrainsInSamples.pitchSmoothing = (uint32_t)((float)currentGlide * 44.1);
 
-            float localPitch1 = (float)notes[note + currentTune];
-            float localPitch2 = (float)notes[lastNote + currentTune];
+            float localPitch1 = (float)notes[tunedNoteIdx(note, currentTune)];
+            float localPitch2 = (float)notes[tunedNoteIdx(lastNote, currentTune)];
             if ((lastNote >= 0) && (lastNote != note))
                 pitchSmoothingControl =
                   (localPitch1 - localPitch2) / constrainsInSamples.pitchSmoothing;

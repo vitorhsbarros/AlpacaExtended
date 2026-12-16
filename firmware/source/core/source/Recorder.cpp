@@ -60,7 +60,6 @@ void Recorder::record()
         recordingQueue[AudioInput::InputChannels::kRight] =
           engine.getAudioInput()->getRecordingQueueI2s(AudioInput::InputChannels::kRight);
     }
-
 #ifdef TRACKER_MINI
     else if (config.source == Config::Source::kMasterMix)
     {
@@ -92,15 +91,19 @@ void Recorder::record()
     }
 #ifdef TRACKER_MINI
     gateRequested = false;
-#endif
-
-#ifdef TRACKER_MINI
     if (config.source != Config::Source::kMasterMix)
 #endif
     {
-        inputStereoToMono->setOutSignalType(
-          config.sourceChannels == 1 ? AudioStereoToMono::OutSignalType::monoL
-                                     : (AudioStereoToMono::OutSignalType)mtConfig.general.lineInOutType);
+        if (config.sourceChannels == 1)
+        {
+            inputStereoToMono->setOutSignalType(config.useRightChannelForMono
+                                                  ? AudioStereoToMono::OutSignalType::monoR
+                                                  : AudioStereoToMono::OutSignalType::monoL);
+        }
+        else if (config.sourceChannels == 2)
+        {
+            inputStereoToMono->setOutSignalType(AudioStereoToMono::OutSignalType::stereo);
+        }
     }
 
     recordingHeadIdx = 0;
@@ -124,7 +127,7 @@ void Recorder::update()
             bool areChannelsAvailable =
               std::all_of(recordingQueue,
                           recordingQueue + config.sourceChannels,
-                          [this](auto& queue) { return queue->available() > 0; });
+                          [](auto& queue) { return queue->available() > 0; });
 
             if (areChannelsAvailable)
             {
@@ -139,13 +142,6 @@ void Recorder::update()
 
                 recordingHeadIdx += AUDIO_BLOCK_SAMPLES;
             }
-            else
-            {
-                for (int sourceChannel = 0; sourceChannel < config.sourceChannels; sourceChannel++)
-                {
-                    recordingQueue[sourceChannel]->freeBuffer();
-                }
-            }
         }
         else if (isDestinationMono)
         {
@@ -157,7 +153,7 @@ void Recorder::update()
                 bool areChannelsAvailable =
                   std::all_of(recordingQueue,
                               recordingQueue + config.sourceChannels,
-                              [this](auto& queue) { return queue->available() > 0; });
+                              [](auto& queue) { return queue->available() > 0; });
 
                 if (areChannelsAvailable)
                 {
@@ -332,16 +328,18 @@ uint32_t Recorder::getSize()
 
 void Recorder::finishRecording()
 {
+    if (!isActive)
+    {
+        return;
+    }
+
     isActive = false;
 #ifdef TRACKER_MINI
     gateState = kGateOff;
-#endif
-#ifdef TRACKER_MINI
     if (config.source == Config::Source::kMasterMix)
         return;
 #endif
-    inputStereoToMono->setOutSignalType(
-      (AudioStereoToMono::OutSignalType)mtConfig.general.lineInOutType);
+    inputStereoToMono->setOutSignalType(AudioStereoToMono::OutSignalType::stereo);
 }
 
 Recorder recorder;

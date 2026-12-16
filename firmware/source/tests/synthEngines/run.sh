@@ -29,3 +29,8 @@ g++ -std=c++20 -O2 -I"$STUB" -I"$CORE/synth/engines" -I"$TCE/synth/include" -I"$
     -I"$TCE/util/3rdparty" -I"$TCE/util/3rdparty/fmt/include" -DFMT_HEADER_ONLY -include "$STUB/config.h" \
     "$HERE/render_mono.cpp" "$CORE/synth/engines/MonoSynthVoice.cpp" -o /tmp/mono_render
 /tmp/mono_render "$OUT"
+# KIT8 (analog-style drum kit): drum tour, grooves, every preset, cost per sounding voice.
+g++ -std=c++20 -O2 -include cstring -I"$STUB" -I"$CORE/synth/engines" -I"$TCE/synth/include" -I"$TCE/util/include" \
+    -I"$TCE/util/3rdparty" -I"$TCE/util/3rdparty/fmt/include" -DFMT_HEADER_ONLY -include "$STUB/config.h" \
+    "$HERE/render_kit8.cpp" "$CORE/synth/engines/Kit8SynthVoice.cpp" -o /tmp/kit8_render
+/tmp/kit8_render "$OUT"

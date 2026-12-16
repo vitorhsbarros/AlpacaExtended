@@ -1,24 +1,36 @@
 # Alpaca source (build NDLR11)
 
-These are the files Alpaca changes or adds on top of Polyend's Tracker Community Edition 1.0.0.
+These are the files Snake Leg (built on Alpaca) changes or adds on top of Polyend's Tracker Community Edition 1.1.1.
 Everything else comes from Tracker CE unchanged.
 
 ## Build
 
-1. Get Tracker CE from https://github.com/polyend/tracker-ce and check out the tag `v1.0.0`.
-2. Copy the `core` folder from here over the `core` folder of that checkout.
+1. Get Tracker CE from https://github.com/polyend/tracker-ce and check out the tag `v1.1.1`.
+2. Copy the `core` and `synth` folders from here over the same folders of that checkout.
 3. From the folder with the top-level `Makefile`:
 
    ```bash
-   make mini TOOLCHAIN=arm-none-eabi- BUILD_TAG=snakeleg MINI_VER_MINOR=1 MINI_POSTFIX=SnakeLeg_1.1.0
+   make mini TOOLCHAIN=arm-none-eabi- BUILD_TAG=snakeleg MINI_VER_MINOR=2 MINI_VER_PATCH=0 MINI_POSTFIX=SnakeLeg_1.2.0
    ```
 
-   `MINI_VER_MINOR=1` makes Config and the start screen show 1.1.0 (Tracker CE's `version.mk` passes it as `FW_VER_MINOR`).
+   `MINI_VER_MINOR` / `MINI_VER_PATCH` set the version Config and the start screen show (Tracker CE's `version.mk`).
 
 4. Copy the `.ptf` from `build/` to `/Firmware` on the Mini's SD card and run Config > Firmware update.
+5. Tracker CE 1.1 keeps its system files in `/System/` on the SD card: copy the `System` folder from the
+   Tracker CE 1.1.1 SD card content (or `sd-card/System` of the checkout) to the card. Snake Leg Sample
+   Editor effects go to `/System/Effects`.
 
-Tracker CE's own README lists the ARM toolchain it needs. Later Tracker CE versions changed the
-display code, so these files are for `v1.0.0`.
+Tracker CE's own README lists the ARM toolchain it needs (GCC 10.3).
+
+Notes on the move to CE 1.1.1 (2026-12-16):
+- CE 1.1 loads synth engines as `.psyn` files from the SD card. The Snake Leg engines stay built into the
+  firmware (`core/synth/snakeleg/SnakeLegEngines.cpp`, through the `registerCustomEngines()` hook) with the
+  type ids Snake Leg projects were saved with (SWRM 9, FM6 10, SCAN 11, PD8 12, STRG 13, LAYR 14, MONO 15,
+  808 16, 909 17, 606 18). A `.psyn` that asks for one of those ids gets a free id instead
+  (`synth/source/synths/PsynLoader.cpp`), so PHZ (which asks for 10) moves and FM6 projects keep FM6.
+- The Snake Leg idle-synth skip is gone: CE 1.1 puts silent voices to sleep itself.
+- The Sample Editor's stereo save for wide effects now uses CE 1.1's own stereo detection.
+- The NDLR Panel moved from Config > Info to its own Config group, because Info now shows the About text.
 
 ## Where things are
 
@@ -30,8 +42,7 @@ display code, so these files are for `v1.0.0`.
 | `core/source/NdlrCapture.*` | Capture: writes the parts into the pattern, with the Chord FX for chords |
 | `core/source/mtSequencer.*`, `mtMidi.*` | The Tracker clock for the panel, and notes to the four synths |
 | `core/synth/Synth.*` | Voice sharing between the four synths |
-| `core/synth/SynthActivity.h`, `core/synth/MidiAdapter.cpp`, `core/libs/Audio/synth_PolySynth.cpp` | Idle synth parts stop rendering: no held notes and silent for ~1.5 s (test: `tests/synthActivity/run.sh`) |
-| `core/synth/engines/` (SwarmSynthVoice, Fm6SynthVoice, StrgSynthVoice + EngineEnsemble, EngineDsp.h), `core/synth/registry.cpp` | SWRM (stacked-saw virtual analog) and FM6 (6-operator FM, 32 algorithms) synth engines. Each writes its 12 factory presets to `Patches` the first time its list is opened. Host check: `tests/synthEngines/run.sh <tracker-ce>` renders every preset to WAV |
+| `core/synth/snakeleg/` (all Snake Leg engines, EngineEnsemble, EngineDsp.h, SnakeLegEngines.cpp registers them) | SWRM (stacked-saw virtual analog) and FM6 (6-operator FM, 32 algorithms) synth engines. Each writes its 12 factory presets to `Patches` the first time its list is opened. Host check: `tests/synthEngines/run.sh <tracker-ce>` renders every preset to WAV |
 | `core/libs/Audio/effect_shortDelay.*` | Master send delay: Low cut, Analog/Tape saturation, tape Wow, gliding time changes (host test: `tests/sendDelay/run.sh`) |
 | `plugins/`, `core/effector/ptfx_loader.cpp`, `tracker_plugin.h`, `mtEffectModular.h` | Snake Leg Sample Editor effects (.ptfx, copy to `/Effects` on the SD card): Delay+, Saturator, Lo-Fi, Transient Shaper, Pitch Shift, Granular Cloud, Reverse Swell, Chorus+, Flanger+, Phaser. Build: `plugins/build.sh <arm-none-eabi- prefix>`; host renders: `tests/plugins/run.sh`. The firmware adds `ext_magic`, `get_tempo` and `get_source` to the plugin host table |
 | `core/interface/samplePlayback/`, `core/libs/Audio/play_memory*` | Loop setting for sample playback |

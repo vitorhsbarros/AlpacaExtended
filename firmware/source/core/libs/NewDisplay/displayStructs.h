@@ -19,8 +19,6 @@ extern "C"
 // #########################################################################
 
 const uint8_t controlsCount = 65;
-const uint32_t controlsRamStartAddress = 150000;
-const uint32_t controlsRamAddressStep = 8192;
 
 const uint32_t imgRamAddress = 670000;
 const uint32_t imgSizeMax = 1000000 - imgRamAddress;
@@ -43,16 +41,6 @@ enum enDisplayBitmaps
     displayBatteryCh,
 
 #ifdef FEATURE_SYNTH
-    kBitmapMiniACD,
-    kBitmapMiniFAT,
-    kBitmapMiniVAP,
-    kBitmapMiniWTFM,
-
-    kBitmapACD,
-    kBitmapFAT,
-    kBitmapVAP,
-    kBitmapWTFM,
-
     kBitmapEnv,
     kBitmapFilter,
     kBitmapGear,
@@ -60,11 +48,6 @@ enum enDisplayBitmaps
     kBitmapMacro,
     kBitmapMod,
     kBitmapOsc,
-
-    kBitmapMiniPERC,
-    kBitmapMiniPHZ,
-    kBitmapPERC,
-    kBitmapPHZ,
 
     kBitmapFX,
     kBitmapCymbal,
@@ -75,25 +58,7 @@ enum enDisplayBitmaps
     kBitmapSnare,
     kBitmapTom,
 
-    kBitmapMiniDIRT,
-    kBitmapDIRT,
     kBitmapShaper,
-    kBitmapMiniCHIP,
-    kBitmapCHIP,
-    kBitmapMiniSWRM, // Snake Leg: SWRM synth engine
-    kBitmapSWRM,
-    kBitmapMiniFM6, // Snake Leg: FM6 synth engine
-    kBitmapFM6,
-    kBitmapMiniSCAN, // Snake Leg: SCAN wavetable engine
-    kBitmapSCAN,
-    kBitmapMiniPD8, // Snake Leg: PD8 phase distortion engine
-    kBitmapPD8,
-    kBitmapMiniSTRG, // Snake Leg: STRG string machine engine
-    kBitmapSTRG,
-    kBitmapMiniLAYR, // Snake Leg: LAYR layered partials engine
-    kBitmapLAYR,
-    kBitmapMiniMONO, // Snake Leg: MONO monosynth engine
-    kBitmapMONO,
 
 #endif
 
@@ -218,7 +183,9 @@ struct strControlProperties
 
 struct strFont
 {
-    uint8_t data[148];
+    // The start of the font's metric block. Only 148 bytes are metrics; see
+    // displayList::kFontMetricsSize for why more are kept.
+    uint8_t data[256];
     uint32_t size;
     int16_t handle;
     uint32_t address;

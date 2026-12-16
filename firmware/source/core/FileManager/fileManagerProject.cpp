@@ -57,8 +57,25 @@ bool cFileManager::loadProjectFileFormFileStruct(strMtProject* project, strProje
     if (pFile->projectDataAndHeader.projectHeader.type != fileTypeProject)
         return false;
 
-    [[maybe_unused]] uint32_t checkCRC = crcCalculator->calculate32bitCrc(
-      (uint8_t*)&pFile->projectDataAndHeader, sizeof(pFile->projectDataAndHeader));
+    // Structure versions start at 1. translateProject() calls one function per version
+    // from a table whose first entry belongs to version 1.
+    if (pFile->projectDataAndHeader.projectHeader.fileStructureVersion[0] == 0)
+        return false;
+
+    uint16_t projectFileSize = pFile->projectDataAndHeader.projectHeader.size;
+    if (projectFileSize < sizeof(strProjectFileHeader) + sizeof(uint32_t) ||
+        projectFileSize > sizeof(strProjectFile))
+    {
+        return false;
+    }
+
+    uint16_t projectDataSize = projectFileSize - sizeof(uint32_t);
+    uint32_t storedCRC;
+    memcpy(&storedCRC, (uint8_t*)pFile + projectDataSize, sizeof(storedCRC));
+    uint32_t checkCRC =
+      crcCalculator->calculate32bitCrc((uint8_t*)pFile, projectDataSize);
+    // Older IMX firmware wrote zero because its CRC calculator was a stub.
+    const bool hasStoredCRC = storedCRC != 0;
 
 #ifdef FILEMANAGER_DEBUGLOG
     char line[60];
@@ -70,7 +87,7 @@ bool cFileManager::loadProjectFileFormFileStruct(strMtProject* project, strProje
             pFile->projectDataAndHeader.projectHeader.fwVersion[2],
             b_ver > 0 && b_ver < 255 ? "beta " : "",
             b_ver,
-            checkCRC == pFile->crc ? "ok" : "err");
+            !hasStoredCRC ? "n/a" : checkCRC == storedCRC ? "ok" : "err");
     debugLog.addLine(line);
 #endif
 
@@ -129,6 +146,24 @@ bool cFileManager::loadProjectFileFormFileStruct(strMtProject* project, strProje
         projectPatchfromProjectFile[PATCH_SIZE - PROJECT_NAME_SIZE - 1] = 0;
     }
 
+    // The audio interrupt runs the sequencer on these values from the moment they are
+    // copied, before loadProjectValues() checks the project, and a tempo that is not a
+    // positive number keeps it in its tick loop for ever. Patterns are numbered from 1;
+    // pattern 0 becomes index 255 of the 255-entry pattern bitmasks.
+    auto& fileValues = pFile->projectDataAndHeader.project.values;
+    if (!(fileValues.globalTempo > 0.0f && fileValues.globalTempo <= 1000.0f))
+    {
+        fileValues.globalTempo = DEFAULT_TEMPO;
+    }
+    if (fileValues.actualPattern < PATTERN_INDEX_MIN)
+    {
+        fileValues.actualPattern = PATTERN_INDEX_MIN;
+    }
+    if (fileValues.maxTracksMode >= kMaxTracksModeCount)
+    {
+        fileValues.maxTracksMode = kMaxTracksModeDefault;
+    }
+
     memcpy(&project->song, &pFile->projectDataAndHeader.project.song, sizeof(strSong));
     const auto& savedValues = pFile->projectDataAndHeader.project.values;
 #ifdef TRACKER_MINI
@@ -176,7 +211,10 @@ bool cFileManager::writeProjectFileToFileStruct(strMtProject* project, strProjec
     memcpy(&savedValues, &project->values, sizeof(strMtValues));
 #endif
     strcpy(pFile->projectDataAndHeader.project.projectName, currentProjectName);
-    strcpy(pFile->projectDataAndHeader.project.projectPath, currentProjectPatch);
+    // The path of the open project can be longer than its field in the project file.
+    strncpy(pFile->projectDataAndHeader.project.projectPath,
+            currentProjectPatch,
+            PATCH_SIZE - PROJECT_NAME_SIZE - 1);
     pFile->projectDataAndHeader.project.projectName[PROJECT_NAME_SIZE - 1] = 0;
     pFile->projectDataAndHeader.project.projectPath[PATCH_SIZE - PROJECT_NAME_SIZE - 1] = 0;
 
@@ -201,6 +239,132 @@ bool cFileManager::writeProjectFileToFileStruct(strMtProject* project, strProjec
                                                   sizeof(pFile->projectDataAndHeader));
 
     return true;
+}
+
+bool cFileManager::updateProjectFileMetadata(const char* projectDirPath)
+{
+    if (fileSystem == nullptr || projectDirPath == nullptr)
+    {
+        return false;
+    }
+
+    const char* start = projectDirPath;
+    while (*start == '/')
+    {
+        ++start;
+    }
+
+    size_t len = strlen(start);
+    while (len > 0 && start[len - 1] == '/')
+    {
+        --len;
+    }
+    if (len == 0 || len >= PATCH_SIZE)
+    {
+        return false;
+    }
+
+    char normDir[PATCH_SIZE];
+    memcpy(normDir, start, len);
+    normDir[len] = '\0';
+
+    char projectFilePath[PATCH_SIZE];
+    const int writtenPathLen =
+      snprintf(projectFilePath, sizeof(projectFilePath), "%s/%s", normDir, cProjectFileName);
+    if (writtenPathLen <= 0 || writtenPathLen >= static_cast<int>(sizeof(projectFilePath)))
+    {
+        return false;
+    }
+
+    if (!fileSystem->exists(projectFilePath))
+    {
+        return false;
+    }
+
+    if (fileSystem->getFileSize(projectFilePath) != sizeof(strProjectFile))
+    {
+        return false;
+    }
+
+    auto [isOpen, fileHandle] =
+      fileSystem->openFile(projectFilePath, FileSystem::FileOpenMode::kWriteOpen);
+    if (!isOpen)
+    {
+        return false;
+    }
+
+    strProjectFile projectFile{};
+    const int32_t bytesRead = fileSystem->readFile(&projectFile, sizeof(strProjectFile), fileHandle);
+    if (bytesRead != static_cast<int32_t>(sizeof(strProjectFile)))
+    {
+        fileSystem->closeFile(fileHandle);
+        return false;
+    }
+
+    const strProjectFileHeader& hdr = projectFile.projectDataAndHeader.projectHeader;
+    if (hdr.id_file[0] != 'M' || hdr.id_file[1] != 'T' || hdr.type != fileTypeProject ||
+        hdr.size != sizeof(strProjectFile))
+    {
+        fileSystem->closeFile(fileHandle);
+        return false;
+    }
+
+    const char* lastSlash = strrchr(normDir, '/');
+    const char* projName = (lastSlash != nullptr) ? (lastSlash + 1) : normDir;
+    char parentPath[PATCH_SIZE - PROJECT_NAME_SIZE];
+    if (lastSlash != nullptr)
+    {
+        const size_t parentLen = static_cast<size_t>(lastSlash - normDir);
+        const size_t copyLen =
+          (parentLen < sizeof(parentPath) - 1) ? parentLen : (sizeof(parentPath) - 1);
+        memcpy(parentPath, normDir, copyLen);
+        parentPath[copyLen] = '\0';
+    }
+    else
+    {
+        parentPath[0] = '\0';
+    }
+
+    char newName[PROJECT_NAME_SIZE]{};
+    strncpy(newName, projName, PROJECT_NAME_SIZE - 1);
+    newName[PROJECT_NAME_SIZE - 1] = '\0';
+
+    if (strncmp(projectFile.projectDataAndHeader.project.projectName, newName, PROJECT_NAME_SIZE) ==
+          0 &&
+        strncmp(projectFile.projectDataAndHeader.project.projectPath,
+                parentPath,
+                sizeof(projectFile.projectDataAndHeader.project.projectPath)) == 0)
+    {
+        fileSystem->closeFile(fileHandle);
+        return true;
+    }
+
+    memset(projectFile.projectDataAndHeader.project.projectName,
+           0,
+           sizeof(projectFile.projectDataAndHeader.project.projectName));
+    memcpy(projectFile.projectDataAndHeader.project.projectName, newName, PROJECT_NAME_SIZE);
+
+    memset(projectFile.projectDataAndHeader.project.projectPath,
+           0,
+           sizeof(projectFile.projectDataAndHeader.project.projectPath));
+    strncpy(projectFile.projectDataAndHeader.project.projectPath,
+            parentPath,
+            sizeof(projectFile.projectDataAndHeader.project.projectPath) - 1);
+    projectFile.projectDataAndHeader.project
+      .projectPath[sizeof(projectFile.projectDataAndHeader.project.projectPath) - 1] = '\0';
+
+    if (crcCalculator != nullptr)
+    {
+        projectFile.crc = crcCalculator->calculate32bitCrc(
+          reinterpret_cast<uint8_t*>(&projectFile.projectDataAndHeader),
+          sizeof(projectFile.projectDataAndHeader));
+    }
+
+    const bool ok = fileSystem->seekFile(0, fileHandle) &&
+                    (fileSystem->writeFile(&projectFile, sizeof(strProjectFile), fileHandle) ==
+                     static_cast<int32_t>(sizeof(strProjectFile)));
+    fileSystem->closeFile(fileHandle);
+    return ok;
 }
 
 //----------------------------------------------------------------------------------------------------------------
@@ -407,6 +571,7 @@ void cFileManager::getDefaultValues(strMtValues* source)
 
     memset(source->synthPart, 0, sizeof(source->synthPart));
     source->recorderGainUsb = 0;
+    source->maxTracksMode = kMaxTracksModeDefault;
 }
 
 void cFileManager::getCurrentProjectPathWithName(char* path, int maxLen)
@@ -417,7 +582,7 @@ void cFileManager::getCurrentProjectPathWithName(char* path, int maxLen)
 
     strncpy(path, currentProjectPatch, maxLen);
 
-    if (pathLen > 0)
+    if (pathLen > 0 && pathLen < maxLen - 1)
     {
         strcat(path, "/");
     }
@@ -426,14 +591,24 @@ void cFileManager::getCurrentProjectPathWithName(char* path, int maxLen)
 
     assert(nameMaxLen > (int)strlen(currentProjectName));
 
-    strncat(path, currentProjectName, nameMaxLen);
+    // strncat takes the limit as an unsigned number, so a negative one is no limit at all.
+    if (nameMaxLen > 0)
+    {
+        strncat(path, currentProjectName, nameMaxLen);
+    }
 }
 
-void cFileManager::createCurrentProjectFolderTree()
+bool cFileManager::createCurrentProjectFolderTree()
 {
     char fullProjectPath[PATCH_SIZE];
     getCurrentProjectPathWithName(fullProjectPath, PATCH_SIZE);
     char tempPath[PATCH_SIZE];
+
+    // A pass creates the next missing folder of the path, so one pass per character is
+    // always enough. The limit ends the loop for a path that never comes to exist even
+    // though no mkdir fails.
+    int passesLeft = strlen(fullProjectPath);
+    bool mkdirFailed = false;
 
     while (1)
     {
@@ -441,7 +616,12 @@ void cFileManager::createCurrentProjectFolderTree()
         tempPath[PATCH_SIZE - 1] = 0;
         if (fileSystem->exists(tempPath))
         {
-            break;
+            return true;
+        }
+
+        if (mkdirFailed || passesLeft-- <= 0)
+        {
+            return false;
         }
 
         int pathLen = strlen(tempPath);
@@ -461,7 +641,7 @@ void cFileManager::createCurrentProjectFolderTree()
                 {
                     strncpy(tempPath, fullProjectPath, PATCH_SIZE);
                     tempPath[lastSlash] = 0;
-                    fileSystem->mkdir(0, tempPath);
+                    mkdirFailed |= !fileSystem->mkdir(0, tempPath);
                 }
             }
             pathLen--;

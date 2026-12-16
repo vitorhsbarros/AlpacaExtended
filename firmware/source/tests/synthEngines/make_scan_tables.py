@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Snake Leg: generates the SCAN wavetables (core/synth/engines/ScanTables.h).
+# Snake Leg: generates the SCAN wavetables (core/synth/snakeleg/ScanTables.h).
 # All tables are original: built here from simple shapes and harmonic recipes.
 # 8 tables x 16 key waves x 6 band-limited levels x 128 samples, int16.
 # Level l keeps harmonics up to kCap[l]; the engine picks the level from the note frequency.

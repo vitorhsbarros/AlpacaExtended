@@ -1,11 +1,15 @@
 #include "instrumentEditor/instrumentEditor.h"
 #if GUI_HANDLE_SYNTH
 
+#include "TrackerImpl.h"
 #include "core/interfacePopups.h"
+#include "fileBrowser/GlobalFileBrowser.h"
 #include "mtPadBoard.h"
 #include "mtPadsBacklight.h"
 
 #include "PolySynth/Patch.h"
+#include "snakeleg/MonoSynthVoice.h"
+#include "snakeleg/Kit8SynthVoice.h"
 #ifdef TRACKER_MINI
 #include "ndlrPanel/ndlrPanel.h"
 #endif
@@ -24,30 +28,14 @@ static const uint16_t framesPlacesSynth[1][4] = {
     { (800 / 8) * 6 + 1, 31, 800 / 4 - 3, 391 },
 };
 
-const char* const synthModelNames[Synth::kSynthTypes.size()] = {
-    "ACD", "FAT", "VAP", "WTFM", "PERC", "DIRT", "CHIP", "SWRM", "FM6", "SCAN", "PD8", "STRG", "LAYR", "MONO",
-};
-
-static const int synthModelListImages[Synth::kSynthTypes.size()] = {
-    enDisplayBitmaps::kBitmapMiniACD,  enDisplayBitmaps::kBitmapMiniFAT,
-    enDisplayBitmaps::kBitmapMiniVAP,  enDisplayBitmaps::kBitmapMiniWTFM,
-    enDisplayBitmaps::kBitmapMiniPERC, enDisplayBitmaps::kBitmapMiniDIRT,
-    enDisplayBitmaps::kBitmapMiniCHIP, enDisplayBitmaps::kBitmapMiniSWRM,
-    enDisplayBitmaps::kBitmapMiniFM6, enDisplayBitmaps::kBitmapMiniSCAN, enDisplayBitmaps::kBitmapMiniPD8,
-    enDisplayBitmaps::kBitmapMiniSTRG, enDisplayBitmaps::kBitmapMiniLAYR, enDisplayBitmaps::kBitmapMiniMONO
-};
+static std::vector<std::string> synthModelNamesStorage;
+static std::vector<char*> synthModelNamesPtrs;
 
 static cInstrumentEditor* IE = &instrumentEditor;
 
 static void functSynthActionButtons(uint8_t button);
 static void functSynthLoad();
 static void functSynthEditPatch();
-
-static void functSynthListButton(uint8_t button, uint8_t state);
-static void functSynthConfirmLoad();
-static void functSynthCancelLoad();
-static void functSynthListEncoder(int16_t value);
-static void functSynthLoadMiniMiddle(uint8_t state);
 
 static void functSynthEncoder(int16_t value);
 static void functSynthUp();
@@ -61,6 +49,8 @@ static void functSynthShift(uint8_t state);
 
 void cInstrumentEditor::exitSynthEditor()
 {
+    commitPendingSynthModel();
+
     if (!isSynthInstrument(mtProject.values.lastUsedInstrument))
     {
         return;
@@ -114,9 +104,14 @@ void cInstrumentEditor::changeSynthParamValue(int value, ValueChangeSource sourc
 {
     bool invert = source != kEncoder || interfaceGlobals.invertValForList;
 
+    if (selectedPlace[mtInstEditModeSynth] != 0)
+    {
+        commitPendingSynthModel();
+    }
+
     switch (selectedPlace[mtInstEditModeSynth])
     {
-        case 0: changeSynthModel(invert ? -value : value); break;
+        case 0: changeSynthModel(invert ? -value : value, source == kEncoder); break;
         case 1: changeSynthPolyphony(value); break;
         case 2: changeSynthGain(value); break;
         case 3: changeSynthPanning(value); break;
@@ -127,11 +122,13 @@ void cInstrumentEditor::changeSynthParamValue(int value, ValueChangeSource sourc
 
 static void functSynthMiniMiddle(uint8_t state)
 {
+    IE->commitPendingSynthModel();
     IE->synthCommonPreviewButtonFunct(state);
 }
 
 static void functSynthPads(uint8_t pad, uint8_t state, int16_t)
 {
+    IE->commitPendingSynthModel();
     IE->playSynthNoteByPad(pad, state);
 }
 
@@ -252,143 +249,205 @@ static void functSynthActionButtons(uint8_t button)
     IE->activateLabelsBorder();
 }
 
-static void functSynthLoad()
+static std::string extractLeafPatchName(std::string pName)
 {
-    IE->browsePatchList();
-    IE->showSynthPatchBrowser();
-
-    IE->ip->clearAllPots();
-    IE->ip->clearAllButtons();
-
-    IE->setPlayButtonAction();
-    IE->ip->setButtonObj(interfaceButton4, functSynthListButton);
-    IE->ip->setButtonObj(interfaceButton5, functSynthListButton);
-    IE->ip->setButtonObj(interfaceButton6, buttonPress, functSynthCancelLoad);
-    IE->ip->setButtonObj(interfaceButton7, buttonPress, functSynthConfirmLoad);
-
-    IE->ip->setButtonObj(interfaceButtonUp, functSynthListButton);
-    IE->ip->setButtonObj(interfaceButtonDown, functSynthListButton);
-
-    IE->ip->setPotObj(interfacePot0, functSynthListEncoder);
-    IE->ip->setButtonObj(interfaceButtonMiniMiddle, functSynthLoadMiniMiddle);
-}
-
-static void functSynthConfirmLoad()
-{
-    if (IE->list2Data.length == 0)
+    if (!pName.empty() && (pName.front() == '/' || pName.size() >= sizeof(SynthPartSettings::patchName)))
     {
-        return;
-    }
-
-    int syntPartIdx = instrumentIdxToMidiChannel(mtProject.values.lastUsedInstrument) - 1;
-    assert(syntPartIdx >= 0 && syntPartIdx < kSynthInstrumentsCount);
-
-    IE->getSynth()->triggerTestNote(syntPartIdx, IE->kSynthPreviewNote1, false);
-    IE->getSynth()->triggerTestNote(syntPartIdx, IE->kSynthPreviewNote2, false);
-
-    assert(!isOutOfRange(syntPartIdx, 0, kSynthParts - 1));
-
-    if (IE->previousPatchName == IE->getSynth()->getPatchName(syntPartIdx))
-    {
-        // force reload current patch from Patches folder
-        // to be sure to update the patch editor parameters
-        if (!IE->getSynth()->loadPatch(syntPartIdx, IE->patchListDataName[IE->patchListPosition]))
+        auto slash = pName.find_last_of('/');
+        if (slash != std::string::npos)
         {
-            mtPopups.show(0, "Error loading patch");
+            pName = pName.substr(slash + 1);
         }
     }
-
-    polystrncpy(mtProject.values.synthPart[syntPartIdx].patchName,
-                IE->getSynth()->getPatchName(syntPartIdx).c_str(),
-                sizeof(SynthPartSettings::patchName));
-
-    IE->getSynth()->initSynthPartMacrosValues(syntPartIdx, mtProject.values.synthPart[syntPartIdx]);
-    engine.refreshSynthInstrumentParams(mtProject.values.synthPart[syntPartIdx], syntPartIdx);
-
-    IE->getSynth()->savePatchToWorkspace(syntPartIdx);
-
-    newFileManager.setProjectStructChanged();
-
-    IE->showSynthParamsScreen();
-    IE->setSynthParamsScreenFunct();
+    return pName;
 }
 
-static void functSynthCancelLoad()
+static void functSynthLoad()
 {
-    IE->revertPatch();
-
+    IE->commitPendingSynthModel();
     int syntPartIdx = instrumentIdxToMidiChannel(mtProject.values.lastUsedInstrument) - 1;
     assert(syntPartIdx >= 0 && syntPartIdx < kSynthInstrumentsCount);
 
-    IE->getSynth()->triggerTestNote(syntPartIdx, IE->kSynthPreviewNote1, false);
-    IE->getSynth()->triggerTestNote(syntPartIdx, IE->kSynthPreviewNote2, false);
+    sequencer.stopManualNotes();
+    IE->getSynth()->silencePart(syntPartIdx);
 
-    engine.refreshSynthInstrumentParams(mtProject.values.synthPart[syntPartIdx], syntPartIdx);
+    const bool wasDirty = IE->getSynth()->isPatchDirty(syntPartIdx);
+    IE->previousPatchName = IE->getSynth()->getPatchName(syntPartIdx);
+    IE->getSynth()->savePatchToWorkspace(syntPartIdx);
 
-    IE->showSynthParamsScreen();
-    IE->setSynthParamsScreenFunct();
-}
+    GlobalFileBrowserConfig cfg;
+    cfg.mode = GlobalFileBrowserConfig::Mode::kLoadGenericFile;
+    cfg.title = "Load Patch - " + IE->getSynth()->getSynthName(syntPartIdx);
+    cfg.initialDirectory = IE->getSynth()->getEnginePatchFolder(syntPartIdx);
+    cfg.extensionFilter = ".patch";
+    cfg.confirmButtonLabel = "Load";
+    cfg.contextKey = "synth_patch_" + IE->getSynth()->getSynthName(syntPartIdx);
+    cfg.returnModule = IE;
+    cfg.returnModuleOptions = 0;
 
-static void functSynthListButton(uint8_t button, uint8_t state)
-{
-    switch (button)
+    auto loadedPreviewPath = std::make_shared<std::string>();
+    auto patchModified = std::make_shared<bool>(false);
+
+    if (!IE->previousPatchName.empty() && IE->previousPatchName != Synth::kInitPatchName)
     {
-        case interfaceButton4:
-        case interfaceButton5:
+        std::string leaf = extractLeafPatchName(IE->previousPatchName);
+        cfg.initialSelectedName = leaf;
+
+        FileSystem* fs = newFileManager.getFileSystem();
+        std::string curFull;
+        if (IE->previousPatchName.front() == '/')
         {
-            if (IE->list2Data.length == 0)
+            curFull = IE->previousPatchName;
+        }
+        else
+        {
+            curFull = cfg.initialDirectory + "/" + IE->previousPatchName;
+        }
+        if (!hasFileExtension(curFull.c_str(), "patch"))
+        {
+            curFull += ".patch";
+        }
+        if (!wasDirty && fs != nullptr && fs->exists(curFull.c_str()))
+        {
+            *loadedPreviewPath = curFull;
+        }
+        cfg.notifyHighlightOnOpen = false;
+    }
+    else if (wasDirty)
+    {
+        cfg.notifyHighlightOnOpen = false;
+    }
+
+    auto ensurePatchLoadedForPath =
+      [syntPartIdx, loadedPreviewPath, patchModified](const std::string& fullPath) -> bool
+    {
+        if (fullPath.empty())
+        {
+            return false;
+        }
+        if (*loadedPreviewPath == fullPath)
+        {
+            return true;
+        }
+        *patchModified = true;
+        sequencer.stopManualNotes();
+        IE->getSynth()->silencePart(syntPartIdx);
+        if (IE->getSynth()->loadPatchByPath(syntPartIdx, fullPath))
+        {
+            *loadedPreviewPath = fullPath;
+            SynthPartSettings tempSettings = mtProject.values.synthPart[syntPartIdx];
+            IE->getSynth()->initSynthPartMacrosValues(syntPartIdx, tempSettings);
+            engine.refreshSynthInstrumentParams(tempSettings, syntPartIdx);
+            return true;
+        }
+        loadedPreviewPath->clear();
+        return false;
+    };
+
+    cfg.onDescribeItem = [syntPartIdx](const std::string& fullPath, bool isFolder, bool)
+      -> std::string
+    {
+        if (isFolder)
+        {
+            return {};
+        }
+        return IE->getSynth()->describePatchFile(syntPartIdx, fullPath);
+    };
+
+    cfg.onHighlightChange = [ensurePatchLoadedForPath](const std::string& fullPath, bool isSelectable)
+    {
+        if (!isSelectable || fullPath.empty())
+        {
+            return;
+        }
+        ensurePatchLoadedForPath(fullPath);
+    };
+
+    cfg.onPreviewStart = [syntPartIdx, ensurePatchLoadedForPath](const std::string& fullPath)
+    {
+        if (ensurePatchLoadedForPath(fullPath))
+        {
+            IE->getSynth()->triggerTestNote(
+              syntPartIdx, cInstrumentEditor::kSynthPreviewNote2, true);
+        }
+    };
+
+    cfg.onPreviewStop = [syntPartIdx]()
+    {
+        IE->getSynth()->triggerTestNote(syntPartIdx, cInstrumentEditor::kSynthPreviewNote1, false);
+        IE->getSynth()->triggerTestNote(syntPartIdx, cInstrumentEditor::kSynthPreviewNote2, false);
+    };
+
+    cfg.onPadEvent = [ensurePatchLoadedForPath](uint8_t pad, uint8_t state, int16_t)
+    {
+        if (state != 0)
+        {
+            std::string sel = globalFileBrowser.getSelectedPathIfSelectable();
+            if (!sel.empty() && !ensurePatchLoadedForPath(sel))
             {
                 return;
             }
-
-            int syntPartIdx = mtProject.values.lastUsedInstrument - SYNTH_INSTRUMENTS_START_IDX;
-            assert(syntPartIdx >= 0 && syntPartIdx < kSynthInstrumentsCount);
-            int note = button == interfaceButton5 ? 60 : 60 - 2 * 12;
-            if (state == buttonPress)
-            {
-                IE->getSynth()->triggerTestNote(syntPartIdx, note, true);
-            }
-            else if (state == buttonRelease)
-            {
-                IE->getSynth()->triggerTestNote(syntPartIdx, note, false);
-            }
-            break;
         }
-        case interfaceButtonUp:
-        {
-            if (state == buttonPress)
-            {
-                IE->changeSynthPatchListPos(-1);
-            }
-            break;
-        }
-        case interfaceButtonDown:
-        {
-            if (state == buttonPress)
-            {
-                IE->changeSynthPatchListPos(1);
-            }
-            break;
-        }
-        default: break;
-    }
-}
+        IE->playSynthNoteByPad(pad, state);
+    };
 
-static void functSynthListEncoder(int16_t value)
-{
-    IE->changeSynthPatchListPos(interfaceGlobals.invertValForList ? -value : value);
-}
-
-static void functSynthLoadMiniMiddle(uint8_t state)
-{
-    if (state == buttonPress)
+    cfg.onConfirm = [syntPartIdx, ensurePatchLoadedForPath](const std::string& fullPath)
     {
-        functSynthConfirmLoad();
-    }
+        IE->getSynth()->triggerTestNote(syntPartIdx, cInstrumentEditor::kSynthPreviewNote1, false);
+        IE->getSynth()->triggerTestNote(syntPartIdx, cInstrumentEditor::kSynthPreviewNote2, false);
+        sequencer.stopManualNotes();
+
+        if (!ensurePatchLoadedForPath(fullPath))
+        {
+            mtPopups.show(0, "Error loading patch");
+            IE->revertPatch();
+            engine.refreshSynthInstrumentParams(mtProject.values.synthPart[syntPartIdx], syntPartIdx);
+            IE->showSynthParamsScreen();
+            return;
+        }
+
+        std::string storedName = extractLeafPatchName(IE->getSynth()->getPatchName(syntPartIdx));
+        polystrncpy(mtProject.values.synthPart[syntPartIdx].patchName,
+                    storedName.c_str(),
+                    sizeof(SynthPartSettings::patchName));
+
+        IE->getSynth()->initSynthPartMacrosValues(syntPartIdx, mtProject.values.synthPart[syntPartIdx]);
+        engine.refreshSynthInstrumentParams(mtProject.values.synthPart[syntPartIdx], syntPartIdx);
+        IE->getSynth()->savePatchToWorkspace(syntPartIdx);
+        newFileManager.setProjectStructChanged();
+        mtPopups.show(0, "Patch loaded");
+        IE->showSynthParamsScreen();
+    };
+
+    cfg.onCancel = [syntPartIdx, patchModified, wasDirty]()
+    {
+        IE->getSynth()->triggerTestNote(syntPartIdx, cInstrumentEditor::kSynthPreviewNote1, false);
+        IE->getSynth()->triggerTestNote(syntPartIdx, cInstrumentEditor::kSynthPreviewNote2, false);
+        sequencer.stopManualNotes();
+        IE->getSynth()->silencePart(syntPartIdx);
+
+        if (*patchModified)
+        {
+            IE->revertPatch();
+            if (wasDirty)
+            {
+                IE->getSynth()->setPatchDirty(syntPartIdx);
+            }
+            engine.refreshSynthInstrumentParams(mtProject.values.synthPart[syntPartIdx], syntPartIdx);
+        }
+        else if (wasDirty)
+        {
+            IE->getSynth()->setPatchDirty(syntPartIdx);
+        }
+        IE->showSynthParamsScreen();
+    };
+
+    openGlobalFileBrowser(cfg);
 }
 
 static void functSynthEditPatch()
 {
+    IE->commitPendingSynthModel();
     sequencer.stopManualNotes();
     IE->mode = mtInstEditModeSynthPatchEdit;
     IE->lightUpPadBoard();
@@ -396,14 +455,23 @@ static void functSynthEditPatch()
     IE->setSynthPatchEditorScreenFunct();
 }
 
-void cInstrumentEditor::changeSynthModel(int16_t value)
+void cInstrumentEditor::changeSynthModel(int16_t value, bool deferCommit)
 {
     int syntPartIdx = mtProject.values.lastUsedInstrument - SYNTH_INSTRUMENTS_START_IDX;
     assert(syntPartIdx >= 0 && syntPartIdx < kSynthInstrumentsCount);
 
-    int modelMaxValue = (Synth::kSynthTypes.size() - 1);
+    const auto& synthTypes = synth->getSynthTypes();
+    int modelMaxValue = std::max<int>(0, static_cast<int>(synthTypes.size()) - 1);
 
     int32_t previousSynthType = mtProject.values.synthPart[syntPartIdx].synthType;
+    if (deferCommit)
+    {
+        const uint32_t now = TrackerImpl::getInstance()->getPlatform()->getTimer()->millis();
+        if (static_cast<int32_t>(synthModelInputBlockUntilMs - now) > 0)
+        {
+            return;
+        }
+    }
 
     if (IE->rollListOver &&
         mtProject.values.synthPart[syntPartIdx].synthType + value > modelMaxValue)
@@ -421,38 +489,120 @@ void cInstrumentEditor::changeSynthModel(int16_t value)
         return;
     }
 
-    synth->setInstrumentType(
-      syntPartIdx, Synth::kSynthTypes.at(mtProject.values.synthPart[syntPartIdx].synthType));
+    showSynthModel(syntPartIdx);
 
-    // Snake Leg: MONO is a monosynth (its arp and glide work on one voice), so picking it sets
-    // Polyphony to 1; leaving it again restores the Polyphony the part had before.
+    pendingSynthModelCommit = true;
+    pendingSynthModelPart = static_cast<int8_t>(syntPartIdx);
+    if (deferCommit)
     {
-        static int32_t polyBeforeMono[kSynthInstrumentsCount] = {};
-        auto& voices = mtProject.values.synthPart[syntPartIdx].voiceCount;
-        const bool toMono = Synth::kSynthTypes.at(mtProject.values.synthPart[syntPartIdx].synthType) ==
-                            polysynth::kMonoSynth;
-        const bool fromMono = previousSynthType >= 0 &&
-                              previousSynthType < static_cast<int32_t>(Synth::kSynthTypes.size()) &&
-                              Synth::kSynthTypes.at(previousSynthType) == polysynth::kMonoSynth;
-        if (toMono)
+        pendingSynthModelTimestampMs =
+          TrackerImpl::getInstance()->getPlatform()->getTimer()->millis();
+        return;
+    }
+
+    commitPendingSynthModel();
+}
+
+void cInstrumentEditor::updatePendingSynthModel()
+{
+    if (!pendingSynthModelCommit)
+    {
+        return;
+    }
+
+    uint32_t nowMs = TrackerImpl::getInstance()->getPlatform()->getTimer()->millis();
+    if (nowMs - pendingSynthModelTimestampMs >= kSynthModelCommitDelayMs)
+    {
+        commitPendingSynthModel();
+    }
+}
+
+void cInstrumentEditor::commitPendingSynthModel()
+{
+    if (!pendingSynthModelCommit)
+    {
+        return;
+    }
+
+    pendingSynthModelCommit = false;
+    int syntPartIdx = pendingSynthModelPart;
+    pendingSynthModelPart = -1;
+
+    if (syntPartIdx < 0 || syntPartIdx >= kSynthInstrumentsCount)
+    {
+        return;
+    }
+
+    const auto& synthTypes = synth->getSynthTypes();
+    if (synthTypes.empty())
+    {
+        return;
+    }
+
+    int targetIdx =
+      clamp<int>(mtProject.values.synthPart[syntPartIdx].synthType, 0, static_cast<int>(synthTypes.size()) - 1);
+    if (synth->getInstrumentTypeIdx(syntPartIdx) == targetIdx)
+    {
+        return;
+    }
+
+    const auto previousType = synthTypes.at(synth->getInstrumentTypeIdx(syntPartIdx));
+    const int32_t voicesBefore = mtProject.values.synthPart[syntPartIdx].voiceCount;
+    sequencer.stopManualNotes();
+    const uint32_t commitStartMs = TrackerImpl::getInstance()->getPlatform()->getTimer()->millis();
+    synth->setInstrumentType(syntPartIdx, synthTypes.at(targetIdx));
+    synth->savePatchToWorkspace(syntPartIdx);
+    {
+        const uint32_t now = TrackerImpl::getInstance()->getPlatform()->getTimer()->millis();
+        if (now - commitStartMs > kSlowSynthModelCommitMs)
         {
-            polyBeforeMono[syntPartIdx] = voices;
+            synthModelInputBlockUntilMs = now + kSynthModelInputBlockMs;
+        }
+    }
+
+    // Snake Leg: MONO is a monosynth (its arp and glide work on one voice) and the drum kits
+    // (808/909/606) play every drum from one kit voice, so picking one of them sets Polyphony
+    // to 1; leaving them again restores the Polyphony the part had before (passing through
+    // the kits while scrolling no longer leaves the next synth on one voice).
+    {
+        static int32_t polyBeforeOneVoice[kSynthInstrumentsCount] = {};
+        auto isOneVoice = [](polysynth::InstrumentTypeId t)
+        {
+            return t == polysynth::kMonoSynth || t == polysynth::kKit8Synth ||
+                   t == polysynth::kKit9Synth || t == polysynth::kKit6Synth;
+        };
+        auto& voices = mtProject.values.synthPart[syntPartIdx].voiceCount;
+        const bool toOne = isOneVoice(synthTypes.at(targetIdx));
+        const bool fromOne = isOneVoice(previousType);
+        if (toOne)
+        {
+            if (!fromOne || polyBeforeOneVoice[syntPartIdx] <= 0)
+            {
+                polyBeforeOneVoice[syntPartIdx] = voicesBefore;
+            }
             voices = 1;
         }
-        else if (fromMono && polyBeforeMono[syntPartIdx] > 0)
+        else if (fromOne && polyBeforeOneVoice[syntPartIdx] > 0)
         {
-            voices = polyBeforeMono[syntPartIdx];
-            polyBeforeMono[syntPartIdx] = 0;
+            voices = polyBeforeOneVoice[syntPartIdx];
+            polyBeforeOneVoice[syntPartIdx] = 0;
         }
     }
 
     changeSynthPolyphony(0);
 
-    showSynthModel(syntPartIdx);
+    synth->initSynthPartMacrosValues(syntPartIdx, mtProject.values.synthPart[syntPartIdx]);
+    engine.refreshSynthInstrumentParams(mtProject.values.synthPart[syntPartIdx], syntPartIdx);
 
-    initCurrentPatch();
-    lightUpPadBoard();
+    polystrncpy(mtProject.values.synthPart[syntPartIdx].patchName,
+                synth->getPatchName(syntPartIdx).c_str(),
+                sizeof(SynthPartSettings::patchName));
+
     newFileManager.setProjectStructChanged();
+    mtPopups.show(0, "Init patch loaded");
+
+    showSynthPatchName(syntPartIdx);
+    lightUpPadBoard();
 }
 
 void cInstrumentEditor::changeSynthPolyphony(int16_t value)
@@ -603,7 +753,7 @@ void cInstrumentEditor::setDefaultSynthDelay()
 
 [[maybe_unused]] void cInstrumentEditor::setDefaultSynthModel()
 {
-    int modelMaxValue = (Synth::kSynthTypes.size() - 1);
+    int modelMaxValue = std::max<int>(0, static_cast<int>(synth->getSynthTypes().size()) - 1);
     changeSynthModel(-modelMaxValue);
 }
 
@@ -783,6 +933,27 @@ void cInstrumentEditor::initCurrentPatch()
     IE->showSynthPatchName(syntPartIdx);
 }
 
+void cInstrumentEditor::randomizeCurrentPatch()
+{
+    int syntPartIdx = mtProject.values.lastUsedInstrument - SYNTH_INSTRUMENTS_START_IDX;
+    assert(syntPartIdx >= 0 && syntPartIdx < kSynthInstrumentsCount);
+
+    if (!IE->getSynth()->randomizePatch(syntPartIdx))
+    {
+        return;
+    }
+
+    polystrncpy(mtProject.values.synthPart[syntPartIdx].patchName,
+                IE->getSynth()->getPatchName(syntPartIdx).c_str(),
+                sizeof(SynthPartSettings::patchName));
+
+    newFileManager.setProjectStructChanged();
+
+    mtPopups.show(0, "Patch randomized");
+
+    IE->showSynthPatchName(syntPartIdx);
+}
+
 // ------------------------------------------------------------------------------------------
 // ------------------------------       GUI     ---------------------------------------------
 // ------------------------------------------------------------------------------------------
@@ -845,12 +1016,22 @@ void cInstrumentEditor::showSynthParamsScreen()
     display.setControlPosition(noteLabel, 625, 45);
     display.setControlSize(noteLabel, 170, 30);
 
+    const auto& synthTypes = synth->getSynthTypes();
+    std::size_t modelCount = synthTypes.size();
+    synthModelNamesStorage.resize(modelCount);
+    synthModelNamesPtrs.resize(modelCount);
+    for (std::size_t i = 0; i < modelCount; ++i)
+    {
+        synthModelNamesStorage[i] = synth->getInstrumentTypeName(i);
+        synthModelNamesPtrs[i] = synthModelNamesStorage[i].data();
+    }
+
     modelListData.start = mtProject.values.synthPart[syntPartIdx].synthType;
-    modelListData.length = Synth::kSynthTypes.size();
-    modelListData.linesCount = std::min<uint16_t>(Synth::kSynthTypes.size(), 7);
-    modelListData.rowHeight = 50;
-    modelListData.params = nullptr;
-    modelListData.imageIds = synthModelListImages;
+    modelListData.length = modelCount;
+    modelListData.linesCount = std::min<uint16_t>(modelCount, 14);
+    modelListData.rowHeight = 0;
+    modelListData.params = synthModelNamesPtrs.data();
+    modelListData.imageIds = nullptr;
     modelListData.scrollText = true;
 
     display.setControlData(modelListControl, &modelListData);
@@ -941,8 +1122,13 @@ void cInstrumentEditor::showSynthModel(uint8_t synthPart)
 
 void cInstrumentEditor::showSynthPolyphony(uint8_t synthPart)
 {
-    int value = mtProject.values.synthPart[synthPart].voiceCount;
     int valueMax = synth->getMaxVoiceCount(synthPart);
+    if (mtProject.values.synthPart[synthPart].voiceCount > valueMax)
+    {
+        mtProject.values.synthPart[synthPart].voiceCount = valueMax;
+        synth->setVoiceCount(synthPart, valueMax);
+    }
+    int value = mtProject.values.synthPart[synthPart].voiceCount;
 
     snprintf(labelText[1], sizeof(labelText[1]), "%d", value > 0 && valueMax > 0 ? value : 0);
 
@@ -1012,8 +1198,16 @@ void cInstrumentEditor::showSynthDelaySend(uint8_t syntPartIdx)
 
 void cInstrumentEditor::showSynthPatchName(uint8_t synthPart)
 {
-    polystrncpy(
-      synthPatchNameText, synth->getPatchName(synthPart).c_str(), sizeof(synthPatchNameText));
+    std::string pName = synth->getPatchName(synthPart);
+    if (!pName.empty() && (pName.front() == '/' || pName.size() >= sizeof(synthPatchNameText)))
+    {
+        auto slash = pName.find_last_of('/');
+        if (slash != std::string::npos)
+        {
+            pName = pName.substr(slash + 1);
+        }
+    }
+    polystrncpy(synthPatchNameText, pName.c_str(), sizeof(synthPatchNameText));
     display.setControlText2(noteLabel, synthPatchNameText);
     display.setControlShow(noteLabel);
     display.refreshControl(noteLabel);

@@ -2,6 +2,7 @@
 #define _MTSEQUENCER_H_
 
 #include "Platform.h"
+#include "internalTickClock.h"
 #include "mtChordDefs.h"
 #include "mtMidi.h"
 #include "mtStructs.h"
@@ -48,6 +49,7 @@ class Sequencer
         STEP_VELO_MIN = 0,
         STEP_VELO_MAX = 127,
         STEP_VELO_DEFAULT = -1,
+        STEP_VELO_OFF = -2,
     };
     enum enFillStep
     {
@@ -326,7 +328,7 @@ class Sequencer
                 }
                 bool hasAnyFx()
                 {
-                    return fx[0].type != 0 || fx[1].type != 0 || volume >= 0 || micromove >= 0;
+                    return fx[0].type != 0 || fx[1].type != 0 || volume != STEP_VELO_DEFAULT || micromove >= 0;
                 }
 
             } step[MAXSTEP + 1];
@@ -357,8 +359,12 @@ class Sequencer
         uint8_t selectionModeLastStep = 0;
 
         uint16_t sequencialSwitch_pattern = 0;
+        uint16_t sequencialSwitch_pendingPattern = 0;
+        volatile uint8_t midiProgramChange_pendingStoppedPattern = 0;
         bool sequencialSwitch_isArmed = 0;
         bool sequencialSwitch_loaded = 0;
+        // Set by stop() in the audio callback, carried out by update().
+        bool reloadPatternAfterStop = 0;
         int activePatternIdx = -1;
 
         bool isPlay = 0;
@@ -757,6 +763,8 @@ class Sequencer
     void setSynthMute(MuteState muteState);
 
     void sequencialSwitch_changeNextPattern(int8_t delta);
+    void sequencialSwitch_queuePattern(uint8_t patternNumber);
+    void requestStoppedPatternSwitch(uint8_t patternNumber);
     void sequencialSwitch_SetReady();
     void sequencialSwitch_SetReadyNow();
     void sequencialSwitch_Reset();
@@ -775,6 +783,7 @@ class Sequencer
     void recEnable(bool enable);
     void stop(void);
     void stopManualNotes(void);
+    void onMaxTracksChanged(uint8_t maxTracks);
     void continueSong(uint8_t songPos);
     void loopCurrentPattern(uint8_t songPos);
     int16_t findSlotWithPattern();
@@ -995,6 +1004,7 @@ class Sequencer
     uint8_t isTrackEngineMuted(uint8_t track);
     bool isSongSlotMuted(uint8_t row); // Snake Leg
     bool isSongSlotCutStep(int16_t pos, int16_t lastStep); // Snake Leg
+    int16_t songSlotCutStep(int16_t lastStep);             // Snake Leg
 
     void stopAllOpenNotes(void);
     void stopOpenNoteOnTrack(int track, bool leaveStepOpen = false);
@@ -1041,6 +1051,19 @@ class Sequencer
 
     void updatePatternManagment();
 
+    // The audio callback must not use the SD card, so stop() needs to know
+    // whether it may reload the pattern itself.
+    enum class StopContext
+    {
+        mainLoop,
+        audioCallback,
+    };
+    void stop(StopContext context);
+    void reloadPatternAfterStop();
+    void processPendingMidiProgramChange();
+    void stopForMissingNextPattern();
+    bool canReuseCurrentPattern(uint8_t patternNumber);
+
     strPattern* currentPattern;
     strPattern* bufferPattern;
 
@@ -1049,7 +1072,7 @@ class Sequencer
     int externalClockPulses = 0;
     int externalClocksToPlay = 0;
 
-    double internalTickAccumulatorUs = 0.0;
+    InternalTickClock internalTickClock;
 
     seqtimesec_t timeWithoutClockPulse = 0;
     int16_t externalClockCompensation_clockSignals = 0;

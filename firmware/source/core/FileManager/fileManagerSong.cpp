@@ -21,6 +21,11 @@ AUDIO_CORE_RAM uint8_t cFileManager::getNextSongPattern()
     {
         return song->playlist[song->playlistPos];
     }
+    // A song that fills the whole playlist has no empty slot after its last one.
+    if (song->playlistPos >= SONG_MAX - 1)
+    {
+        return song->playlist[0];
+    }
     return song->playlist[song->playlistPos + 1] > 0 ? song->playlist[song->playlistPos + 1]
                                                      : song->playlist[0];
 }
@@ -65,7 +70,8 @@ bool cFileManager::switchNextPatternInSong()
     }
     songRepeatPass = 0;
 
-    if (song->playlist[++(song->playlistPos)] != PLAYLIST_EMPTY_SLOT)
+    if (song->playlistPos < SONG_MAX - 1 &&
+        song->playlist[++(song->playlistPos)] != PLAYLIST_EMPTY_SLOT)
     {
         return 1;
     }
@@ -115,7 +121,8 @@ void cFileManager::copySongTracks(char* currentProjectPath,
         sequencer.clearPattern(destPattern);
     }
 
-    while ((trackStartSrc + tracksNum) > kAllTracks || (trackStartDest + tracksNum) > kAllTracks)
+    const int maxTracks = getProjectMaxTracks();
+    while ((trackStartSrc + tracksNum) > maxTracks || (trackStartDest + tracksNum) > maxTracks)
     {
         tracksNum--;
 
@@ -145,12 +152,19 @@ void cFileManager::copySongTracks(char* currentProjectPath,
         }
     }
 
-    destPattern->track[0].length =
-      std::max(srcPattern->track[0].length, destPattern->track[0].length);
+    uint8_t destBitmaskIdx = destPaternIdx - 1;
+    bool isDestPatternEmpty =
+      !status || (mtProject.values.allPatternsBitmask[destBitmaskIdx] == 0 &&
+                  mtProject.values.allPatternsBitmaskMidi[destBitmaskIdx] == 0);
 
-    if (tracksNum == kAllTracks)
+    if (tracksNum == maxTracks || isDestPatternEmpty)
     {
         destPattern->track[0].length = srcPattern->track[0].length;
+    }
+    else
+    {
+        destPattern->track[0].length =
+          std::max(srcPattern->track[0].length, destPattern->track[0].length);
     }
 
     sequencer.updateTrackLengths(destPattern);
@@ -183,8 +197,13 @@ void cFileManager::deleteTracks(char* currentProjectPath,
     {
         storeSongUndoRevision(srcPatternIdx);
 
+        const uint8_t maxTracks = getProjectMaxTracks();
         for (uint8_t track = 0; track < tracksNum; track++)
         {
+            if (track + trackStartSrc >= maxTracks)
+            {
+                break;
+            }
             sequencer.clearSingleTrack(&srcPattern->track[track + trackStartSrc]);
         }
 
