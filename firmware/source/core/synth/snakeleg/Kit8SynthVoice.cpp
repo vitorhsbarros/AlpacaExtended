@@ -469,7 +469,8 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             case kClosedHat: case kOpenHat:
                 // Six square oscillators through a high-pass.
                 level = hatLevel;
-                for (int i = 0; i < 6; ++i) metalInc[i] = kMetalHz[i] * t * kInvSr;
+                // Hat Tone retunes the oscillators too (moving only the filters made a raised tone harsh).
+                for (int i = 0; i < 6; ++i) metalInc[i] = kMetalHz[i] * hatTone * t * kInvSr;
                 sA.set(6800.f * hatTone * t, 1.0f);
                 sB.set(5200.f * hatTone * t, 1.3f);
                 if (d == kClosedHat)
@@ -625,7 +626,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             {
                 const bool closed = d == kClosedHat;
                 level = (closed ? 0.4f : 0.26f) * hatLevel;
-                for (int k = 0; k < 6; ++k) metalInc[k] = kMetal909Hz[k] * 1.6f * t * kInvSr;
+                for (int k = 0; k < 6; ++k) metalInc[k] = kMetal909Hz[k] * 1.6f * hatTone * t * kInvSr;
                 startBank(closed ? kB909Closed : kB909Open, hatTone, t);
                 const float len = closed ? hatClosed : hatOpen;
                 e1 = 1.f; c1 = timeToCoef(len);
@@ -703,7 +704,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             {
                 const bool closed = d == kClosedHat;
                 level = (closed ? 0.541f : 0.397f) * hatLevel; // 2026-12-16 refit, loudness kept
-                for (int k = 0; k < 6; ++k) metalInc[k] = kMetal606Hz[k] * t * kInvSr;
+                for (int k = 0; k < 6; ++k) metalInc[k] = kMetal606Hz[k] * hatTone * t * kInvSr;
                 startBank(closed ? kB606Closed : kB606Open, hatTone, t);
                 bankGain = 2.2f;
                 if (closed)
