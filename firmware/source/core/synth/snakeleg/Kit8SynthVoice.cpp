@@ -469,7 +469,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                     // Tone fitted to a real 808 open hat (2026-12-16): a narrow resonance at
                     // ~6.5 kHz carries the sound, the top above ~13 kHz falls away.
                     sC.set(6500.f * hatTone * t, 0.08f);
-                    mlC.set(9500.f * hatTone * t, 1.0f);
+                    mlC.set(10500.f * hatTone * t, 1.0f);
                     nhC.set(8000.f * hatTone * t, 1.2f);
                     svE.reset(); svF.reset(); svG.reset(); svH.reset();
                     hpC.set(13000.f * hatTone * t, 1.3f);
@@ -1013,7 +1013,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 // Open hat fitted to a real 808 (2026-12-16, partial-by-partial): the real metal
                 // is dense with partials at 4-8 kHz (the oscillators cross-modulate) but almost
                 // pure noise above ~8 kHz. So: cross products of the squares for the extra
-                // partials, a steep 9.5 kHz low-pass on the metal, and high-passed noise on top.
+                // partials, a steep 10.5 kHz low-pass on the metal, and high-passed noise on top.
                 msrc += 0.4f * metalCross;
                 float b, h;
                 msrc = svE.tick(msrc, mlC.g, mlC.k, mlC.a1, b, h);
