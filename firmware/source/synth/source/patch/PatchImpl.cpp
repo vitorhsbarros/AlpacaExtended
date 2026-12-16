@@ -121,6 +121,21 @@ PatchImpl::PatchImpl(std::shared_ptr<const InstrumentType> instrumentType,
         updateMetadata();
     }
 
+    // Snake Leg: macroParamValues start at 0, which is right for kAdd params but mutes a kMult
+    // param (final = value * 0) until a macro touches it. A loaded patch gets them set through
+    // its macro modifiers; a fresh init patch did not, so engines with a kMult param (our
+    // level/velocity params) played silent after a model change. Start kMult at 1 and apply
+    // the default macros now.
+    for (int param = 0; param < paramCount; param++)
+    {
+        const float initValue =
+          metadata.params[param].macroOperation == Metadata::Param::MacroOperation::kAdd ? 0.0f
+                                                                                         : 1.0f;
+        macroParamValues[param] = initValue;
+        std::ranges::fill(macroParamValuesPerVoice[param], initValue);
+        updateMacroParamValues(param);
+    }
+
     samplePoolIds.resize(metadata.sampleSlots.size(), std::nullopt);
     sampleFilePaths.resize(metadata.sampleSlots.size(), "");
 

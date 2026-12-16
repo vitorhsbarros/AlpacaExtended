@@ -552,10 +552,8 @@ void cInstrumentEditor::commitPendingSynthModel()
     const uint32_t commitStartMs = TrackerImpl::getInstance()->getPlatform()->getTimer()->millis();
     synth->setInstrumentType(syntPartIdx, synthTypes.at(targetIdx));
     synth->savePatchToWorkspace(syntPartIdx);
-    uint32_t commitMs = 0;
     {
         const uint32_t now = TrackerImpl::getInstance()->getPlatform()->getTimer()->millis();
-        commitMs = now - commitStartMs;
         if (now - commitStartMs > kSlowSynthModelCommitMs)
         {
             synthModelInputBlockUntilMs = now + kSynthModelInputBlockMs;
@@ -601,15 +599,7 @@ void cInstrumentEditor::commitPendingSynthModel()
                 sizeof(SynthPartSettings::patchName));
 
     newFileManager.setProjectStructChanged();
-    {
-        // Snake Leg test builds: name the engine that was loaded and how long it took.
-        static char line2[40];
-        snprintf(line2, sizeof(line2), "%s  %u ms  %d voices",
-                 synth->getInstrumentTypeName(synth->getInstrumentTypeIdx(syntPartIdx)).c_str(),
-                 static_cast<unsigned>(commitMs),
-                 static_cast<int>(mtProject.values.synthPart[syntPartIdx].voiceCount));
-        mtPopups.show(0, "Init patch loaded", line2);
-    }
+    mtPopups.show(0, "Init patch loaded");
 
     showSynthPatchName(syntPartIdx);
     lightUpPadBoard();
