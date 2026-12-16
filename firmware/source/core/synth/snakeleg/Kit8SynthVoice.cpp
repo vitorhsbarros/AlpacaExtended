@@ -94,15 +94,19 @@ struct BankSpec
 {
     float hp, metal;
     std::array<float, 7> early, late;
+    float q = 0.9f;        // band-pass damping (smaller = narrower)
+    float lowNoise = 0.f;  // extra noise below ~3.5 kHz that buries the low metal partials
 };
 enum BankId : uint8_t { kB909Closed, kB909Open, kB909Crash, kB909Ride, kB606Closed, kB606Open, kB606Cymbal };
 constexpr BankSpec kBanks[] = {
-    { 300.f, 0.3f, { 0.992f, 0.398f, 0.157f, 0.469f, 1.000f, 0.289f, 0.990f }, { 0.241f, 0.141f, 0.164f, 0.029f, 1.000f, 0.139f, 0.683f } },
-    { 300.f, 0.05f, { 0.242f, 0.438f, 0.268f, 0.255f, 1.000f, 0.345f, 0.793f }, { 0.437f, 0.378f, 0.132f, 0.577f, 1.000f, 0.072f, 0.000f } },
+    // 909 hats: refit 2026-12-16 against real recordings (early/late bands + line count)
+    { 300.f, 0.870f, { 2.659f, 0.037f, 0.000f, 2.619f, 0.005f, 0.000f, 0.000f }, { 0.565f, 0.153f, 0.276f, 0.226f, 3.597f, 0.763f, 0.768f } },
+    { 300.f, 0.346f, { 2.086f, 0.072f, 1.653f, 0.011f, 5.665f, 0.104f, 0.872f }, { 0.143f, 0.043f, 0.000f, 0.896f, 2.153f, 0.257f, 0.302f } },
     { 300.f, 0.3f, { 1.800f, 0.382f, 0.572f, 0.625f, 0.214f, 0.000f, 1.004f }, { 0.169f, 0.042f, 0.000f, 1.000f, 0.000f, 0.000f, 0.083f } },
     { 600.f, 0.15f, { 1.000f, 0.081f, 0.000f, 0.322f, 0.657f, 0.551f, 0.000f }, { 0.894f, 0.571f, 0.000f, 1.000f, 0.576f, 0.000f, 0.869f } },
-    { 5000.f, 8.f, { 1.000f, 0.000f, 0.120f, 0.000f, 0.432f, 0.000f, 0.000f }, { 1.000f, 0.000f, 0.253f, 0.000f, 0.573f, 0.059f, 0.000f } },
-    { 5000.f, 8.f, { 1.000f, 0.000f, 0.132f, 0.000f, 0.330f, 0.003f, 0.000f }, { 1.000f, 0.000f, 0.108f, 0.001f, 0.255f, 0.257f, 0.000f } },
+    // 606 hats: refit 2026-12-16; narrower bands (6-7 kHz peak) and low noise so only the 6-8 kHz partials stand out
+    { 5121.f, 3.869f, { 0.704f, 0.000f, 0.000f, 0.000f, 0.419f, 0.183f, 0.000f }, { 1.508f, 0.000f, 0.061f, 0.094f, 0.409f, 0.056f, 0.046f }, 0.4f, 12.f },
+    { 5183.f, 4.949f, { 2.426f, 0.000f, 0.000f, 0.039f, 0.380f, 0.000f, 0.001f }, { 1.248f, 0.000f, 0.046f, 0.080f, 0.400f, 0.078f, 0.128f }, 0.4f, 12.f },
     { 3500.f, 8.f, { 1.000f, 0.000f, 0.000f, 0.000f, 0.762f, 0.000f, 0.000f }, { 1.000f, 0.000f, 0.000f, 0.000f, 0.102f, 0.000f, 0.030f } },
 };
 
@@ -124,9 +128,10 @@ constexpr ModeSet kModes[] = {
       { -9.8f, -11.8f, -7.5f, -5.8f, -7.9f, -9.2f, -0.9f, -1.8f, -0.7f, -3.2f, -8.2f, -7.8f, -8.2f, -7.8f, 0.0f, -9.6f, -12.2f, -11.3f, -10.6f, -12.6f, -7.2f, -10.4f, -11.8f, -8.9f },
       { 2.18f, 1.98f, 1.84f, 3.16f, 3.37f, 2.61f, 2.36f, 3.17f, 4.13f, 1.60f, 3.95f, 3.35f, 2.03f, 3.06f, 2.47f, 2.18f, 3.41f, 3.89f, 2.26f, 2.13f, 3.25f, 1.95f, 2.41f, 2.15f } },
     // oh9
-    { { 1528.2f, 2282.9f, 3351.4f, 3753.2f, 3875.3f, 3935.5f, 4050.6f, 4202.7f, 4309.0f, 4900.8f, 4937.8f, 5141.4f, 5707.6f, 5768.5f, 5810.9f, 5918.3f, 6120.1f, 6329.4f, 6680.7f, 6833.4f, 7034.3f, 7908.7f, 8175.9f, 11285.1f },
-      { -8.9f, -10.8f, -12.1f, -4.6f, -1.1f, -3.7f, -9.8f, -11.7f, -10.0f, -2.5f, 0.0f, -10.8f, -6.3f, -4.3f, -4.8f, -8.3f, -7.8f, -9.5f, -7.8f, -6.5f, -6.5f, -7.4f, -10.2f, -12.1f },
-      { 0.67f, 0.58f, 0.81f, 0.67f, 0.61f, 0.61f, 0.72f, 0.81f, 0.72f, 0.72f, 0.78f, 0.65f, 0.68f, 0.73f, 0.60f, 0.57f, 0.63f, 0.85f, 0.77f, 0.69f, 0.69f, 0.64f, 0.77f, 0.71f } },
+    // (2026-12-16: added the low ring at 413-1525 Hz the real open hat has)
+    { { 413.f, 444.f, 616.f, 999.f, 1460.f, 1525.f, 2282.9f, 3753.2f, 3875.3f, 3935.5f, 4050.6f, 4900.8f, 4937.8f, 5707.6f, 5768.5f, 5810.9f, 5918.3f, 6120.1f, 6329.4f, 6680.7f, 6833.4f, 7034.3f, 7908.7f, 8175.9f },
+      { -15.f, -10.f, -11.f, -10.f, -4.f, -2.f, -10.8f, -4.6f, -1.1f, -3.7f, -9.8f, -2.5f, 0.0f, -6.3f, -4.3f, -4.8f, -8.3f, -7.8f, -9.5f, -7.8f, -6.5f, -6.5f, -7.4f, -10.2f },
+      { 0.6f, 0.63f, 0.5f, 0.8f, 0.62f, 0.6f, 0.58f, 0.67f, 0.61f, 0.61f, 0.72f, 0.72f, 0.78f, 0.68f, 0.73f, 0.60f, 0.57f, 0.63f, 0.85f, 0.77f, 0.69f, 0.69f, 0.64f, 0.77f } },
 };
 constexpr std::array<float, 3> kModeRefLen = { 0.95f, 1.25f, 0.75f };
 constexpr float kRideModeGain = 0.45f, kCrashModeGain = 0.3f, kHatModeGain = 0.45f;
@@ -583,13 +588,14 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             case kClosedHat: case kOpenHat:
             {
                 const bool closed = d == kClosedHat;
-                level = (closed ? 0.4f : 0.26f) * hatLevel;
+                level = (closed ? 0.197f : 0.103f) * hatLevel; // 2026-12-16 refit, loudness kept
                 for (int k = 0; k < 6; ++k) metalInc[k] = kMetal909Hz[k] * 1.6f * t * kInvSr;
                 startBank(closed ? kB909Closed : kB909Open, hatTone, t);
-                const float len = closed ? hatClosed : hatOpen;
+                // open: the real one falls about 80 dB/s after the first 80 ms (measured 2026-12-16)
+                const float len = closed ? hatClosed : 1.4f * hatOpen;
                 e1 = 1.f; c1 = timeToCoef(len);
                 cxf = timeToCoef((closed ? 0.5f : 0.4f) * len); bankGain = 2.2f;
-                startModes(kM909Hat, len * (0.75f / 0.7f), hatTone * t, closed ? kHatModeGain * 0.6f : kHatModeGain);
+                startModes(kM909Hat, len * (0.75f / 0.7f), hatTone * t, closed ? kHatModeGain * 0.24f : kHatModeGain * 1.5f);
                 if (closed) ++gHatChoke;
                 chokeTag = gHatChoke;
                 break;
@@ -660,9 +666,9 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             }
             case kClosedHat: case kOpenHat:
             {
-                level = 0.45f * hatLevel;
-                for (int k = 0; k < 6; ++k) metalInc[k] = kMetal606Hz[k] * t * kInvSr;
                 const bool closed = d == kClosedHat;
+                level = (closed ? 0.541f : 0.397f) * hatLevel; // 2026-12-16 refit, loudness kept
+                for (int k = 0; k < 6; ++k) metalInc[k] = kMetal606Hz[k] * t * kInvSr;
                 startBank(closed ? kB606Closed : kB606Open, hatTone, t);
                 bankGain = 2.2f;
                 if (closed)
@@ -903,7 +909,8 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
         bank = &kBanks[id];
         render = rBank;
         hpC.set(bank->hp * t, 1.3f);
-        for (int i = 0; i < 7; ++i) bankC[i].set(kBankHz[i] * tone * t, 0.9f);
+        for (int i = 0; i < 7; ++i) bankC[i].set(kBankHz[i] * tone * t, bank->q);
+        lnA = onePoleCoef(3500.f * tone * t); ln1 = ln2 = ln3 = ln4 = 0.f;
         for (auto& b : bankS) b.reset();
         hp1.reset(); hp2.reset();
         xf = 1.f; e2 = 0.f; aFast = 0.f; cliff = 0.f; modeGain = 0.f;
@@ -933,7 +940,13 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
         const bool open = drum == kOpenHat;
         for (int n = 0; n < kAudioBufferSize; ++n)
         {
-            const float x = b.metal * metal() + noise();
+            const float nz = noise();
+            float x = b.metal * metal() + nz;
+            if (b.lowNoise > 0.f)
+            {
+                ln1 += lnA * (nz - ln1); ln2 += lnA * (ln1 - ln2); ln3 += lnA * (ln2 - ln3); ln4 += lnA * (ln3 - ln4);
+                x += b.lowNoise * ln4;
+            }
             float bp, hp, hpo;
             hp1.tick(x, hpC.g, hpC.k, hpC.a1, bp, hp);
             hp2.tick(hp, hpC.g, hpC.k, hpC.a1, bp, hpo);
@@ -1110,6 +1123,7 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
     Svf hp1, hp2;
     const BankSpec* bank = &kBanks[0];
     float xf = 0.f, cxf = 0.f, aFast = 0.f, cliff = 0.f, bankGain = 1.f, modeGain = 0.f;
+    float lnA = 0.f, ln1 = 0.f, ln2 = 0.f, ln3 = 0.f, ln4 = 0.f;
     std::array<float, 24> mY1{}, mY2{}, mA1{}, mA2{};
     Svf svA, svB, svC;
     float toneZ = 0.f, metalCross = 0.f;
