@@ -25,6 +25,13 @@
 #include "PolySynth/sdk/SynthVoiceSDK.h"
 
 #include <algorithm>
+#include <new>
+#if defined(__arm__) && __has_include(<cr_section_macros.h>)
+#include <cr_section_macros.h>
+#define KIT_POOL_RAM __NOINIT(EXTERNAL_RAM)
+#else
+#define KIT_POOL_RAM
+#endif
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -1120,6 +1127,8 @@ void Kit8SynthVoice::buildMetadata(Machine machine, Patch::Metadata& metadata)
 {
     using E = sdk::EditorElement;
     metadata.params.resize(enumutil::EnumMax<K8ParamId>::value + 1);
+    // One voice plays the whole kit (all drums at once, see KitVoice).
+    metadata.maxVoices = 1;
     metadata.params.shrink_to_fit();
     if (paramHandlers.empty())
     {
@@ -1513,6 +1522,209 @@ std::span<const EnginePreset> kit6Presets() { return kK6Presets; }
 
 namespace
 {
+// Snake Leg: one kit voice plays every drum at once, like a hardware drum machine (and like
+// CE's PERC): it holds one Kit8SynthVoice per drum (pitch class), so a new hit only cuts an
+// earlier hit of the same drum. The 12 drum voices of a kit live in an SDRAM pool (DTCM heap
+// is too small); a kit voice that finds no free slot stays silent.
+constexpr int kKitDrums = 12;
+constexpr int kKitPoolSlots = 8;
+struct KitPoolSlot
+{
+    alignas(Kit8SynthVoice) unsigned char drums[kKitDrums][sizeof(Kit8SynthVoice)];
+};
+KIT_POOL_RAM KitPoolSlot gKitPool[kKitPoolSlots];
+KIT_POOL_RAM sample_t gKitScratch[2][kAudioBufferSize];
+bool gKitPoolUsed[kKitPoolSlots] = {};
+static_assert(sizeof(KitPoolSlot) * kKitPoolSlots + sizeof(sample_t) * 2 * kAudioBufferSize <= 128 * 1024,
+              "kit pool must fit KIT_RAM_POOL_SIZE (mtStructs.h)");
+
+class KitVoice final : public InstrumentVoice
+{
+  public:
+    KitVoice(int voiceIdx, Machine m)
+    {
+        for (int s = 0; s < kKitPoolSlots; ++s)
+        {
+            if (!gKitPoolUsed[s])
+            {
+                gKitPoolUsed[s] = true;
+                slot = s;
+                break;
+            }
+        }
+        if (slot >= 0)
+        {
+            for (int i = 0; i < kKitDrums; ++i)
+            {
+                drums[i] = new (gKitPool[slot].drums[i]) Kit8SynthVoice(voiceIdx * kKitDrums + i, m);
+            }
+        }
+    }
+
+    ~KitVoice() override
+    {
+        if (slot >= 0)
+        {
+            for (auto* d : drums)
+            {
+                d->~Kit8SynthVoice();
+            }
+            gKitPoolUsed[slot] = false;
+        }
+    }
+
+    void onMidiEvent(const InstrumentVoiceContext& ctx, const MidiEvent& event) override
+    {
+        if (slot < 0)
+        {
+            return;
+        }
+        if (event.type == MidiEvent::Type::kNoteOn || event.type == MidiEvent::Type::kNoteOff)
+        {
+            const int note = static_cast<int>(event.data.note.note);
+            if (event.type == MidiEvent::Type::kNoteOn)
+            {
+                lastNote = event.data.note.note;
+            }
+            drums[((note % kKitDrums) + kKitDrums) % kKitDrums]->onMidiEvent(ctx, event);
+            return;
+        }
+        for (auto* d : drums)
+        {
+            d->onMidiEvent(ctx, event);
+        }
+    }
+
+    void onParamChange(int paramId, Patch::optional_paramvalue_t newValue) override
+    {
+        if (slot < 0)
+        {
+            return;
+        }
+        for (auto* d : drums)
+        {
+            d->onParamChange(paramId, newValue);
+        }
+    }
+
+    void renderVoiceAudio(const InstrumentVoiceContext& ctx,
+                          std::optional<AudioBufferStereoRef> inputBuffer,
+                          AudioBufferStereoRef outputBuffer,
+                          std::span<AudioBufferRef> auxOutBuffer) override
+    {
+        auto outL = outputBuffer[0];
+        auto outR = outputBuffer[1];
+        std::fill(outL.begin(), outL.end(), 0.0f);
+        std::fill(outR.begin(), outR.end(), 0.0f);
+        if (slot < 0)
+        {
+            return;
+        }
+        AudioBufferStereoRef tmp{ AudioBufferRef(gKitScratch[0], kAudioBufferSize),
+                                  AudioBufferRef(gKitScratch[1], kAudioBufferSize) };
+        for (auto* d : drums)
+        {
+            if (!d->isActive())
+            {
+                continue;
+            }
+            d->renderVoiceAudio(ctx, inputBuffer, tmp, auxOutBuffer);
+            for (int n = 0; n < kAudioBufferSize; ++n)
+            {
+                outL[n] += gKitScratch[0][n];
+                outR[n] += gKitScratch[1][n];
+            }
+        }
+    }
+
+    bool isActive() override
+    {
+        if (slot < 0)
+        {
+            return false;
+        }
+        for (auto* d : drums)
+        {
+            if (d->isActive())
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    bool handlesNote(note_t note) override
+    {
+        return slot >= 0 && drums[((static_cast<int>(note) % kKitDrums) + kKitDrums) % kKitDrums]->handlesNote(note);
+    }
+
+    bool handlesAnyNote() override
+    {
+        if (slot < 0)
+        {
+            return false;
+        }
+        for (auto* d : drums)
+        {
+            if (d->handlesAnyNote())
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    tiny_optional<note_t> getLastNote() override { return lastNote; }
+
+    tiny_optional<float> getCurrentNoteVelocity() override
+    {
+        if (slot < 0 || !lastNote.has_value())
+        {
+            return std::nullopt;
+        }
+        return drums[((static_cast<int>(*lastNote) % kKitDrums) + kKitDrums) % kKitDrums]->getCurrentNoteVelocity();
+    }
+
+    void clearPreviousNotes() override
+    {
+        if (slot >= 0)
+        {
+            for (auto* d : drums)
+            {
+                d->clearPreviousNotes();
+            }
+        }
+    }
+
+    void reset() override
+    {
+        if (slot >= 0)
+        {
+            for (auto* d : drums)
+            {
+                d->reset();
+            }
+        }
+    }
+
+    void setPatch(std::shared_ptr<Patch> p) override
+    {
+        if (slot >= 0)
+        {
+            for (auto* d : drums)
+            {
+                d->setPatch(p);
+            }
+        }
+        InstrumentVoice::setPatch(std::move(p));
+    }
+
+  private:
+    int slot = -1;
+    std::array<Kit8SynthVoice*, kKitDrums> drums{};
+    tiny_optional<note_t> lastNote;
+};
+
 template<Machine M>
 std::unique_ptr<InstrumentType> createKit(const char* name)
 {
@@ -1520,7 +1732,7 @@ std::unique_ptr<InstrumentType> createKit(const char* name)
       InstrumentType{ .name = name,
                       .createMetadata = &Kit8SynthVoice::createMetadataFor<M>,
                       .createVoice = [](int voiceIdx) -> std::unique_ptr<InstrumentVoice>
-                      { return std::make_unique<Kit8SynthVoice>(voiceIdx, M); } });
+                      { return std::make_unique<KitVoice>(voiceIdx, M); } });
 }
 } // namespace
 
