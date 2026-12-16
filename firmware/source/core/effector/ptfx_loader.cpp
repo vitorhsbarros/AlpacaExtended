@@ -26,8 +26,19 @@ static const int16_t* hostGetSource(uint8_t ch, uint32_t* length)
 
 static uint32_t s_secondarySampleFrames = 0;
 static uint8_t s_secondarySampleChannels = 0;
-// Snake Leg: in SDRAM (zeroed at boot), DTCM is full.
-__BSS(EXTERNAL_RAM) static char s_selectedFilePaths[12][kMaxFilePathLen + 1];
+// Snake Leg: in SDRAM because DTCM is full. NOINIT, not BSS: startup zeroes BSS before the
+// SDRAM controller is set up (BOARD_InitBootPeripherals), so an SDRAM BSS hangs the boot.
+__NOINIT(EXTERNAL_RAM) static char s_selectedFilePaths[12][kMaxFilePathLen + 1];
+static bool s_selectedFilePathsReady = false;
+
+static void ensureSelectedFilePaths()
+{
+    if (!s_selectedFilePathsReady)
+    {
+        memset(s_selectedFilePaths, 0, sizeof(s_selectedFilePaths));
+        s_selectedFilePathsReady = true;
+    }
+}
 
 static FileSystem* getFileSystem()
 {
@@ -360,6 +371,7 @@ void PtfxLoader::setSelectedFilePath(uint8_t paramIndex, const char* filepath)
 {
     if (paramIndex >= 12)
         return;
+    ensureSelectedFilePaths();
     if (!filepath)
     {
         s_selectedFilePaths[paramIndex][0] = '\0';
@@ -373,6 +385,7 @@ const char* PtfxLoader::getSelectedFilePath(uint8_t paramIndex)
 {
     if (paramIndex >= 12)
         return "";
+    ensureSelectedFilePaths();
     return s_selectedFilePaths[paramIndex];
 }
 
@@ -381,6 +394,7 @@ void PtfxLoader::clearSelectedFiles()
     s_secondarySampleFrames = 0;
     s_secondarySampleChannels = 0;
     memset(s_selectedFilePaths, 0, sizeof(s_selectedFilePaths));
+    s_selectedFilePathsReady = true;
 }
 
 uint8_t* PtfxLoader::getCodeBuffer()
