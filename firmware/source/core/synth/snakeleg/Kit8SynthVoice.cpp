@@ -466,6 +466,12 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
                 {
                     // Open hat: the 808's VCA lets the level fall almost linearly, then cuts.
                     e1 = e2 = 1.f; u = 0.f; ramp = 1.f / (hatOpen * kSr);
+                    // Tone fitted to a real 808 open hat (2026-12-16): a narrow resonance at
+                    // ~6.5 kHz carries the sound, the top above ~13 kHz falls away.
+                    sC.set(6500.f * hatTone * t, 0.08f);
+                    hpC.set(13000.f * hatTone * t, 1.3f);
+                    svC.reset();
+                    hp1.reset();
                 }
                 chokeTag = gHatChoke;
                 render = rHat;
@@ -1011,8 +1017,11 @@ class Kit8SynthVoice : public sdk::CustomSynthVoice<Kit8SynthVoice, K8ParamId>
             float y = hatGain * hp2 * env;
             if (open)
             {
-                f1 += 0.76f * (y - f1); // open hat is a little darker at the very top
-                y = f1;
+                float pb, ph2, lb, lh;
+                svC.tick(y, sC.g, sC.k, sC.a1, pb, ph2);
+                y += 2.f * sC.k * pb; // +6 dB peak (bp gain is 1/k at the centre)
+                y = hp1.tick(y, hpC.g, hpC.k, hpC.a1, lb, lh);
+                y *= 0.72f; // same loudness as before the tone fit
             }
             out[n] = y;
         }
