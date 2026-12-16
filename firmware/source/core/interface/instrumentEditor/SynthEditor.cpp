@@ -463,6 +463,14 @@ void cInstrumentEditor::changeSynthModel(int16_t value, bool deferCommit)
     int modelMaxValue = std::max<int>(0, static_cast<int>(synthTypes.size()) - 1);
 
     int32_t previousSynthType = mtProject.values.synthPart[syntPartIdx].synthType;
+    if (deferCommit)
+    {
+        const uint32_t now = TrackerImpl::getInstance()->getPlatform()->getTimer()->millis();
+        if (static_cast<int32_t>(synthModelInputBlockUntilMs - now) > 0)
+        {
+            return;
+        }
+    }
 
     if (IE->rollListOver &&
         mtProject.values.synthPart[syntPartIdx].synthType + value > modelMaxValue)
@@ -539,8 +547,16 @@ void cInstrumentEditor::commitPendingSynthModel()
 
     const auto previousType = synthTypes.at(synth->getInstrumentTypeIdx(syntPartIdx));
     sequencer.stopManualNotes();
+    const uint32_t commitStartMs = TrackerImpl::getInstance()->getPlatform()->getTimer()->millis();
     synth->setInstrumentType(syntPartIdx, synthTypes.at(targetIdx));
     synth->savePatchToWorkspace(syntPartIdx);
+    {
+        const uint32_t now = TrackerImpl::getInstance()->getPlatform()->getTimer()->millis();
+        if (now - commitStartMs > kSlowSynthModelCommitMs)
+        {
+            synthModelInputBlockUntilMs = now + kSynthModelInputBlockMs;
+        }
+    }
 
     // Snake Leg: MONO is a monosynth (its arp and glide work on one voice), so picking it sets
     // Polyphony to 1; leaving it again restores the Polyphony the part had before.
