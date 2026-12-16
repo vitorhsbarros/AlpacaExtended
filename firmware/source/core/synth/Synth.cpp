@@ -45,6 +45,15 @@
 __NOINIT(EXTERNAL_RAM) alignas(32) static uint8_t s_psynRamPool[PSYN_RAM_POOL_SIZE];
 static std::size_t s_psynRamPoolOffset = 0;
 
+// Snake Leg: ids owned by our built-in engines (SWRM 9 .. 606 18). The CE .psyn files also carry
+// Polyend Synth ("wave") ids that reuse these numbers (CHIP 12, DIRT 10, PERC 11, PHZ 7), so
+// a patch or workspace with one of our ids must never be matched through a wave id.
+static bool isSnakeLegBuiltInId(int id)
+{
+    const auto* e = polysynth::findRegisteredSynthEngine(id);
+    return e != nullptr && e->createInstrumentType != nullptr;
+}
+
 namespace
 {
 int readWorkspacePatchTypeId(FileSystem* fs, const std::string& noExtFull);
@@ -383,7 +392,7 @@ void Synth::rebuildPluginTypes()
         const auto counts = getMetadataCountsForType(*typeId);
         pluginTypes.push_back(PluginTypeInfo{
           .trackerTypeId = typeId,
-          .waveTypeId = mapPtToWaveId(*typeId),
+          .waveTypeId = isSnakeLegBuiltInId(*typeId) ? 0 : mapPtToWaveId(*typeId),
           .playTrackerTypeId = *typeId,
           .codeName = codeName,
           .patchFolder = codeName,
@@ -778,7 +787,8 @@ bool Synth::loadPatchFromWorkspace(int part, std::optional<std::string> override
         bool matched = false;
         for (const auto& info : pluginTypes)
         {
-            if (info.playTrackerTypeId == savedTypeId || info.waveTypeId == savedTypeId)
+            if (info.playTrackerTypeId == savedTypeId ||
+                (!isSnakeLegBuiltInId(savedTypeId) && info.waveTypeId == savedTypeId))
             {
                 resolvedId = info.trackerTypeId;
                 matched = true;
@@ -1706,7 +1716,8 @@ bool Synth::loadPatchByPath(int part, const std::string& fullSdPath)
     if (activePlugin != nullptr)
     {
         if (wireInfo.rawTypeId == activePlugin->playTrackerTypeId ||
-            wireInfo.rawTypeId == activePlugin->waveTypeId)
+            (!isSnakeLegBuiltInId(wireInfo.rawTypeId) &&
+             wireInfo.rawTypeId == activePlugin->waveTypeId))
         {
             compatible = true;
         }
@@ -1809,7 +1820,8 @@ std::string Synth::describePatchFile(int part, const std::string& fullSdPath)
     for (const auto& info : pluginTypes)
     {
         const bool idMatches = (info.playTrackerTypeId == wireInfo.rawTypeId ||
-                                info.waveTypeId == wireInfo.rawTypeId);
+                                (!isSnakeLegBuiltInId(wireInfo.rawTypeId) &&
+                                 info.waveTypeId == wireInfo.rawTypeId));
         const bool exactCountMatches =
           (info.paramCount > 0 && info.paramCount == wireInfo.paramCount);
         const bool baseCountMatches =
