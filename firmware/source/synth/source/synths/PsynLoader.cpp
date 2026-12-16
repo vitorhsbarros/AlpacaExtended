@@ -2126,10 +2126,18 @@ void PsynLoader::scanAndRegister(FileSystem& synthsFs,
 
         // Snake Leg: an id taken by a built-in engine (registerCustomEngines) keeps it;
         // the .psyn moves to a dynamic id instead (e.g. PHZ asks for 10 = FM6).
+        // The moved id is 200 + the requested id (PHZ 210, later PMD 209 / GRAIN 211 / DWA 212), so
+        // it stays the same whichever other .psyn files are on the card; projects save this id.
         if (const auto* builtIn = findRegisteredSynthEngine(assignedId);
             builtIn != nullptr && builtIn->createInstrumentType != nullptr)
         {
             alreadyUsedByPlugin = true;
+            const int stableId = 200 + assignedId;
+            if (registry.getInstrumentType(stableId) == nullptr)
+            {
+                assignedId = stableId;
+                alreadyUsedByPlugin = false;
+            }
         }
 
         if (assignedId <= 0 || alreadyUsedByPlugin)
@@ -2294,10 +2302,18 @@ PsynLoader::RescanResult PsynLoader::rescan(FileSystem& synthsFs,
 
         // Snake Leg: an id taken by a built-in engine (registerCustomEngines) keeps it;
         // the .psyn moves to a dynamic id instead (e.g. PHZ asks for 10 = FM6).
+        // The moved id is 200 + the requested id (PHZ 210, later PMD 209 / GRAIN 211 / DWA 212), so
+        // it stays the same whichever other .psyn files are on the card; projects save this id.
         if (const auto* builtIn = findRegisteredSynthEngine(assignedId);
             builtIn != nullptr && builtIn->createInstrumentType != nullptr)
         {
             alreadyUsedByPlugin = true;
+            const int stableId = 200 + assignedId;
+            if (registry.getInstrumentType(stableId) == nullptr)
+            {
+                assignedId = stableId;
+                alreadyUsedByPlugin = false;
+            }
         }
 
         if (assignedId <= 0 || alreadyUsedByPlugin)
